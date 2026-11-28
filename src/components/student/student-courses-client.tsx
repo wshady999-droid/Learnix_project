@@ -93,7 +93,10 @@ export function StudentCoursesClient({ data }: StudentCoursesClientProps) {
       };
     });
   }, [data.availablePublishedCourses, data.approvedReviews]);
-
+  const enrolledCourseIds = useMemo(
+    () => new Set(data.enrolledCourses.map((c) => c.id)),
+    [data.enrolledCourses],
+  );
   function handleEnroll(courseId: string) {
     startTransition(async () => {
       try {
@@ -149,6 +152,7 @@ export function StudentCoursesClient({ data }: StudentCoursesClientProps) {
 
       <CoursesCatalogSection
         initialCourses={initialCatalogCourses}
+        enrolledCourseIds={enrolledCourseIds}
         availableCategories={data.categories}
         isSubmitting={isPending}
         searchQuery={search}

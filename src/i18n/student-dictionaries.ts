@@ -214,7 +214,7 @@ const en: StudentDictionary = {
     groupIntelligence: "AI & PROGRESS",
     groupGrowth: "ACCOUNT",
     overview: "Overview",
-    courses: "Explore Courses",
+    courses: "My Courses",
     exams: "Exams",
     aiAssistant: "AI Study Assistant",
     performance: "Performance",

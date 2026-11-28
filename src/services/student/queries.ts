@@ -377,6 +377,8 @@ export interface StudentCoursesData {
       ratingAvg: number;
       reviewCount: number;
       enrollmentCount: number;
+    isEnrolled: boolean;
+
     }
   >;
   chapters: Array<TableRow<"chapters">>;
@@ -623,7 +625,6 @@ export async function getStudentCoursesData(): Promise<
     .filter((item): item is NonNullable<typeof item> => item !== null);
 
   const availablePublishedCourses = publishedCourses
-    .filter((c) => !enrolledIdsSet.has(c.id))
     .map((c) => {
       const teacher = profileMap.get(c.teacher_id);
       const stats = computeRatingStats(c.id);
@@ -634,6 +635,7 @@ export async function getStudentCoursesData(): Promise<
         ratingAvg: stats.ratingAvg,
         reviewCount: stats.reviewCount,
         enrollmentCount: enrollmentCountMap.get(c.id) ?? 0,
+                isEnrolled: enrolledIdsSet.has(c.id),
       };
     });
 

@@ -1004,7 +1004,7 @@ export async function teacherSaveExamAction(
     shuffle_questions: parsed.data.shuffleQuestions,
     shuffle_options: parsed.data.shuffleOptions,
     strict_proctoring: parsed.data.strictProctoring,
-    camera_monitoring_enabled: parsed.data.cameraMonitoringEnabled,
+    camera_monitoring_enabled: true,
     allow_answer_review: parsed.data.allowAnswerReview,
     retention_days: parsed.data.retentionDays,
     show_results_immediately: parsed.data.showResultsImmediately,

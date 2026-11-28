@@ -278,8 +278,12 @@ export function CoursesCatalogSection({
             return (
               <article
                 key={course.id}
-                className="flex flex-col justify-between overflow-hidden rounded-2xl border border-border/80 bg-[#0F1115]/80 text-foreground shadow-md backdrop-blur-md transition-colors hover:border-[#10b981]/50"
-              >
+className={cn(
+  "flex flex-col justify-between overflow-hidden rounded-2xl border bg-[#0F1115]/80 text-foreground backdrop-blur-md transition-colors",
+  isEnrolled
+    ? "border-[#10b981] shadow-[0_0_0_2px_rgba(16,185,129,0.35),0_8px_24px_rgba(16,185,129,0.18)]"
+    : "border-border/80 shadow-md hover:border-[#10b981]/50",
+)}              >
                 <div>
                   <div className="relative h-48 w-full overflow-hidden">
                     <img
@@ -294,8 +298,7 @@ export function CoursesCatalogSection({
                       </Badge>
 
                       {isEnrolled ? (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/50 bg-emerald-500/90 px-2.5 py-1 text-[11px] font-bold text-white shadow-xs">
-                          <CheckCircle2 className="size-3" />
+<span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/60 bg-emerald-500 px-3 py-1.5 text-xs font-bold text-white shadow-md">                          <CheckCircle2 className="size-3" />
                           Enrolled
                         </span>
                       ) : (
@@ -388,12 +391,12 @@ export function CoursesCatalogSection({
                     )}
                     <Button
                       type="button"
-                      variant="gold"
+                      variant={isEnrolled ? "outline" : "gold"}
                       size="sm"
                       disabled={isSubmitting}
                       onClick={() => onSelectCourse?.(course, isEnrolled)}
                       className={cn(
-                        "justify-center gap-1.5 font-semibold",
+                      "justify-center gap-1.5 text-xs font-semibold",
                         !onInspectCourse && "col-span-2",
                       )}
                     >
