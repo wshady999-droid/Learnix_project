@@ -77,16 +77,16 @@ type TeacherAiMode =
   | "learning_recommendations";
 
 const DARK_GLASS_SHELL =
-  "border-white/10 bg-[#0F1115]/75 text-foreground backdrop-blur-xl shadow-[0_10px_34px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)]";
+  "border-border bg-card text-foreground backdrop-blur-xl shadow-[0_10px_34px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)]";
 
 const DARK_GLASS_CARD =
-  "border-white/10 bg-[#0F1115]/60 backdrop-blur-md transition-all duration-200 hover:border-emerald-400/40 hover:bg-[#131822]/75";
+  "border-border bg-card backdrop-blur-md transition-all duration-200 hover:border-emerald-400/40 hover:bg-card";
 
 const DARK_GLASS_COMPOSER =
-  "rounded-2xl border border-white/15 bg-[#131720]/80 p-2.5 backdrop-blur-xl shadow-[0_8px_28px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.08)] transition-all duration-200 focus-within:border-emerald-400/50 focus-within:bg-[#151B26]/90 focus-within:shadow-[0_10px_32px_rgba(16,185,129,0.14),inset_0_1px_0_rgba(110,231,183,0.16)]";
+  "rounded-2xl border border-border bg-card p-2.5 backdrop-blur-xl shadow-[0_8px_28px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.08)] transition-all duration-200 focus-within:border-emerald-400/50 focus-within:bg-card focus-within:shadow-[0_10px_32px_rgba(16,185,129,0.14),inset_0_1px_0_rgba(110,231,183,0.16)]";
 
 const DARK_GLASS_PILL =
-  "border-white/12 bg-[#0F1115]/65 text-foreground hover:border-emerald-400/40 hover:bg-[#18202C]/80";
+  "border-border bg-card text-foreground hover:border-emerald-400/40 hover:bg-card";
 
 function getEpochMs(): number {
   return Date.now();
@@ -201,10 +201,10 @@ function FormattedMarkdownContent({ content }: { content: string }) {
             <div
               key={segIdx}
               dir="ltr"
-              className="overflow-hidden rounded-xl border border-white/10 bg-[#0A0C10]/85"
+              className="overflow-hidden rounded-xl border border-border bg-popover"
             >
               {lang && (
-                <div className="border-b border-white/10 bg-white/5 px-3 py-1 font-mono text-[11px] text-muted-foreground uppercase">
+                <div className="border-b border-border bg-white/5 px-3 py-1 font-mono text-[11px] text-muted-foreground uppercase">
                   {lang}
                 </div>
               )}
@@ -865,7 +865,7 @@ export function TeacherAiAssistantClient({
         DARK_GLASS_SHELL,
       )}
     >
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-[#0F1115]/60 px-4 py-3 backdrop-blur-md sm:px-6">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-4 py-3 backdrop-blur-md sm:px-6">
         <div className="flex items-center gap-2.5">
           <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-emerald-400/25 bg-emerald-500/15 text-emerald-400 shadow-2xs">
             <Sparkles className="size-4" aria-hidden="true" />
@@ -913,7 +913,7 @@ export function TeacherAiAssistantClient({
                 {history.conversations.length > 0 && (
                   <Badge
                     variant="outline"
-                    className="ms-0.5 border-white/15 bg-white/5 px-1.5 py-0 text-[10px]"
+                    className="ms-0.5 border-border bg-white/5 px-1.5 py-0 text-[10px]"
                   >
                     {history.conversations.length}
                   </Badge>
@@ -922,9 +922,9 @@ export function TeacherAiAssistantClient({
             </SheetTrigger>
             <SheetContent
               side="right"
-              className="flex w-80 flex-col border-white/10 bg-[#0F1115]/95 p-0 backdrop-blur-xl sm:max-w-sm"
+              className="flex w-80 flex-col border-border bg-popover p-0 backdrop-blur-xl sm:max-w-sm"
             >
-              <SheetHeader className="border-b border-white/10 px-5 py-4 text-start">
+              <SheetHeader className="border-b border-border px-5 py-4 text-start">
                 <div className="flex items-center justify-between pe-6">
                   <SheetTitle className="flex items-center gap-2 text-base">
                     <History className="size-4 text-emerald-400" />
@@ -936,7 +936,7 @@ export function TeacherAiAssistantClient({
                 </SheetDescription>
               </SheetHeader>
 
-              <div className="border-b border-white/10 px-4 py-2.5">
+              <div className="border-b border-border px-4 py-2.5">
                 <Button
                   type="button"
                   variant="gold"
@@ -966,7 +966,7 @@ export function TeacherAiAssistantClient({
                           "group relative flex w-full cursor-pointer flex-col rounded-xl border p-3 text-start text-xs transition-colors",
                           isActive
                             ? "border-emerald-400/50 bg-emerald-500/15 font-medium text-foreground"
-                            : "border-white/10 bg-[#0F1115]/60 text-muted-foreground hover:border-emerald-400/35 hover:bg-[#161B24]/80 hover:text-foreground",
+                            : "border-border bg-card text-muted-foreground hover:border-emerald-400/35 hover:bg-card hover:text-foreground",
                         )}
                       >
                         <div className="flex items-start justify-between gap-2">
@@ -1079,7 +1079,7 @@ export function TeacherAiAssistantClient({
                         "max-w-[88%] rounded-2xl px-4 py-3.5 sm:max-w-[85%]",
                         isUser
                           ? "space-y-2.5 border border-emerald-400/25 bg-emerald-950/60 text-sm text-foreground shadow-2xs backdrop-blur-md"
-                          : "w-full space-y-3 border border-white/10 bg-[#131720]/75 text-foreground shadow-2xs backdrop-blur-md",
+                          : "w-full space-y-3 border border-border bg-card text-foreground shadow-2xs backdrop-blur-md",
                       )}
                     >
                       {isUser ? (
@@ -1104,7 +1104,7 @@ export function TeacherAiAssistantClient({
                           <FormattedMarkdownContent content={turn.content} />
 
                           {turn.citations && turn.citations.length > 0 && (
-                            <div className="space-y-1.5 border-t border-white/10 pt-2.5">
+                            <div className="space-y-1.5 border-t border-border pt-2.5">
                               <p className="text-[11px] font-semibold text-emerald-400">
                                 Cited Sources:
                               </p>
@@ -1113,7 +1113,7 @@ export function TeacherAiAssistantClient({
                                   <Badge
                                     key={idx}
                                     variant="outline"
-                                    className="border-white/15 bg-[#0F1115]/60 text-[10px]"
+                                    className="border-border bg-card text-[10px]"
                                   >
                                     <FileText className="mr-1 size-2.5 text-emerald-400" />
                                     {cit.sourceTitle}
@@ -1125,7 +1125,7 @@ export function TeacherAiAssistantClient({
 
                           {turn.draftQuestions &&
                             turn.draftQuestions.length > 0 && (
-                              <div className="space-y-3 border-t border-white/10 pt-4">
+                              <div className="space-y-3 border-t border-border pt-4">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                   <p className="text-sm font-semibold text-foreground">
                                     Review & Approve Questions (
@@ -1134,7 +1134,7 @@ export function TeacherAiAssistantClient({
                                   {courseExams.length > 0 && (
                                     <select
                                       className={cn(
-                                        "h-8 rounded-lg border border-white/10 bg-[#0F1115] px-2 text-xs text-foreground",
+                                        "h-8 rounded-lg border border-border bg-popover px-2 text-xs text-foreground",
                                       )}
                                       value={
                                         targetExamId || courseExams[0]?.id || ""
@@ -1159,13 +1159,13 @@ export function TeacherAiAssistantClient({
                                     return (
                                       <div
                                         key={idx}
-                                        className="space-y-2 rounded-xl border border-white/10 bg-[#0F1115]/60 p-3"
+                                        className="space-y-2 rounded-xl border border-border bg-card p-3"
                                       >
                                         <div className="flex flex-wrap items-center justify-between gap-2">
                                           <div className="flex items-center gap-1.5">
                                             <Badge
                                               variant="outline"
-                                              className="border-white/15 bg-white/5 uppercase"
+                                              className="border-border bg-white/5 uppercase"
                                             >
                                               {dq.questionType.replace(
                                                 "_",
@@ -1180,7 +1180,7 @@ export function TeacherAiAssistantClient({
                                             </Badge>
                                             <Badge
                                               variant="outline"
-                                              className="border-white/15 bg-white/5"
+                                              className="border-border bg-white/5"
                                             >
                                               {dq.points} pts
                                             </Badge>
@@ -1250,7 +1250,7 @@ export function TeacherAiAssistantClient({
                     </div>
 
                     {isUser && (
-                      <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-[#131720]/80 text-muted-foreground">
+                      <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground">
                         <User className="size-4" aria-hidden="true" />
                       </div>
                     )}
@@ -1263,7 +1263,7 @@ export function TeacherAiAssistantClient({
                   <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl border border-emerald-400/35 bg-emerald-500/15 text-emerald-400">
                     <Loader2 className="size-4 animate-spin" />
                   </div>
-                  <div className="rounded-2xl border border-white/10 bg-[#131720]/75 px-4 py-3 text-xs text-muted-foreground backdrop-blur-md">
+                  <div className="rounded-2xl border border-border bg-card px-4 py-3 text-xs text-muted-foreground backdrop-blur-md">
                     Analyzing course data & generating response...
                   </div>
                 </div>
@@ -1273,7 +1273,7 @@ export function TeacherAiAssistantClient({
         </div>
       </div>
 
-      <div className="shrink-0 border-t border-white/10 bg-[#0F1115]/65 px-4 py-3 backdrop-blur-xl sm:px-6">
+      <div className="shrink-0 border-t border-border bg-card px-4 py-3 backdrop-blur-xl sm:px-6">
         <div className="mx-auto w-full max-w-4xl space-y-2.5">
           {errorBanner && (
             <div className="flex items-center justify-between gap-2 rounded-xl border border-destructive/50 bg-destructive/15 px-3.5 py-2 text-xs text-destructive">
@@ -1301,7 +1301,7 @@ export function TeacherAiAssistantClient({
                 <Badge
                   key={doc.sourceTitle}
                   variant="outline"
-                  className="max-w-48 truncate border-white/15 bg-[#0F1115]/60 text-[10px]"
+                  className="max-w-48 truncate border-border bg-card text-[10px]"
                 >
                   <FileText className="mr-1 size-2.5 shrink-0 text-emerald-400" />
                   <span className="truncate">{doc.sourceTitle}</span>
@@ -1332,7 +1332,7 @@ export function TeacherAiAssistantClient({
                     variant="outline"
                     size="sm"
                     onClick={cancelVoiceRecording}
-                    className="h-7 border-white/15 px-2.5 text-xs"
+                    className="h-7 border-border px-2.5 text-xs"
                   >
                     <Trash2 className="size-3.5 text-rose-400" />
                     <span>Cancel</span>
@@ -1367,7 +1367,7 @@ export function TeacherAiAssistantClient({
               className="max-h-40 min-h-[48px] w-full resize-none bg-transparent px-2 py-1 text-sm text-foreground outline-none placeholder:text-muted-foreground/80 disabled:cursor-not-allowed disabled:opacity-60"
             />
 
-            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2">
+            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
               <div className="flex flex-wrap items-center gap-1.5">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -1392,7 +1392,7 @@ export function TeacherAiAssistantClient({
                   </DropdownMenuTrigger>
                   <DropdownMenuContent
                     align="start"
-                    className="w-72 border-white/10 bg-[#0F1115]/95 backdrop-blur-xl"
+                    className="w-72 border-border bg-popover backdrop-blur-xl"
                   >
                     <DropdownMenuLabel>Course Context</DropdownMenuLabel>
                     <DropdownMenuSeparator />
@@ -1433,7 +1433,7 @@ export function TeacherAiAssistantClient({
                   </DropdownMenuTrigger>
                   <DropdownMenuContent
                     align="start"
-                    className="w-64 border-white/10 bg-[#0F1115]/95 backdrop-blur-xl"
+                    className="w-64 border-border bg-popover backdrop-blur-xl"
                   >
                     <DropdownMenuLabel>AI Mode</DropdownMenuLabel>
                     <DropdownMenuSeparator />
@@ -1498,7 +1498,7 @@ export function TeacherAiAssistantClient({
                     </DropdownMenuTrigger>
                     <DropdownMenuContent
                       align="start"
-                      className="w-64 border-white/10 bg-[#0F1115]/95 backdrop-blur-xl"
+                      className="w-64 border-border bg-popover backdrop-blur-xl"
                     >
                       <DropdownMenuLabel>Target Lesson</DropdownMenuLabel>
                       <DropdownMenuSeparator />

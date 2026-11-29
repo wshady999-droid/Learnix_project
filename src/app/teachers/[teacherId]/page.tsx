@@ -62,7 +62,7 @@ async function PublicTeacherProfileLoader({
         </div>
 
         {/* Hero Profile Card */}
-        <Card className="overflow-hidden border-white/10 bg-[#0F1115]/80 text-foreground backdrop-blur-xl shadow-[0_12px_36px_rgba(0,0,0,0.35)]">
+        <Card className="overflow-hidden border-border bg-card text-foreground backdrop-blur-xl shadow-[0_12px_36px_rgba(0,0,0,0.35)]">
           <CardContent className="grid gap-6 p-6 sm:p-8 lg:grid-cols-12">
             <div className="flex flex-col items-start gap-4 sm:flex-row lg:col-span-8">
               {profile.avatarUrl ? (
@@ -93,13 +93,13 @@ async function PublicTeacherProfileLoader({
 
                 <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
                   {profile.experienceYears !== null && (
-                    <Badge variant="outline" className="gap-1 border-white/15">
+                    <Badge variant="outline" className="gap-1 border-border">
                       <Briefcase className="size-3 text-emerald-400" />
                       {profile.experienceYears}{" "}
                       {profile.experienceYears === 1 ? "year" : "years"} teaching
                     </Badge>
                   )}
-                  <Badge variant="outline" className="gap-1 border-white/15">
+                  <Badge variant="outline" className="gap-1 border-border">
                     <BookOpen className="size-3 text-emerald-400" />
                     {profile.courses.length} Published{" "}
                     {profile.courses.length === 1 ? "Course" : "Courses"}
@@ -109,7 +109,7 @@ async function PublicTeacherProfileLoader({
                       href={profile.websiteUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded-md border border-white/15 px-2.5 py-1 text-emerald-400 hover:bg-white/5"
+                      className="inline-flex items-center gap-1 rounded-md border border-border px-2.5 py-1 text-emerald-400 hover:bg-white/5"
                     >
                       <span>Website</span>
                       <ExternalLink className="size-3" />
@@ -120,7 +120,7 @@ async function PublicTeacherProfileLoader({
                       href={profile.linkedinUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded-md border border-white/15 px-2.5 py-1 text-emerald-400 hover:bg-white/5"
+                      className="inline-flex items-center gap-1 rounded-md border border-border px-2.5 py-1 text-emerald-400 hover:bg-white/5"
                     >
                       <span>LinkedIn</span>
                       <ExternalLink className="size-3" />
@@ -142,7 +142,7 @@ async function PublicTeacherProfileLoader({
                   Instructor Rating
                 </p>
               </div>
-              <div className="rounded-xl border border-white/10 bg-[#141922]/80 p-4 text-center">
+              <div className="rounded-xl border border-border bg-popover p-4 text-center">
                 <Star className="mx-auto size-5 text-amber-400" />
                 <p className="mt-2 text-2xl font-bold text-foreground">
                   {profile.averageCourseRating > 0
@@ -160,7 +160,7 @@ async function PublicTeacherProfileLoader({
         {(profile.education || profile.certifications) && (
           <div className="grid gap-4 md:grid-cols-2">
             {profile.education && (
-              <Card className="border-white/10 bg-[#0F1115]/75">
+              <Card className="border-border bg-card">
                 <CardHeader className="pb-2">
                   <CardTitle className="flex items-center gap-2 text-base">
                     <GraduationCap className="size-4 text-emerald-400" />
@@ -173,7 +173,7 @@ async function PublicTeacherProfileLoader({
               </Card>
             )}
             {profile.certifications && (
-              <Card className="border-white/10 bg-[#0F1115]/75">
+              <Card className="border-border bg-card">
                 <CardHeader className="pb-2">
                   <CardTitle className="flex items-center gap-2 text-base">
                     <Award className="size-4 text-emerald-400" />
@@ -194,7 +194,7 @@ async function PublicTeacherProfileLoader({
             Published Courses ({profile.courses.length})
           </h2>
           {profile.courses.length === 0 ? (
-            <Card className="border-white/10 bg-[#0F1115]/60 p-8 text-center text-sm text-muted-foreground">
+            <Card className="border-border bg-card p-8 text-center text-sm text-muted-foreground">
               No published courses yet.
             </Card>
           ) : (
@@ -202,7 +202,7 @@ async function PublicTeacherProfileLoader({
               {profile.courses.map((course) => (
                 <Card
                   key={course.id}
-                  className="flex flex-col justify-between overflow-hidden border-white/10 bg-[#0F1115]/75 transition-colors hover:border-emerald-500/40"
+                  className="flex flex-col justify-between overflow-hidden border-border bg-card transition-colors hover:border-emerald-500/40"
                 >
                   <div>
                     <img
@@ -232,7 +232,7 @@ async function PublicTeacherProfileLoader({
                       </CardDescription>
                     </CardHeader>
                   </div>
-                  <CardContent className="flex items-center justify-between border-t border-white/10 pt-3 text-xs">
+                  <CardContent className="flex items-center justify-between border-t border-border pt-3 text-xs">
                     <span className="inline-flex items-center gap-1 text-muted-foreground">
                       <Clock className="size-3.5 text-emerald-400" />
                       {course.estimatedHours > 0
@@ -255,7 +255,7 @@ async function PublicTeacherProfileLoader({
             Verified Student Ratings & Reviews ({profile.reviews.length})
           </h2>
           {profile.reviews.length === 0 ? (
-            <Card className="border-white/10 bg-[#0F1115]/60 p-8 text-center text-sm text-muted-foreground">
+            <Card className="border-border bg-card p-8 text-center text-sm text-muted-foreground">
               No published student reviews yet.
             </Card>
           ) : (
@@ -263,7 +263,7 @@ async function PublicTeacherProfileLoader({
               {profile.reviews.map((rev) => (
                 <Card
                   key={rev.id}
-                  className="border-white/10 bg-[#0F1115]/75 p-4 text-xs"
+                  className="border-border bg-card p-4 text-xs"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="space-y-0.5">

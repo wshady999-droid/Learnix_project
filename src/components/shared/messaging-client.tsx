@@ -51,7 +51,7 @@ interface MessagingClientProps {
 }
 
 const TRANSLUCENT_PANEL =
-  "flex h-full flex-col overflow-hidden border-white/10 bg-[#0F1115]/75 text-foreground backdrop-blur-xl shadow-[0_10px_34px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)] dark:border-white/10 dark:bg-[#0F1115]/75";
+  "flex h-full flex-col overflow-hidden border-border bg-card text-foreground backdrop-blur-xl shadow-[0_10px_34px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)] dark:border-border dark:bg-card";
 
 function formatDuration(seconds: number | null | undefined): string {
   const safe = Math.max(0, Math.round(seconds ?? 0));
@@ -650,7 +650,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
 
       <div className="grid h-[calc(100dvh-13.5rem)] min-h-[540px] gap-4 lg:grid-cols-12">
         <Card className={cn(TRANSLUCENT_PANEL, "lg:col-span-4")}>
-          <CardHeader className="space-y-3 border-b border-white/10 pb-3">
+          <CardHeader className="space-y-3 border-b border-border pb-3">
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
@@ -659,7 +659,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
                   "flex-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors",
                   sidebarTab === "chats"
                     ? "bg-emerald-500 text-white shadow-xs"
-                    : "bg-[#0F1115]/55 text-muted-foreground hover:text-foreground",
+                    : "bg-muted text-muted-foreground hover:text-foreground",
                 )}
               >
                 Chats
@@ -672,7 +672,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
                   "flex-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors",
                   sidebarTab === "contacts"
                     ? "bg-emerald-500 text-white shadow-xs"
-                    : "bg-[#0F1115]/55 text-muted-foreground hover:text-foreground",
+                    : "bg-muted text-muted-foreground hover:text-foreground",
                 )}
               >
                 {contactsLabel} ({data.authorizedContacts.length})
@@ -685,7 +685,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
                     "flex-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors",
                     sidebarTab === "announcements"
                       ? "bg-emerald-500 text-white shadow-xs"
-                      : "bg-[#0F1115]/55 text-muted-foreground hover:text-foreground",
+                      : "bg-muted text-muted-foreground hover:text-foreground",
                   )}
                 >
                   Notices
@@ -701,7 +701,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={`Search ${sidebarTab === "contacts" ? contactsLabel.toLowerCase() : "chats & groups"}...`}
-                  className="h-9 border-white/10 bg-[#0F1115]/55 pl-8 text-xs backdrop-blur-md"
+                  className="h-9 border-border bg-muted pl-8 text-xs backdrop-blur-md"
                 />
               </div>
               {canCreateGroup && (
@@ -747,8 +747,8 @@ export function MessagingClient({ data }: MessagingClientProps) {
                         className={cn(
                           "flex w-full items-start gap-3 rounded-xl border p-3 text-left transition-colors",
                           isSelected
-                            ? "border-emerald-500/45 bg-[#0F1115]/65"
-                            : "border-transparent hover:border-white/10 hover:bg-[#0F1115]/45",
+                            ? "border-emerald-500/45 bg-card"
+                            : "border-transparent hover:border-border hover:bg-muted",
                         )}
                       >
                         {conv.isGroup ? (
@@ -827,7 +827,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
                       type="button"
                       disabled={isPending}
                       onClick={() => handleOpenContactChat(contact)}
-                      className="flex w-full items-center gap-3 rounded-xl border border-white/10 bg-[#0F1115]/45 p-3 text-left transition-colors hover:border-emerald-500/45 hover:bg-[#0F1115]/65"
+                      className="flex w-full items-center gap-3 rounded-xl border border-border bg-muted p-3 text-left transition-colors hover:border-emerald-500/45 hover:bg-card"
                     >
                       {contact.avatarUrl ? (
                         <img
@@ -877,8 +877,8 @@ export function MessagingClient({ data }: MessagingClientProps) {
                     className={cn(
                       "group relative w-full cursor-pointer rounded-xl border p-3 text-left transition-colors",
                       activeAnnouncement?.id === ann.id
-                        ? "border-emerald-500/45 bg-[#0F1115]/65"
-                        : "border-white/10 bg-[#0F1115]/45 hover:bg-[#0F1115]/60",
+                        ? "border-emerald-500/45 bg-card"
+                        : "border-border bg-muted hover:bg-card",
                     )}
                   >
                     <div className="flex items-center justify-between gap-2 pe-6">
@@ -948,11 +948,11 @@ export function MessagingClient({ data }: MessagingClientProps) {
                 <CardTitle className="text-xl">
                   {activeAnnouncement.title}
                 </CardTitle>
-                <div className="rounded-xl border border-white/10 bg-[#0F1115]/55 p-4 text-sm leading-relaxed whitespace-pre-wrap text-foreground backdrop-blur-md">
+                <div className="rounded-xl border border-border bg-muted p-4 text-sm leading-relaxed whitespace-pre-wrap text-foreground backdrop-blur-md">
                   {activeAnnouncement.body}
                 </div>
               </div>
-              <div className="rounded-xl border border-white/10 bg-[#0F1115]/55 px-4 py-3 text-center text-xs text-muted-foreground">
+              <div className="rounded-xl border border-border bg-muted px-4 py-3 text-center text-xs text-muted-foreground">
                 Platform announcements remain visible until you explicitly
                 delete them.
               </div>
@@ -967,7 +967,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
             </CardContent>
           ) : (
             <>
-              <CardHeader className="flex flex-row items-center justify-between gap-3 border-b border-white/10 py-3.5">
+              <CardHeader className="flex flex-row items-center justify-between gap-3 border-b border-border py-3.5">
                 <div className="flex min-w-0 items-center gap-3">
                   {activeConv.isGroup ? (
                     <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-emerald-500/40 bg-emerald-500/15 text-emerald-400">
@@ -1046,7 +1046,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
                             "max-w-[82%] rounded-2xl p-3 shadow-2xs",
                             isMine
                               ? "ml-auto bg-emerald-600/90 text-white"
-                              : "mr-auto border border-white/10 bg-[#0F1115]/60 text-foreground backdrop-blur-md",
+                              : "mr-auto border border-border bg-card text-foreground backdrop-blur-md",
                           )}
                         >
                           {!isMine && (
@@ -1176,7 +1176,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
                   <div ref={messagesEndRef} />
                 </div>
 
-                <div className="space-y-2 border-t border-white/10 pt-3">
+                <div className="space-y-2 border-t border-border pt-3">
                   {pendingAttachment && (
                     <div className="flex items-center justify-between rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs">
                       <span className="inline-flex items-center gap-1.5 truncate font-medium">
@@ -1211,7 +1211,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
                           size="sm"
                           disabled={sendingVoice}
                           onClick={cancelVoiceRecording}
-                          className="h-8 border-white/15 px-2.5 text-xs"
+                          className="h-8 border-border px-2.5 text-xs"
                         >
                           <Trash2 className="size-3.5 text-rose-400" />
                           <span>Cancel</span>
@@ -1235,7 +1235,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
                   ) : (
                     <div className="flex items-end gap-2">
                       <label
-                        className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-white/10 bg-[#0F1115]/55 px-3 text-muted-foreground backdrop-blur-md transition-colors hover:border-emerald-500/50 hover:text-foreground"
+                        className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-muted px-3 text-muted-foreground backdrop-blur-md transition-colors hover:border-emerald-500/50 hover:text-foreground"
                         title="Attach document, image, audio, or ZIP (max 25 MB)"
                       >
                         <Paperclip className="size-4 text-emerald-400" />
@@ -1252,7 +1252,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
                         type="button"
                         disabled={isPending || uploadingAttachment}
                         onClick={() => void startVoiceRecording()}
-                        className="inline-flex h-10 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[#0F1115]/55 px-3 text-muted-foreground backdrop-blur-md transition-colors hover:border-emerald-500/50 hover:text-foreground disabled:opacity-50"
+                        className="inline-flex h-10 shrink-0 items-center justify-center rounded-lg border border-border bg-muted px-3 text-muted-foreground backdrop-blur-md transition-colors hover:border-emerald-500/50 hover:text-foreground disabled:opacity-50"
                         title="Record voice message"
                       >
                         <Mic className="size-4 text-emerald-400" />
@@ -1273,7 +1273,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
                             ? "Uploading attachment..."
                             : "Type a message or click the mic to send a voice note..."
                         }
-                        className="min-h-10 flex-1 resize-none border-white/10 bg-[#0F1115]/55 backdrop-blur-md"
+                        className="min-h-10 flex-1 resize-none border-border bg-muted backdrop-blur-md"
                       />
 
                       <Button
@@ -1299,7 +1299,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
       {/* Teacher / Admin Create Group Chat Modal */}
       {canCreateGroup && (
         <Dialog open={groupDialogOpen} onOpenChange={setGroupDialogOpen}>
-          <DialogContent className="border-white/10 bg-[#0F1115]/95 text-foreground backdrop-blur-xl sm:max-w-lg">
+          <DialogContent className="border-border bg-popover text-foreground backdrop-blur-xl sm:max-w-lg">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <Users className="size-5 text-emerald-400" />
@@ -1320,7 +1320,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
                   value={groupSubject}
                   onChange={(e) => setGroupSubject(e.target.value)}
                   placeholder="e.g., Midterm Review Group or Project Q&A"
-                  className="border-white/10 bg-[#141922]"
+                  className="border-border bg-popover"
                 />
               </div>
 
@@ -1335,7 +1335,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
                       setGroupCourseId(e.target.value);
                       setGroupMemberIds([]);
                     }}
-                    className="h-9 w-full rounded-lg border border-white/10 bg-[#141922] px-3 text-xs text-foreground"
+                    className="h-9 w-full rounded-lg border border-border bg-popover px-3 text-xs text-foreground"
                   >
                     <option value="">All My Courses</option>
                     {data.teacherCourses.map((c) => (
@@ -1378,10 +1378,10 @@ export function MessagingClient({ data }: MessagingClientProps) {
                   value={groupMemberSearch}
                   onChange={(e) => setGroupMemberSearch(e.target.value)}
                   placeholder="Filter students by name or email..."
-                  className="h-8 border-white/10 bg-[#141922] text-xs"
+                  className="h-8 border-border bg-popover text-xs"
                 />
 
-                <div className="max-h-44 space-y-1 overflow-y-auto rounded-xl border border-white/10 bg-[#141922]/75 p-2">
+                <div className="max-h-44 space-y-1 overflow-y-auto rounded-xl border border-border bg-popover p-2">
                   {groupCandidateContacts.length === 0 ? (
                     <p className="py-6 text-center text-muted-foreground">
                       No enrolled students match this filter.
@@ -1437,7 +1437,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
                   value={groupInitialMessage}
                   onChange={(e) => setGroupInitialMessage(e.target.value)}
                   placeholder="Welcome everyone! Feel free to post your course questions here."
-                  className="border-white/10 bg-[#141922] text-xs"
+                  className="border-border bg-popover text-xs"
                 />
               </div>
             </div>

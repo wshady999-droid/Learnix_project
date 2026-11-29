@@ -38,28 +38,29 @@
   );
 
   /* ---------- Layer 2: Semantic tokens (light) ---------- */
-  --background: var(--brand-background);
+  /* Soft warm cream page, warm off-white cards — no pure white glare. */
+  --background: #f4f1e7; /* خلفية كريمية دافئة */
   --foreground: var(--brand-charcoal);
 
-  --card: rgb(255 255 255 / 0.7); /* خلفية زجاجية */
+  --card: rgb(253 252 247 / 0.72); /* أبيض دافئ ناعم (زجاجي) */
   --card-foreground: var(--brand-charcoal);
-  --popover: var(--brand-white);
+  --popover: #fdfcf7;
   --popover-foreground: var(--brand-charcoal);
 
   --primary: var(--brand-emerald);
   --primary-foreground: var(--brand-white);
 
-  --secondary: #efeeeb;
+  --secondary: #ece7db;
   --secondary-foreground: var(--brand-charcoal);
 
-  --muted: #f0efec;
-  --muted-foreground: var(--brand-grey);
+  --muted: #efeade;
+  --muted-foreground: #5e6a61; /* رمادي-أخضر دافئ سهل القراءة */
 
-  --accent: #e6f7f1;
+  --accent: #e5f2eb;
   --accent-foreground: var(--brand-emerald);
 
   --gold-foreground: var(--brand-emerald);
-  --gold-subtle: #e6f7f1;
+  --gold-subtle: #e5f2eb;
   --gold-border: #a7f3d0;
 
   --destructive: #b42318;
@@ -78,19 +79,19 @@
   --info-foreground: var(--brand-white);
   --info-subtle: #e9f0f8;
 
-  --border: #e5e3df;
-  --input: #dcdad5;
+  --border: #e1dcce;
+  --input: #d9d4c5;
   --ring: var(--brand-emerald);
 
   --overlay: rgb(32 33 36 / 0.45);
 
   /* Sidebar */
-  --sidebar: rgb(255 255 255 / 0.8); /* خلفية السايدبار شفافة شوية */
+  --sidebar: rgb(250 248 242 / 0.82); /* خلفية السايدبار دافئة شفافة */
   --sidebar-foreground: var(--brand-charcoal);
-  --sidebar-muted-foreground: var(--brand-grey);
-  --sidebar-accent: #e6f7f1;
+  --sidebar-muted-foreground: var(--muted-foreground);
+  --sidebar-accent: #e5f2eb;
   --sidebar-accent-foreground: var(--brand-emerald);
-  --sidebar-border: #e5e3df;
+  --sidebar-border: #e1dcce;
 
   /* Charts */
   --chart-1: var(--brand-emerald);
@@ -126,30 +127,31 @@
 }
 
 /* ---------- Layer 2: Semantic tokens (dark) ---------- */
+/* Deep Forest, slightly brighter — no pure black, cards clearly lifted. */
 .dark {
-  --background: #0a1f1d; /* خلفية دارك */
-  --foreground: #FAF9F4;
+  --background: #0e2a24; /* خلفية دارك أفتح قليلاً */
+  --foreground: #faf9f4;
 
-  --card: rgb(18 53 45 / 0.7); /* خلفية زجاجية دارك */
-  --card-foreground: #FAF9F4;
-  --popover: #12352D;
-  --popover-foreground: #FAF9F4;
+  --card: rgb(23 58 49 / 0.72); /* أخضر متوسط-داكن واضحة */
+  --card-foreground: #faf9f4;
+  --popover: #173a31;
+  --popover-foreground: #faf9f4;
 
   --primary: var(--brand-emerald);
   --primary-foreground: var(--brand-white);
 
-  --secondary: #12352D;
-  --secondary-foreground: #FAF9F4;
+  --secondary: #1b4238;
+  --secondary-foreground: #faf9f4;
 
-  --muted: #1A453B;
-  --muted-foreground: #7A9993;
+  --muted: #1e4a3f;
+  --muted-foreground: #9fbab3; /* نص ثانوي مقروء بدون أبيض نقي */
 
-  --accent: #1A453B;
-  --accent-foreground: var(--brand-emerald);
+  --accent: #1e4a3f;
+  --accent-foreground: var(--brand-emerald-highlight);
 
   --gold-foreground: var(--brand-emerald-highlight);
-  --gold-subtle: rgb(16 185 129 / 0.1);
-  --gold-border: rgb(16 185 129 / 0.3);
+  --gold-subtle: rgb(16 185 129 / 0.12);
+  --gold-border: rgb(16 185 129 / 0.32);
 
   --destructive: #e5534b;
   --destructive-foreground: #17181a;
@@ -167,29 +169,29 @@
   --info-foreground: #17181a;
   --info-subtle: #1c2733;
 
-  --border: #1A453B;
-  --input: #1A453B;
+  --border: #2b5348; /* حدود خفيفة لكن واضحة */
+  --input: #2b5348;
   --ring: var(--brand-emerald);
 
-  --overlay: rgb(0 0 0 / 0.6);
+  --overlay: rgb(0 0 0 / 0.55);
 
-  --sidebar: rgb(10 31 29 / 0.8); /* خلفية السايدبار دارك */
-  --sidebar-foreground: #FAF9F4;
-  --sidebar-muted-foreground: #7A9993;
-  --sidebar-accent: #1A453B;
-  --sidebar-accent-foreground: #FAF9F4;
-  --sidebar-border: #1A453B;
+  --sidebar: rgb(14 42 36 / 0.85); /* خلفية السايدبار دارك */
+  --sidebar-foreground: #faf9f4;
+  --sidebar-muted-foreground: #9fbab3;
+  --sidebar-accent: #1e4a3f;
+  --sidebar-accent-foreground: #faf9f4;
+  --sidebar-border: #2b5348;
 
   --chart-1: var(--brand-emerald);
-  --chart-2: #FAF9F4;
+  --chart-2: #faf9f4;
   --chart-3: var(--brand-emerald-highlight);
-  --chart-4: #7A9993;
+  --chart-4: #9fbab3;
   --chart-5: #34d399;
 
-  --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.3);
-  --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.35), 0 1px 2px -1px rgb(0 0 0 / 0.3);
-  --shadow-md: 0 6px 16px -6px rgb(0 0 0 / 0.5), 0 2px 4px -2px rgb(0 0 0 / 0.3);
-  --shadow-lg: 0 16px 40px -12px rgb(0 0 0 / 0.6);
+  --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.28);
+  --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.32), 0 1px 2px -1px rgb(0 0 0 / 0.28);
+  --shadow-md: 0 6px 16px -6px rgb(0 0 0 / 0.45), 0 2px 4px -2px rgb(0 0 0 / 0.28);
+  --shadow-lg: 0 16px 40px -12px rgb(0 0 0 / 0.55);
   --shadow-gold:
     inset 0 1px 0 rgb(255 255 255 / 0.28), 0 6px 18px -8px rgb(16 185 129 / 0.3);
   --shadow-gold-hover:

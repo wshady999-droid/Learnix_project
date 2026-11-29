@@ -44,13 +44,13 @@ interface NotificationsCenterClientProps {
 }
 
 const DARK_GLASS_CARD =
-  "border-white/10 bg-[#0F1115]/75 text-foreground backdrop-blur-xl shadow-[0_10px_34px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)] dark:border-white/10 dark:bg-[#0F1115]/75";
+  "border-border bg-card text-foreground backdrop-blur-xl shadow-[0_10px_34px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)] dark:border-border dark:bg-card";
 
 const DARK_GLASS_ITEM =
-  "border-white/10 bg-[#0F1115]/55 backdrop-blur-md";
+  "border-border bg-muted backdrop-blur-md";
 
 const DARK_GLASS_UNREAD_ITEM =
-  "border-[#C99A22]/50 bg-[#0F1115]/65 backdrop-blur-md shadow-[0_0_20px_rgba(201,154,34,0.1)]";
+  "border-[#C99A22]/50 bg-card backdrop-blur-md shadow-[0_0_20px_rgba(201,154,34,0.1)]";
 
 export function NotificationsCenterClient({
   userId,
@@ -226,7 +226,7 @@ export function NotificationsCenterClient({
               size="sm"
               disabled={isPending}
               onClick={handleMarkAllRead}
-              className="border-white/15 bg-[#0F1115]/60 hover:bg-[#0F1115]/80"
+              className="border-border bg-card hover:bg-card"
             >
               <CheckCheck className="mr-1.5 size-4" />
               Mark All Read
@@ -249,7 +249,7 @@ export function NotificationsCenterClient({
 
       <div className="grid gap-6 lg:grid-cols-12">
         <Card className={cn(DARK_GLASS_CARD, "lg:col-span-8")}>
-          <CardHeader className="border-b border-white/10">
+          <CardHeader className="border-b border-border">
             <CardTitle className="flex items-center gap-2 text-base">
               <Bell className="size-4 text-[#C99A22]" />
               <span>Notification History</span>
@@ -302,7 +302,7 @@ export function NotificationsCenterClient({
                         asChild
                         variant="outline"
                         size="sm"
-                        className="border-white/15 bg-[#0F1115]/60 hover:bg-[#0F1115]/80"
+                        className="border-border bg-card hover:bg-card"
                       >
                         <Link href={item.actionUrl}>
                           <span>Open</span>
@@ -348,7 +348,7 @@ export function NotificationsCenterClient({
         </Card>
 
         <Card className={cn(DARK_GLASS_CARD, "lg:col-span-4")}>
-          <CardHeader className="border-b border-white/10">
+          <CardHeader className="border-b border-border">
             <CardTitle className="flex items-center gap-2 text-base">
               <Settings2 className="size-4 text-[#C99A22]" />
               <span>Notification Preferences</span>

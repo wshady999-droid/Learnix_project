@@ -62,13 +62,13 @@ interface ProfileSettingsClientProps {
 }
 
 const DARK_GLASS_CARD =
-  "border-white/10 bg-[#0F1115]/75 text-foreground backdrop-blur-xl shadow-[0_10px_34px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)] dark:border-white/10 dark:bg-[#0F1115]/75";
+  "border-border bg-card text-foreground backdrop-blur-xl shadow-[0_10px_34px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)] dark:border-border dark:bg-card";
 
 const DARK_GLASS_INNER =
-  "border-white/10 bg-[#0F1115]/55 backdrop-blur-md";
+  "border-border bg-muted backdrop-blur-md";
 
 const DARK_GLASS_FIELD =
-  "border-white/10 bg-[#0F1115]/55 text-foreground backdrop-blur-md focus-visible:border-emerald-400/50";
+  "border-border bg-muted text-foreground backdrop-blur-md focus-visible:border-emerald-400/50";
 
 const ALLOWED_AVATAR_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif"];
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
@@ -348,7 +348,7 @@ export function ProfileSettingsClient({
 
         {/* 1. Personal Information & Avatar */}
         <Card className={DARK_GLASS_CARD}>
-          <CardHeader className="border-b border-white/10">
+          <CardHeader className="border-b border-border">
             <CardTitle className="flex items-center gap-2 text-lg">
               <UserCheck className="size-5 text-[#C99A22]" aria-hidden="true" />
               <span>{authT.profile.personalInfoTitle}</span>
@@ -357,7 +357,7 @@ export function ProfileSettingsClient({
           </CardHeader>
           <CardContent className="space-y-6 pt-5">
             <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
-              <div className="relative flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#C99A22]/50 bg-[#0F1115]/80 text-xl font-bold text-[#C99A22]">
+              <div className="relative flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#C99A22]/50 bg-card text-xl font-bold text-[#C99A22]">
                 {avatarUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -374,7 +374,7 @@ export function ProfileSettingsClient({
                 <Label
                   htmlFor="profile-avatar-upload"
                   className={cn(
-                    "inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold text-foreground shadow-xs transition-colors hover:border-[#C99A22]/50 hover:bg-[#0F1115]/80",
+                    "inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold text-foreground shadow-xs transition-colors hover:border-[#C99A22]/50 hover:bg-card",
                     DARK_GLASS_INNER,
                   )}
                 >
@@ -431,7 +431,7 @@ export function ProfileSettingsClient({
                     className={cn(fieldBase, "h-10 py-2", DARK_GLASS_FIELD)}
                   >
                     {COUNTRY_CALLING_CODES.map((c) => (
-                      <option key={c.iso2} value={c.iso2} className="bg-[#0F1115] text-foreground">
+                      <option key={c.iso2} value={c.iso2} className="bg-popover text-foreground">
                         {c.flag} {c.iso2} ({c.dialCode})
                       </option>
                     ))}
@@ -491,7 +491,7 @@ export function ProfileSettingsClient({
 
         {/* 2. Language, Theme & Notification Preferences */}
         <Card className={DARK_GLASS_CARD}>
-          <CardHeader className="border-b border-white/10">
+          <CardHeader className="border-b border-border">
             <CardTitle className="flex items-center gap-2 text-lg">
               <Globe className="size-5 text-[#C99A22]" aria-hidden="true" />
               <span>{authT.profile.preferencesTitle}</span>
@@ -512,7 +512,7 @@ export function ProfileSettingsClient({
                     className={cn(fieldBase, "h-10 py-2", DARK_GLASS_FIELD)}
                   >
                     {SUPPORTED_LOCALES.map((code) => (
-                      <option key={code} value={code} className="bg-[#0F1115] text-foreground">
+                      <option key={code} value={code} className="bg-popover text-foreground">
                         {LOCALE_METADATA[code].nativeName} ({LOCALE_METADATA[code].shortLabel})
                       </option>
                     ))}
@@ -527,9 +527,9 @@ export function ProfileSettingsClient({
                     onChange={(e) => setPreferredTheme(e.target.value as Theme)}
                     className={cn(fieldBase, "h-10 py-2", DARK_GLASS_FIELD)}
                   >
-                    <option value="light" className="bg-[#0F1115] text-foreground">{t.theme.light}</option>
-                    <option value="dark" className="bg-[#0F1115] text-foreground">{t.theme.dark}</option>
-                    <option value="system" className="bg-[#0F1115] text-foreground">{t.theme.system}</option>
+                    <option value="light" className="bg-popover text-foreground">{t.theme.light}</option>
+                    <option value="dark" className="bg-popover text-foreground">{t.theme.dark}</option>
+                    <option value="system" className="bg-popover text-foreground">{t.theme.system}</option>
                   </select>
                 </div>
               </div>
@@ -558,7 +558,7 @@ export function ProfileSettingsClient({
                   ).map((item) => (
                     <label
                       key={item.key}
-                      className="flex cursor-pointer items-center justify-between rounded-lg border border-white/10 bg-[#0F1115]/45 px-3.5 py-2.5 text-xs font-medium text-foreground select-none transition-colors hover:border-white/20 hover:bg-[#0F1115]/65"
+                      className="flex cursor-pointer items-center justify-between rounded-lg border border-border bg-muted px-3.5 py-2.5 text-xs font-medium text-foreground select-none transition-colors hover:border-border hover:bg-popover/65"
                     >
                       <span>{item.label}</span>
                       <input
@@ -588,7 +588,7 @@ export function ProfileSettingsClient({
 
         {/* 3. Password & Session Security */}
         <Card className={DARK_GLASS_CARD}>
-          <CardHeader className="border-b border-white/10">
+          <CardHeader className="border-b border-border">
             <CardTitle className="flex items-center gap-2 text-lg">
               <KeyRound className="size-5 text-[#C99A22]" aria-hidden="true" />
               <span>{authT.profile.securityTitle}</span>
