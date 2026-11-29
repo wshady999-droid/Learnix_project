@@ -1,14 +1,13 @@
-
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Disable Next.js development indicator
   devIndicators: false,
-
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
   reactStrictMode: true,
+  
+  serverExternalPackages: ["onnxruntime-web", "rtmlib-ts"],
 
   images: {
     formats: ["image/avif", "image/webp"],

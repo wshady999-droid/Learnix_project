@@ -228,7 +228,7 @@ export function MyLearningOrbitClient({ data }: MyLearningOrbitClientProps) {
         </div>
 
         {/* Course Overview Header */}
-        <Card className="overflow-hidden border-border/70 bg-white/20 backdrop-blur-lg dark:bg-[#121a19]">
+        <Card className="overflow-hidden border-border/70 bg-card backdrop-blur-lg">
           <CardContent className="grid gap-6 p-6 lg:grid-cols-12">
             <div className="lg:col-span-4">
               <img
@@ -578,7 +578,7 @@ export function MyLearningOrbitClient({ data }: MyLearningOrbitClientProps) {
           asChild
           variant="outline"
           size="sm"
-          className="bg-white/20 backdrop-blur-md dark:bg-[#121a19]"
+          className="bg-card backdrop-blur-md"
         >
           <Link href="/student/courses">
             <BookOpen className="size-4 text-[#10b981]" aria-hidden="true" />
@@ -621,7 +621,7 @@ export function MyLearningOrbitClient({ data }: MyLearningOrbitClientProps) {
             return (
               <article
                 key={course.id}
-                className="flex flex-col justify-between overflow-hidden rounded-2xl border border-border/80 bg-[#0F1115]/80 text-foreground shadow-md backdrop-blur-md transition-colors hover:border-[#10b981]/50"
+                className="flex flex-col justify-between overflow-hidden rounded-2xl border border-border/80 bg-card text-foreground shadow-md backdrop-blur-md transition-colors hover:border-[#10b981]/50"
               >
                 <div>
                   <div className="relative h-48 w-full overflow-hidden">
@@ -663,7 +663,7 @@ export function MyLearningOrbitClient({ data }: MyLearningOrbitClientProps) {
                       </Link>
                     </p>
 
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
                       <div
                         className="h-full bg-emerald-500 transition-all"
                         style={{
@@ -685,7 +685,7 @@ export function MyLearningOrbitClient({ data }: MyLearningOrbitClientProps) {
                   </div>
                 </div>
 
-                <div className="border-t border-white/10 px-5 py-4">
+                <div className="border-t border-border px-5 py-4">
                   <Button
                     type="button"
                     onClick={() => openCourseWorkspace(course.id)}

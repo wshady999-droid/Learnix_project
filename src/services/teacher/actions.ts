@@ -63,9 +63,7 @@ async function notifyEnrolledCourseStudents(params: {
       .eq("course_id", params.courseId)
       .neq("status", "dropped");
 
-    const studentIds = Array.from(
-      new Set((enrollments ?? []).map((e) => e.student_id)),
-    );
+    const studentIds = Array.from(new Set((enrollments ?? []).map((e) => e.student_id)));
     if (studentIds.length === 0) return;
 
     await supabase.rpc("dispatch_event_notification", {
@@ -171,9 +169,7 @@ export async function teacherSaveCourseAction(
         title: parsed.data.title,
         category: resolvedCategoryName,
         category_id: resolvedCategoryId,
-        subtitle:
-          parsed.data.summary ||
-          parsed.data.description.slice(0, 140),
+        subtitle: parsed.data.summary || parsed.data.description.slice(0, 140),
         description: parsed.data.description,
         department_id: parsed.data.departmentId ?? null,
         educational_level_id: parsed.data.educationalLevelId ?? null,
@@ -184,8 +180,7 @@ export async function teacherSaveCourseAction(
         passing_score: parsed.data.passingScore,
         completion_requirements: parsed.data.completionRequirements || null,
         thumbnail_url: parsed.data.thumbnailUrl ?? undefined,
-        published_at:
-          parsed.data.status === "published" ? new Date().toISOString() : undefined,
+        published_at: parsed.data.status === "published" ? new Date().toISOString() : undefined,
       })
       .eq("id", parsed.data.id)
       .select("id, code")
@@ -219,8 +214,7 @@ export async function teacherSaveCourseAction(
       title: parsed.data.title,
       category: resolvedCategoryName || COURSE_CATEGORIES[0],
       category_id: resolvedCategoryId,
-      subtitle:
-        parsed.data.summary || parsed.data.description.slice(0, 140),
+      subtitle: parsed.data.summary || parsed.data.description.slice(0, 140),
       description: parsed.data.description,
       teacher_id: auth.data.userId,
       department_id: parsed.data.departmentId ?? null,
@@ -232,8 +226,7 @@ export async function teacherSaveCourseAction(
       passing_score: parsed.data.passingScore,
       completion_requirements: parsed.data.completionRequirements || null,
       thumbnail_url: parsed.data.thumbnailUrl ?? null,
-      published_at:
-        parsed.data.status === "published" ? new Date().toISOString() : null,
+      published_at: parsed.data.status === "published" ? new Date().toISOString() : null,
     })
     .select("id, code")
     .single();
@@ -278,8 +271,7 @@ export async function teacherToggleCourseStatusAction(params: {
     .from("courses")
     .update({
       status: params.status,
-      published_at:
-        params.status === "published" ? new Date().toISOString() : undefined,
+      published_at: params.status === "published" ? new Date().toISOString() : undefined,
     })
     .eq("id", params.courseId)
     .select("id, title, status")
@@ -471,9 +463,7 @@ const saveLessonSchema = z.object({
   courseId: z.string().uuid(),
   chapterId: z.string().uuid(),
   title: z.string().trim().min(2).max(160),
-  contentType: z
-    .enum(["video", "pdf", "presentation", "article", "quiz"])
-    .default("video"),
+  contentType: z.enum(["video", "pdf", "presentation", "article", "quiz"]).default("video"),
   summary: z.string().trim().max(500).optional(),
   bodyMarkdown: z.string().trim().max(15000).optional(),
   durationMinutes: z.coerce.number().int().min(1).max(600).default(15),
@@ -598,8 +588,7 @@ export async function teacherSaveLessonAction(
         course_id: parsed.data.courseId,
         storage_bucket: prevBucket,
         storage_path: prevLesson.attachment_storage_path,
-        file_name:
-          prevLesson.attachment_storage_path.split("/").pop() || "material",
+        file_name: prevLesson.attachment_storage_path.split("/").pop() || "material",
         version_number: (count ?? 0) + 1,
         uploaded_by: auth.data.userId,
       });
@@ -621,11 +610,7 @@ export async function teacherSaveLessonAction(
     return { ok: true, data: { id: data.id } };
   }
 
-  const { data, error } = await supabase
-    .from("lessons")
-    .insert(payload)
-    .select("id")
-    .single();
+  const { data, error } = await supabase.from("lessons").insert(payload).select("id").single();
 
   if (error || !data) {
     return { ok: false, error: error?.message ?? "Failed to create lesson." };
@@ -1099,13 +1084,7 @@ const saveQuestionSchema = z.object({
   id: z.string().uuid().optional(),
   examId: z.string().uuid(),
   courseId: z.string().uuid(),
-  questionType: z.enum([
-    "single_choice",
-    "multiple_choice",
-    "true_false",
-    "short_answer",
-    "essay",
-  ]),
+  questionType: z.enum(["single_choice", "multiple_choice", "true_false", "short_answer", "essay"]),
   difficulty: z.enum(["easy", "medium", "hard"]).default("medium"),
   prompt: z.string().trim().min(3).max(4000),
   explanation: z.string().trim().max(3000).optional(),
@@ -1139,13 +1118,8 @@ export async function teacherSaveQuestionAction(
     return { ok: false, error: "You do not own this course." };
   }
 
-  if (
-    parsed.data.questionType !== "essay" &&
-    parsed.data.questionType !== "short_answer"
-  ) {
-    const validOptions = parsed.data.options.filter(
-      (o) => o.optionText.trim().length > 0,
-    );
+  if (parsed.data.questionType !== "essay" && parsed.data.questionType !== "short_answer") {
+    const validOptions = parsed.data.options.filter((o) => o.optionText.trim().length > 0);
     if (validOptions.length < 2) {
       return {
         ok: false,
@@ -1186,10 +1160,7 @@ export async function teacherSaveQuestionAction(
       return { ok: false, error: error?.message ?? "Failed to update question." };
     }
     questionId = data.id;
-    await supabase
-      .from("question_options")
-      .delete()
-      .eq("question_id", questionId);
+    await supabase.from("question_options").delete().eq("question_id", questionId);
   } else {
     const { data, error } = await supabase
       .from("questions")
@@ -1225,9 +1196,7 @@ export async function teacherSaveQuestionAction(
       is_correct: opt.isCorrect,
       position: idx + 1,
     }));
-    const { error: optErr } = await supabase
-      .from("question_options")
-      .insert(optionRows);
+    const { error: optErr } = await supabase.from("question_options").insert(optionRows);
     if (optErr) {
       return { ok: false, error: optErr.message };
     }
@@ -1293,9 +1262,7 @@ export async function teacherSaveGeneratedQuizAction(
   }
 
   const computedTotalPoints = Number(
-    parsed.data.questions
-      .reduce((sum, q) => sum + Number(q.points || 1), 0)
-      .toFixed(2),
+    parsed.data.questions.reduce((sum, q) => sum + Number(q.points || 1), 0).toFixed(2),
   );
 
   const hasShortOrEssay = parsed.data.questions.some(
@@ -1420,10 +1387,7 @@ export async function teacherDeleteQuestionAction(params: {
   }
 
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase
-    .from("questions")
-    .delete()
-    .eq("id", params.questionId);
+  const { error } = await supabase.from("questions").delete().eq("id", params.questionId);
   if (error) return { ok: false, error: error.message };
 
   revalidatePath("/teacher/exams");
@@ -1439,16 +1403,8 @@ export async function teacherImportBankQuestionToExamAction(params: {
 
   const supabase = await createSupabaseServerClient();
   const [sourceQRes, targetExamRes, sourceOptsRes] = await Promise.all([
-    supabase
-      .from("questions")
-      .select("*")
-      .eq("id", params.sourceQuestionId)
-      .maybeSingle(),
-    supabase
-      .from("exams")
-      .select("*")
-      .eq("id", params.targetExamId)
-      .maybeSingle(),
+    supabase.from("questions").select("*").eq("id", params.sourceQuestionId).maybeSingle(),
+    supabase.from("exams").select("*").eq("id", params.targetExamId).maybeSingle(),
     supabase
       .from("question_options")
       .select("*")
@@ -1588,9 +1544,7 @@ export async function teacherSendStudentFeedbackAction(
       .eq("course_id", parsed.data.courseId)
       .neq("status", "dropped");
 
-    recipientIds = Array.from(
-      new Set((enrollments ?? []).map((e) => e.student_id)),
-    );
+    recipientIds = Array.from(new Set((enrollments ?? []).map((e) => e.student_id)));
   }
 
   if (recipientIds.length === 0) {
@@ -1640,7 +1594,10 @@ const saveAssignmentSchema = z.object({
   maxPoints: z.coerce.number().min(1).max(1000).default(100),
   dueAt: z.string().trim().nullable().optional(),
   allowLateSubmissions: z.boolean().default(true),
-  submissionTypes: z.array(z.enum(["text", "file"])).min(1).default(["text", "file"]),
+  submissionTypes: z
+    .array(z.enum(["text", "file"]))
+    .min(1)
+    .default(["text", "file"]),
   attachmentStoragePath: z.string().trim().max(500).nullable().optional(),
   attachmentFileName: z.string().trim().max(255).nullable().optional(),
   newMaterials: z.array(assignmentMaterialInputSchema).default([]),
@@ -1703,11 +1660,8 @@ export async function teacherSaveAssignmentAction(
     allow_late_submissions: parsed.data.allowLateSubmissions,
     submission_types: parsed.data.submissionTypes,
     attachment_storage_path:
-      parsed.data.attachmentStoragePath ??
-      primaryMaterial?.storagePath ??
-      undefined,
-    attachment_file_name:
-      parsed.data.attachmentFileName ?? primaryMaterial?.fileName ?? undefined,
+      parsed.data.attachmentStoragePath ?? primaryMaterial?.storagePath ?? undefined,
+    attachment_file_name: parsed.data.attachmentFileName ?? primaryMaterial?.fileName ?? undefined,
     is_published: parsed.data.isPublished,
   };
 
@@ -1744,11 +1698,8 @@ export async function teacherSaveAssignmentAction(
       .insert({
         ...payload,
         attachment_storage_path:
-          parsed.data.attachmentStoragePath ??
-          primaryMaterial?.storagePath ??
-          null,
-        attachment_file_name:
-          parsed.data.attachmentFileName ?? primaryMaterial?.fileName ?? null,
+          parsed.data.attachmentStoragePath ?? primaryMaterial?.storagePath ?? null,
+        attachment_file_name: parsed.data.attachmentFileName ?? primaryMaterial?.fileName ?? null,
         created_by: auth.data.userId,
       })
       .select("id")
@@ -1791,9 +1742,7 @@ export async function teacherSaveAssignmentAction(
       mime_type: m.mimeType,
       uploaded_by: auth.data.userId,
     }));
-    const { error: matErr } = await supabase
-      .from("assignment_materials")
-      .insert(rows);
+    const { error: matErr } = await supabase.from("assignment_materials").insert(rows);
     if (matErr) {
       return { ok: false, error: matErr.message };
     }
@@ -2308,13 +2257,8 @@ export async function teacherReviewPausedExamAttemptAction(
       60,
       Math.floor((new Date(attempt.expires_at).getTime() - now.getTime()) / 1000),
     );
-    const resumeSeconds = Math.max(
-      60,
-      attempt.remaining_seconds ?? fallbackRemaining,
-    );
-    const nextExpiresAt = new Date(
-      now.getTime() + resumeSeconds * 1000,
-    ).toISOString();
+    const resumeSeconds = Math.max(60, attempt.remaining_seconds ?? fallbackRemaining);
+    const nextExpiresAt = new Date(now.getTime() + resumeSeconds * 1000).toISOString();
 
     const { error } = await supabase
       .from("exam_attempts")
@@ -2373,6 +2317,83 @@ export async function teacherReviewPausedExamAttemptAction(
   revalidatePath("/teacher/assignments");
   revalidatePath("/student/exams");
   revalidatePath(`/student/exams/${exam.id}`);
+  return { ok: true, data: { decision: parsed.data.decision } };
+}
+
+const reviewPhoneDetectionSchema = z.object({
+  violationId: z.string().uuid(),
+  decision: z.enum(["CONFIRMED", "DISMISSED"]),
+  notes: z.string().trim().max(1000).optional(),
+});
+
+/**
+ * Teacher/admin review of a phone-detection event. Validates course ownership
+ * server-side, stamps reviewer/time, and writes an append-only audit row via
+ * the exam_violation_reviews trigger. Students can never call this.
+ */
+export async function teacherReviewPhoneDetectionAction(
+  input: z.infer<typeof reviewPhoneDetectionSchema>,
+): Promise<ServiceResult<{ decision: "CONFIRMED" | "DISMISSED" }>> {
+  const auth = await requireRole(["teacher", "admin"]);
+  if (!auth.ok) return auth;
+
+  const parsed = reviewPhoneDetectionSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Invalid review decision.",
+    };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { data: violation } = await supabase
+    .from("exam_violations")
+    .select("id, attempt_id, violation_type")
+    .eq("id", parsed.data.violationId)
+    .maybeSingle();
+
+  if (!violation) return { ok: false, error: "Event not found." };
+  if (violation.violation_type !== "PHONE_DETECTED") {
+    return { ok: false, error: "This event is not a phone-detection event." };
+  }
+
+  const { data: attempt } = await supabase
+    .from("exam_attempts")
+    .select("exam_id")
+    .eq("id", violation.attempt_id)
+    .maybeSingle();
+  if (!attempt) return { ok: false, error: "Exam attempt not found." };
+
+  const { data: exam } = await supabase
+    .from("exams")
+    .select("course_id")
+    .eq("id", attempt.exam_id)
+    .maybeSingle();
+  if (!exam) return { ok: false, error: "Exam not found." };
+
+  const allowed = await verifyTeacherOwnsCourse({
+    courseId: exam.course_id,
+    userId: auth.data.userId,
+    role: auth.data.role,
+  });
+  if (!allowed) {
+    return { ok: false, error: "You do not own this course." };
+  }
+
+  const nowIso = new Date().toISOString();
+  const { error } = await supabase
+    .from("exam_violations")
+    .update({
+      review_status: parsed.data.decision,
+      reviewed_by: auth.data.userId,
+      reviewed_at: nowIso,
+      review_notes: parsed.data.notes || null,
+    })
+    .eq("id", violation.id);
+
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath("/teacher/assignments");
   return { ok: true, data: { decision: parsed.data.decision } };
 }
 

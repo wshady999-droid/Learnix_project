@@ -82,10 +82,7 @@ export async function getTeacherOverviewData(): Promise<ServiceResult<TeacherOve
       .eq("recipient_id", teacherId)
       .order("created_at", { ascending: false })
       .limit(15),
-    supabase
-      .from("conversation_participants")
-      .select("conversation_id")
-      .eq("user_id", teacherId),
+    supabase.from("conversation_participants").select("conversation_id").eq("user_id", teacherId),
   ]);
 
   if (coursesRes.error) return { ok: false, error: coursesRes.error.message };
@@ -98,52 +95,46 @@ export async function getTeacherOverviewData(): Promise<ServiceResult<TeacherOve
   const notifIds = notifRecipients.map((n) => n.notification_id);
   const convIds = (myParticipationsRes.data ?? []).map((p) => p.conversation_id);
 
-  const [
-    enrollmentsRes,
-    examsRes,
-    resultsRes,
-    assignmentsRes,
-    notificationsRes,
-    recentMsgsRes,
-  ] = await Promise.all([
-    courseIds.length > 0
-      ? supabase.from("course_enrollments").select("*").in("course_id", courseIds)
-      : Promise.resolve({ data: [] as Array<TableRow<"course_enrollments">>, error: null }),
-    courseIds.length > 0
-      ? supabase
-          .from("exams")
-          .select("*")
-          .in("course_id", courseIds)
-          .order("created_at", { ascending: false })
-      : Promise.resolve({ data: [] as Array<TableRow<"exams">>, error: null }),
-    courseIds.length > 0
-      ? supabase.from("results").select("*").in("course_id", courseIds)
-      : Promise.resolve({ data: [] as Array<TableRow<"results">>, error: null }),
-    courseIds.length > 0
-      ? supabase.from("assignments").select("*").in("course_id", courseIds)
-      : Promise.resolve({ data: [] as Array<TableRow<"assignments">>, error: null }),
-    notifIds.length > 0
-      ? supabase.from("notifications").select("*").in("id", notifIds)
-      : Promise.resolve({ data: [] as Array<TableRow<"notifications">>, error: null }),
-    convIds.length > 0
-      ? supabase
-          .from("messages")
-          .select("id, conversation_id, sender_id, body, created_at")
-          .in("conversation_id", convIds)
-          .neq("sender_id", teacherId)
-          .order("created_at", { ascending: false })
-          .limit(6)
-      : Promise.resolve({
-          data: [] as Array<{
-            id: string;
-            conversation_id: string;
-            sender_id: string;
-            body: string;
-            created_at: string;
-          }>,
-          error: null,
-        }),
-  ]);
+  const [enrollmentsRes, examsRes, resultsRes, assignmentsRes, notificationsRes, recentMsgsRes] =
+    await Promise.all([
+      courseIds.length > 0
+        ? supabase.from("course_enrollments").select("*").in("course_id", courseIds)
+        : Promise.resolve({ data: [] as Array<TableRow<"course_enrollments">>, error: null }),
+      courseIds.length > 0
+        ? supabase
+            .from("exams")
+            .select("*")
+            .in("course_id", courseIds)
+            .order("created_at", { ascending: false })
+        : Promise.resolve({ data: [] as Array<TableRow<"exams">>, error: null }),
+      courseIds.length > 0
+        ? supabase.from("results").select("*").in("course_id", courseIds)
+        : Promise.resolve({ data: [] as Array<TableRow<"results">>, error: null }),
+      courseIds.length > 0
+        ? supabase.from("assignments").select("*").in("course_id", courseIds)
+        : Promise.resolve({ data: [] as Array<TableRow<"assignments">>, error: null }),
+      notifIds.length > 0
+        ? supabase.from("notifications").select("*").in("id", notifIds)
+        : Promise.resolve({ data: [] as Array<TableRow<"notifications">>, error: null }),
+      convIds.length > 0
+        ? supabase
+            .from("messages")
+            .select("id, conversation_id, sender_id, body, created_at")
+            .in("conversation_id", convIds)
+            .neq("sender_id", teacherId)
+            .order("created_at", { ascending: false })
+            .limit(6)
+        : Promise.resolve({
+            data: [] as Array<{
+              id: string;
+              conversation_id: string;
+              sender_id: string;
+              body: string;
+              created_at: string;
+            }>,
+            error: null,
+          }),
+    ]);
 
   if (enrollmentsRes.error) return { ok: false, error: enrollmentsRes.error.message };
   if (examsRes.error) return { ok: false, error: examsRes.error.message };
@@ -161,7 +152,9 @@ export async function getTeacherOverviewData(): Promise<ServiceResult<TeacherOve
 
   const assignmentIds = assignments.map((a) => a.id);
   const assignmentTitleMap = new Map(assignments.map((a) => [a.id, a.title]));
-  const assignmentMaxPointsMap = new Map(assignments.map((a) => [a.id, Number(a.max_points ?? 100)]));
+  const assignmentMaxPointsMap = new Map(
+    assignments.map((a) => [a.id, Number(a.max_points ?? 100)]),
+  );
 
   const [attemptsRes, assignmentSubmissionsRes] = await Promise.all([
     examIds.length > 0
@@ -196,10 +189,7 @@ export async function getTeacherOverviewData(): Promise<ServiceResult<TeacherOve
 
   const profilesRes =
     profileIdsToFetch.length > 0
-      ? await supabase
-          .from("profiles")
-          .select("id, full_name, email")
-          .in("id", profileIdsToFetch)
+      ? await supabase.from("profiles").select("id, full_name, email").in("id", profileIdsToFetch)
       : {
           data: [] as Array<{ id: string; full_name: string | null; email: string }>,
           error: null,
@@ -226,9 +216,7 @@ export async function getTeacherOverviewData(): Promise<ServiceResult<TeacherOve
   const averageStudentPerformance =
     allGradePercents.length > 0
       ? Number(
-          (
-            allGradePercents.reduce((sum, v) => sum + v, 0) / allGradePercents.length
-          ).toFixed(1),
+          (allGradePercents.reduce((sum, v) => sum + v, 0) / allGradePercents.length).toFixed(1),
         )
       : 0;
 
@@ -429,10 +417,7 @@ export async function getTeacherCoursesData(): Promise<ServiceResult<TeacherCour
   );
   const profilesRes =
     enrolledStudentIds.length > 0
-      ? await supabase
-          .from("profiles")
-          .select("id, full_name, email")
-          .in("id", enrolledStudentIds)
+      ? await supabase.from("profiles").select("id, full_name, email").in("id", enrolledStudentIds)
       : { data: [] as Array<{ id: string; full_name: string | null; email: string }> };
 
   const profileMap = new Map((profilesRes.data ?? []).map((p) => [p.id, p]));
@@ -512,10 +497,7 @@ export async function getTeacherExamBuilderData(): Promise<ServiceResult<Teacher
       .is("deleted_at", null)
       .order("title", { ascending: true }),
     supabase.from("classes").select("*").order("name", { ascending: true }),
-    supabase
-      .from("student_teacher_assignments")
-      .select("*")
-      .eq("teacher_id", teacherId),
+    supabase.from("student_teacher_assignments").select("*").eq("teacher_id", teacherId),
   ]);
 
   if (coursesRes.error) return { ok: false, error: coursesRes.error.message };
@@ -596,10 +578,7 @@ export async function getTeacherExamBuilderData(): Promise<ServiceResult<Teacher
           error: null,
         }),
     examIds.length > 0
-      ? supabase
-          .from("results")
-          .select("attempt_id, score_percent")
-          .in("exam_id", examIds)
+      ? supabase.from("results").select("attempt_id, score_percent").in("exam_id", examIds)
       : Promise.resolve({
           data: [] as Array<{ attempt_id: string; score_percent: number }>,
           error: null,
@@ -631,10 +610,7 @@ export async function getTeacherExamBuilderData(): Promise<ServiceResult<Teacher
 
   const profilesRes =
     assignedStudentIds.length > 0
-      ? await supabase
-          .from("profiles")
-          .select("id, full_name, email")
-          .in("id", assignedStudentIds)
+      ? await supabase.from("profiles").select("id, full_name, email").in("id", assignedStudentIds)
       : { data: [] as Array<{ id: string; full_name: string | null; email: string }> };
 
   const profileMap = new Map(
@@ -753,10 +729,7 @@ export async function getTeacherStudentsData(): Promise<ServiceResult<TeacherStu
       .eq("teacher_id", teacherId)
       .is("deleted_at", null)
       .order("title", { ascending: true }),
-    supabase
-      .from("student_teacher_assignments")
-      .select("*")
-      .eq("teacher_id", teacherId),
+    supabase.from("student_teacher_assignments").select("*").eq("teacher_id", teacherId),
   ]);
 
   if (coursesRes.error) return { ok: false, error: coursesRes.error.message };
@@ -810,7 +783,10 @@ export async function getTeacherStudentsData(): Promise<ServiceResult<TeacherStu
   const assignments = assignmentsRes.data ?? [];
   const assignmentIds = assignments.map((a) => a.id);
   const assignmentMetaMap = new Map(
-    assignments.map((a) => [a.id, { courseId: a.course_id, maxPoints: Number(a.max_points ?? 100) }]),
+    assignments.map((a) => [
+      a.id,
+      { courseId: a.course_id, maxPoints: Number(a.max_points ?? 100) },
+    ]),
   );
 
   const attendanceSessions = attendanceSessionsRes.data ?? [];
@@ -818,10 +794,7 @@ export async function getTeacherStudentsData(): Promise<ServiceResult<TeacherStu
 
   const [attendanceRecordsRes, assignmentSubsRes] = await Promise.all([
     attendanceSessionIds.length > 0
-      ? supabase
-          .from("attendance_records")
-          .select("*")
-          .in("attendance_id", attendanceSessionIds)
+      ? supabase.from("attendance_records").select("*").in("attendance_id", attendanceSessionIds)
       : Promise.resolve({ data: [] as Array<TableRow<"attendance_records">>, error: null }),
     assignmentIds.length > 0
       ? supabase
@@ -858,10 +831,7 @@ export async function getTeacherStudentsData(): Promise<ServiceResult<TeacherStu
 
   const profilesRes =
     assignedStudentIds.length > 0
-      ? await supabase
-          .from("profiles")
-          .select("*")
-          .in("id", assignedStudentIds)
+      ? await supabase.from("profiles").select("*").in("id", assignedStudentIds)
       : { data: [] as Array<TableRow<"profiles">> };
 
   const studentProfiles = profilesRes.data ?? [];
@@ -900,7 +870,10 @@ export async function getTeacherStudentsData(): Promise<ServiceResult<TeacherStu
         ? Number(
             (
               stuGradedSubs.reduce((sum, s) => {
-                const maxPts = Math.max(1, assignmentMetaMap.get(s.assignment_id)?.maxPoints ?? 100);
+                const maxPts = Math.max(
+                  1,
+                  assignmentMetaMap.get(s.assignment_id)?.maxPoints ?? 100,
+                );
                 return sum + (Number(s.grade_points ?? 0) / maxPts) * 100;
               }, 0) / stuGradedSubs.length
             ).toFixed(1),
@@ -912,11 +885,7 @@ export async function getTeacherStudentsData(): Promise<ServiceResult<TeacherStu
     if (stuGradedSubs.length > 0) gradeBuckets.push(avgAssignment);
     const overallPerformancePercent =
       gradeBuckets.length > 0
-        ? Number(
-            (
-              gradeBuckets.reduce((a, b) => a + b, 0) / gradeBuckets.length
-            ).toFixed(1),
-          )
+        ? Number((gradeBuckets.reduce((a, b) => a + b, 0) / gradeBuckets.length).toFixed(1))
         : avgProgress;
 
     const attendedCount = stuAttendance.filter(
@@ -959,9 +928,7 @@ export async function getTeacherStudentsData(): Promise<ServiceResult<TeacherStu
         title: `Assignment submitted (${sub.status})`,
         timestamp: sub.submitted_at,
         detail:
-          sub.grade_points !== null
-            ? `Graded: ${Number(sub.grade_points)} pts`
-            : "Awaiting review",
+          sub.grade_points !== null ? `Graded: ${Number(sub.grade_points)} pts` : "Awaiting review",
       })),
       ...stuStudy.slice(0, 4).map((ss) => ({
         id: `ss-${ss.id}`,
@@ -987,8 +954,7 @@ export async function getTeacherStudentsData(): Promise<ServiceResult<TeacherStu
         cResults.length > 0
           ? Number(
               (
-                cResults.reduce((sum, r) => sum + Number(r.score_percent ?? 0), 0) /
-                cResults.length
+                cResults.reduce((sum, r) => sum + Number(r.score_percent ?? 0), 0) / cResults.length
               ).toFixed(1),
             )
           : 0;
@@ -1107,8 +1073,10 @@ export interface TeacherGradingData {
       studentName: string;
       examTitle: string;
       courseId: string;
+      courseTitle: string;
       isAttemptPaused: boolean;
       attemptResumeStatus: string;
+      reviewerName: string | null;
     }
   >;
   assignments: Array<TableRow<"assignments">>;
@@ -1256,10 +1224,7 @@ export async function getTeacherGradingData(): Promise<ServiceResult<TeacherGrad
   const submissionIds = (assignmentSubsRes.data ?? []).map((s) => s.id);
   const [assignmentGradesRes, submissionVersionsRes] = await Promise.all([
     submissionIds.length > 0
-      ? supabase
-          .from("assignment_grades")
-          .select("*")
-          .in("submission_id", submissionIds)
+      ? supabase.from("assignment_grades").select("*").in("submission_id", submissionIds)
       : Promise.resolve({
           data: [] as Array<TableRow<"assignment_grades">>,
           error: null,
@@ -1277,10 +1242,7 @@ export async function getTeacherGradingData(): Promise<ServiceResult<TeacherGrad
 
   const versionCountBySubMap = new Map<string, number>();
   for (const v of submissionVersionsRes.data ?? []) {
-    versionCountBySubMap.set(
-      v.submission_id,
-      (versionCountBySubMap.get(v.submission_id) ?? 0) + 1,
-    );
+    versionCountBySubMap.set(v.submission_id, (versionCountBySubMap.get(v.submission_id) ?? 0) + 1);
   }
 
   const aiGradeBySubmissionMap = new Map(
@@ -1288,20 +1250,18 @@ export async function getTeacherGradingData(): Promise<ServiceResult<TeacherGrad
   );
 
   const studentIdsToResolve = Array.from(
-    new Set([
+    new Set<string | null>([
       ...attempts.map((a) => a.student_id),
       ...(assignmentSubsRes.data ?? []).map((s) => s.student_id),
       ...(violationsRes.data ?? []).map((v) => v.student_id),
+      ...(violationsRes.data ?? []).map((v) => v.reviewed_by),
       ...(enrollmentsRes.data ?? []).map((e) => e.student_id),
     ]),
-  );
+  ).filter((id): id is string => Boolean(id));
 
   const profilesRes =
     studentIdsToResolve.length > 0
-      ? await supabase
-          .from("profiles")
-          .select("id, full_name, email")
-          .in("id", studentIdsToResolve)
+      ? await supabase.from("profiles").select("id, full_name, email").in("id", studentIdsToResolve)
       : { data: [] as Array<{ id: string; full_name: string | null; email: string }> };
   const profileMap = new Map((profilesRes.data ?? []).map((p) => [p.id, p]));
 
@@ -1356,9 +1316,7 @@ export async function getTeacherGradingData(): Promise<ServiceResult<TeacherGrad
       studentEmail: profile?.email || "",
       assignmentTitle: assignment?.title || "Assignment",
       courseId: assignment?.course_id || "",
-      courseTitle: assignment
-        ? courseTitleMap.get(assignment.course_id) || "Course"
-        : "Course",
+      courseTitle: assignment ? courseTitleMap.get(assignment.course_id) || "Course" : "Course",
       maxPoints: Number(assignment?.max_points ?? 100),
       dueAt: assignment?.due_at ?? null,
       aiSuggestedGrade:
@@ -1376,13 +1334,16 @@ export async function getTeacherGradingData(): Promise<ServiceResult<TeacherGrad
     const attempt = attemptMap.get(v.attempt_id);
     const exam = attempt ? examMap.get(attempt.exam_id) : undefined;
     const profile = profileMap.get(v.student_id);
+    const reviewer = v.reviewed_by ? profileMap.get(v.reviewed_by) : undefined;
     return {
       ...v,
       studentName: profile?.full_name || "Student",
       examTitle: exam?.title || "Quiz",
       courseId: exam?.course_id || "",
+      courseTitle: exam ? courseTitleMap.get(exam.course_id) || "Course" : "Course",
       isAttemptPaused: Boolean(attempt?.is_paused),
       attemptResumeStatus: attempt?.resume_status ?? "none",
+      reviewerName: reviewer?.full_name || reviewer?.email || null,
     };
   });
 
@@ -1436,22 +1397,14 @@ export async function getTeacherRatingsData(): Promise<ServiceResult<TeacherRati
   const teacherId = auth.data.userId;
 
   const [coursesRes, teacherReviewsRes, publicProfileRes] = await Promise.all([
-    supabase
-      .from("courses")
-      .select("id, title")
-      .eq("teacher_id", teacherId)
-      .is("deleted_at", null),
+    supabase.from("courses").select("id, title").eq("teacher_id", teacherId).is("deleted_at", null),
     supabase
       .from("teacher_reviews")
       .select("*")
       .eq("teacher_id", teacherId)
       .eq("moderation_status", "approved")
       .order("created_at", { ascending: false }),
-    supabase
-      .from("teacher_public_profiles")
-      .select("*")
-      .eq("teacher_id", teacherId)
-      .maybeSingle(),
+    supabase.from("teacher_public_profiles").select("*").eq("teacher_id", teacherId).maybeSingle(),
   ]);
 
   if (coursesRes.error) return { ok: false, error: coursesRes.error.message };
@@ -1482,10 +1435,7 @@ export async function getTeacherRatingsData(): Promise<ServiceResult<TeacherRati
 
   const profilesRes =
     reviewerStudentIds.length > 0
-      ? await supabase
-          .from("profiles")
-          .select("id, full_name, email")
-          .in("id", reviewerStudentIds)
+      ? await supabase.from("profiles").select("id, full_name, email").in("id", reviewerStudentIds)
       : { data: [] as Array<{ id: string; full_name: string | null; email: string }> };
 
   const profileNameMap = new Map(
@@ -1508,8 +1458,7 @@ export async function getTeacherRatingsData(): Promise<ServiceResult<TeacherRati
     courseReviews.length > 0
       ? Number(
           (
-            courseReviews.reduce((sum, r) => sum + Number(r.rating ?? 0), 0) /
-            courseReviews.length
+            courseReviews.reduce((sum, r) => sum + Number(r.rating ?? 0), 0) / courseReviews.length
           ).toFixed(2),
         )
       : 0;
@@ -1613,7 +1562,10 @@ export async function getTeacherAnalyticsData(): Promise<ServiceResult<TeacherAn
   const assignments = assignmentsRes.data ?? [];
   const assignmentIds = assignments.map((a) => a.id);
   const assignmentMap = new Map(
-    assignments.map((a) => [a.id, { courseId: a.course_id, maxPoints: Number(a.max_points ?? 100) }]),
+    assignments.map((a) => [
+      a.id,
+      { courseId: a.course_id, maxPoints: Number(a.max_points ?? 100) },
+    ]),
   );
 
   const subsRes =
@@ -1643,9 +1595,9 @@ export async function getTeacherAnalyticsData(): Promise<ServiceResult<TeacherAn
     const completionRatePercent =
       cEnr.length > 0
         ? Number(
-            (
-              cEnr.reduce((s, e) => s + Number(e.progress_percent ?? 0), 0) / cEnr.length
-            ).toFixed(1),
+            (cEnr.reduce((s, e) => s + Number(e.progress_percent ?? 0), 0) / cEnr.length).toFixed(
+              1,
+            ),
           )
         : 0;
 
@@ -1654,26 +1606,20 @@ export async function getTeacherAnalyticsData(): Promise<ServiceResult<TeacherAn
       cResults.length > 0
         ? Number(
             (
-              cResults.reduce((s, r) => s + Number(r.score_percent ?? 0), 0) /
-              cResults.length
+              cResults.reduce((s, r) => s + Number(r.score_percent ?? 0), 0) / cResults.length
             ).toFixed(1),
           )
         : 0;
 
     const cGradedSubs = subs.filter(
-      (s) =>
-        s.grade_points !== null &&
-        assignmentMap.get(s.assignment_id)?.courseId === course.id,
+      (s) => s.grade_points !== null && assignmentMap.get(s.assignment_id)?.courseId === course.id,
     );
     const assignmentAvgPercent =
       cGradedSubs.length > 0
         ? Number(
             (
               cGradedSubs.reduce((sum, s) => {
-                const maxPts = Math.max(
-                  1,
-                  assignmentMap.get(s.assignment_id)?.maxPoints ?? 100,
-                );
+                const maxPts = Math.max(1, assignmentMap.get(s.assignment_id)?.maxPoints ?? 100);
                 return sum + (Number(s.grade_points ?? 0) / maxPts) * 100;
               }, 0) / cGradedSubs.length
             ).toFixed(1),
@@ -1722,9 +1668,9 @@ export async function getTeacherAnalyticsData(): Promise<ServiceResult<TeacherAn
   const overallQuizAvgPercent =
     results.length > 0
       ? Number(
-          (
-            results.reduce((s, r) => s + Number(r.score_percent ?? 0), 0) / results.length
-          ).toFixed(1),
+          (results.reduce((s, r) => s + Number(r.score_percent ?? 0), 0) / results.length).toFixed(
+            1,
+          ),
         )
       : 0;
 
@@ -1734,10 +1680,7 @@ export async function getTeacherAnalyticsData(): Promise<ServiceResult<TeacherAn
       ? Number(
           (
             allGradedSubs.reduce((sum, s) => {
-              const maxPts = Math.max(
-                1,
-                assignmentMap.get(s.assignment_id)?.maxPoints ?? 100,
-              );
+              const maxPts = Math.max(1, assignmentMap.get(s.assignment_id)?.maxPoints ?? 100);
               return sum + (Number(s.grade_points ?? 0) / maxPts) * 100;
             }, 0) / allGradedSubs.length
           ).toFixed(1),

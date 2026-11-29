@@ -32,10 +32,10 @@ interface StudentRatingsClientProps {
 }
 
 const DARK_GLASS_CARD =
-  "border-white/10 bg-[#0F1115]/75 text-foreground backdrop-blur-xl shadow-[0_10px_34px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)] dark:border-white/10 dark:bg-[#0F1115]/75";
+  "border-border bg-card text-foreground backdrop-blur-xl shadow-[0_10px_34px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)] dark:border-border dark:bg-card";
 
 const DARK_GLASS_FIELD =
-  "border-white/10 bg-[#0F1115]/55 text-foreground backdrop-blur-md";
+  "border-border bg-muted/60 text-foreground backdrop-blur-md";
 
 export function StudentRatingsClient({ data }: StudentRatingsClientProps) {
   const router = useRouter();
@@ -150,7 +150,7 @@ export function StudentRatingsClient({ data }: StudentRatingsClientProps) {
               onChange={(e) => handleCourseSelect(e.target.value)}
             >
               {data.enrolledCourses.map((c) => (
-                <option key={c.id} value={c.id} className="bg-[#0F1115] text-foreground">
+                <option key={c.id} value={c.id} className="bg-popover text-foreground">
                   {c.title} ({c.progressPercent}%)
                 </option>
               ))}
@@ -169,7 +169,7 @@ export function StudentRatingsClient({ data }: StudentRatingsClientProps) {
         <div className="grid gap-6 md:grid-cols-2">
           {/* Course Rating Form */}
           <Card className={DARK_GLASS_CARD}>
-            <CardHeader className="border-b border-white/10">
+            <CardHeader className="border-b border-border">
               <div className="flex items-center justify-between">
                 <CardTitle className="text-base">
                   {activeCourse?.title ?? "Course"}
@@ -194,7 +194,7 @@ export function StudentRatingsClient({ data }: StudentRatingsClientProps) {
                     className={
                       courseStars >= star
                         ? ""
-                        : "border-white/15 bg-[#0F1115]/55 hover:bg-[#0F1115]/80"
+                        : "border-border bg-muted/60 hover:bg-card"
                     }
                     onClick={() => setCourseStars(star)}
                   >
@@ -239,13 +239,13 @@ export function StudentRatingsClient({ data }: StudentRatingsClientProps) {
 
           {/* Teacher Rating Form */}
           <Card className={DARK_GLASS_CARD}>
-            <CardHeader className="border-b border-white/10">
+            <CardHeader className="border-b border-border">
               <div className="flex items-center justify-between gap-2">
                 <CardTitle className="text-base">
                   {activeCourse ? (
                     <Link
                       href={`/teachers/${activeCourse.teacher_id}`}
-                      className="inline-flex items-center gap-1.5 hover:text-emerald-400 hover:underline"
+                      className="inline-flex items-center gap-1.5 hover:text-gold-foreground hover:underline"
                     >
                       <span>{activeCourse.teacherName}</span>
                       <ExternalLink className="size-3.5" />
@@ -274,7 +274,7 @@ export function StudentRatingsClient({ data }: StudentRatingsClientProps) {
                     className={
                       teacherStars >= star
                         ? ""
-                        : "border-white/15 bg-[#0F1115]/55 hover:bg-[#0F1115]/80"
+                        : "border-border bg-muted/60 hover:bg-card"
                     }
                     onClick={() => setTeacherStars(star)}
                   >
@@ -321,7 +321,7 @@ export function StudentRatingsClient({ data }: StudentRatingsClientProps) {
 
       {/* My Submitted Reviews History */}
       <Card className={DARK_GLASS_CARD}>
-        <CardHeader className="border-b border-white/10">
+        <CardHeader className="border-b border-border">
           <CardTitle className="text-base">
             {t.ratings.mySubmittedReviewsTitle}
           </CardTitle>

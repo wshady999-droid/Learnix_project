@@ -47,10 +47,10 @@ import { cn } from "@/lib/utils";
 import type { StudentPerformanceAndGrowthData } from "@/services/student/queries";
 
 const DARK_GLASS_CARD =
-  "border-white/10 bg-[#0F1115]/75 text-foreground backdrop-blur-xl shadow-[0_10px_34px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)] dark:border-white/10 dark:bg-[#0F1115]/75";
+  "border-border bg-card text-card-foreground backdrop-blur-xl shadow-sm";
 
 const KPI_GLASS_CARD =
-  "border-white/10 bg-[#0F1115]/75 text-foreground backdrop-blur-xl shadow-[0_10px_34px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)] transition-all duration-300 ease-out hover:-translate-y-1 hover:scale-[1.02] hover:border-emerald-400/45 hover:bg-emerald-950/55 dark:border-white/10 dark:bg-[#0F1115]/75 dark:hover:border-emerald-400/45 dark:hover:bg-emerald-950/55";
+  "border-border bg-card text-card-foreground backdrop-blur-xl shadow-sm transition-all duration-300 ease-out hover:-translate-y-1 hover:scale-[1.02] hover:border-primary/45 hover:bg-accent";
 
 type DatePreset =
   | "today"
@@ -285,7 +285,7 @@ export function StudentPerformanceClient({
               className={
                 preset === p.id
                   ? "text-xs"
-                  : "border-white/10 bg-[#0F1115]/60 text-xs backdrop-blur-md hover:bg-[#0F1115]/80"
+                  : "border-border bg-muted/60 text-xs backdrop-blur-md hover:bg-card"
               }
             >
               {p.id === "custom" && <Calendar className="mr-1 size-3.5" />}
@@ -307,7 +307,7 @@ export function StudentPerformanceClient({
                 type="date"
                 value={customStart}
                 onChange={(e) => setCustomStart(e.target.value)}
-                className="h-8 w-40 border-white/10 bg-[#0F1115]/60 text-xs"
+                className="h-8 w-40 border-border bg-muted/60 text-xs"
               />
             </div>
             <div className="flex items-center gap-2">
@@ -316,7 +316,7 @@ export function StudentPerformanceClient({
                 type="date"
                 value={customEnd}
                 onChange={(e) => setCustomEnd(e.target.value)}
-                className="h-8 w-40 border-white/10 bg-[#0F1115]/60 text-xs"
+                className="h-8 w-40 border-border bg-muted/60 text-xs"
               />
             </div>
           </CardContent>
@@ -339,7 +339,7 @@ export function StudentPerformanceClient({
             >
               <CardContent className="flex items-center justify-between p-4">
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground transition-colors group-hover:text-emerald-200">
+                  <p className="text-xs font-medium text-muted-foreground transition-colors group-hover:text-gold-foreground">
                     {item.label}
                   </p>
                   <p className="mt-1 text-xl font-bold text-foreground">
@@ -349,7 +349,7 @@ export function StudentPerformanceClient({
                     {item.sub}
                   </p>
                 </div>
-                <div className="rounded-lg border border-emerald-400/25 bg-emerald-500/15 p-2.5 text-emerald-400 transition-transform duration-300 group-hover:scale-110">
+                <div className="rounded-lg border border-emerald-400/25 bg-emerald-500/15 p-2.5 text-gold-foreground transition-transform duration-300 group-hover:scale-110">
                   <Icon className="size-4" />
                 </div>
               </CardContent>
@@ -361,7 +361,7 @@ export function StudentPerformanceClient({
       {/* Charts: Performance Trends & Course Completion vs Quiz/Assignment Mastery */}
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className={DARK_GLASS_CARD}>
-          <CardHeader className="border-b border-white/10">
+          <CardHeader className="border-b border-border">
             <CardTitle className="text-base">Performance Trends</CardTitle>
             <CardDescription>
               Chronological quiz & assignment scores in the selected date window.
@@ -406,7 +406,7 @@ export function StudentPerformanceClient({
         </Card>
 
         <Card className={DARK_GLASS_CARD}>
-          <CardHeader className="border-b border-white/10">
+          <CardHeader className="border-b border-border">
             <CardTitle className="text-base">
               Course Completion, Quiz & Assignment Averages
             </CardTitle>
@@ -466,7 +466,7 @@ export function StudentPerformanceClient({
       {/* Quiz Grades & Assignment Grades Tables */}
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className={DARK_GLASS_CARD}>
-          <CardHeader className="border-b border-white/10">
+          <CardHeader className="border-b border-border">
             <CardTitle className="flex items-center gap-2 text-base">
               <Award className="size-4 text-[#C99A22]" />
               <span>Quiz Grades ({filteredResults.length})</span>
@@ -482,7 +482,7 @@ export function StudentPerformanceClient({
             ) : (
               <Table>
                 <TableHeader>
-                  <TableRow className="border-white/10 hover:bg-white/5">
+                  <TableRow className="border-border hover:bg-muted/50">
                     <TableHead>Quiz</TableHead>
                     <TableHead>Course</TableHead>
                     <TableHead>Score</TableHead>
@@ -493,7 +493,7 @@ export function StudentPerformanceClient({
                   {filteredResults.map((r) => (
                     <TableRow
                       key={r.id}
-                      className="border-white/10 hover:bg-white/5"
+                      className="border-border hover:bg-muted/50"
                     >
                       <TableCell className="font-semibold text-foreground">
                         {r.examTitle}
@@ -516,7 +516,7 @@ export function StudentPerformanceClient({
         </Card>
 
         <Card className={DARK_GLASS_CARD}>
-          <CardHeader className="border-b border-white/10">
+          <CardHeader className="border-b border-border">
             <CardTitle className="flex items-center gap-2 text-base">
               <FileText className="size-4 text-[#C99A22]" />
               <span>
@@ -534,7 +534,7 @@ export function StudentPerformanceClient({
             ) : (
               <Table>
                 <TableHeader>
-                  <TableRow className="border-white/10 hover:bg-white/5">
+                  <TableRow className="border-border hover:bg-muted/50">
                     <TableHead>Assignment</TableHead>
                     <TableHead>Course</TableHead>
                     <TableHead>Marks</TableHead>
@@ -545,7 +545,7 @@ export function StudentPerformanceClient({
                   {filteredAssignmentGrades.map((g) => (
                     <TableRow
                       key={g.id}
-                      className="border-white/10 hover:bg-white/5"
+                      className="border-border hover:bg-muted/50"
                     >
                       <TableCell className="font-semibold text-foreground">
                         {g.assignmentTitle}

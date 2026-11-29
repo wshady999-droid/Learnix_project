@@ -531,10 +531,48 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
     const file = e.target.files?.[0];
     if (!file || !activeCourseId) return;
 
+    const extension = (file.name.split(".").pop() ?? "").toLowerCase();
     const isVideoFile =
       lessonType === "video" ||
       file.type.startsWith("video/") ||
-      /\.(mp4|webm|mov)$/i.test(file.name);
+      /\.(mp4|webm|mov|m4v)$/i.test(file.name);
+
+    // Resolve a reliable Content-Type from the extension. Some browsers report
+    // an empty or generic MIME type, which would store the object as
+    // application/octet-stream and prevent inline playback (black screen).
+    const contentTypeByExt: Record<string, string> = {
+      mp4: "video/mp4",
+      m4v: "video/mp4",
+      webm: "video/webm",
+      mov: "video/quicktime",
+      pdf: "application/pdf",
+      ppt: "application/vnd.ms-powerpoint",
+      pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      doc: "application/msword",
+      docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      xls: "application/vnd.ms-excel",
+      xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      csv: "text/csv",
+      txt: "text/plain",
+      md: "text/markdown",
+      png: "image/png",
+      jpg: "image/jpeg",
+      jpeg: "image/jpeg",
+      webp: "image/webp",
+    };
+    const resolvedType =
+      contentTypeByExt[extension] ||
+      (file.type && file.type !== "application/octet-stream"
+        ? file.type
+        : "application/octet-stream");
+
+    if (isVideoFile && resolvedType !== "video/mp4" && resolvedType !== "video/webm") {
+      toast.error(
+        "Please upload a browser-compatible MP4 (H.264/AAC) or WebM video. Convert other formats (e.g. MOV/MKV/AVI) to MP4 first.",
+      );
+      e.target.value = "";
+      return;
+    }
 
     let bucketId:
       | "course-videos"
@@ -561,7 +599,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
         .from(bucketId)
         .upload(storagePath, file, {
           upsert: false,
-          contentType: file.type || "application/octet-stream",
+          contentType: resolvedType,
         });
 
       if (error) {

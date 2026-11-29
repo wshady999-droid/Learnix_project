@@ -154,7 +154,7 @@ export function CoursesCatalogSection({
                   "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition-colors",
                   isActive
                     ? "border-[#10b981] bg-[#10b981] text-white shadow-[0_4px_14px_rgba(16,185,129,0.35)]"
-                    : "border-border bg-white/20 text-muted-foreground backdrop-blur-md hover:border-[#10b981]/60 hover:text-foreground dark:bg-[#121a19]",
+                    : "border-border bg-card text-muted-foreground backdrop-blur-md hover:border-[#10b981]/60 hover:text-foreground",
                 )}
               >
                 <Tag
@@ -177,7 +177,7 @@ export function CoursesCatalogSection({
               value={activeSearch}
               onChange={(e) => handleSearchChange(e.target.value)}
               placeholder="Search courses or teachers..."
-              className="bg-white/20 pl-9 backdrop-blur-md dark:bg-[#121a19]"
+              className="bg-card pl-9 backdrop-blur-md"
             />
           </div>
         )}
@@ -192,7 +192,7 @@ export function CoursesCatalogSection({
           {Array.from({ length: 6 }).map((_, index) => (
             <div
               key={index}
-              className="flex h-[390px] flex-col justify-between overflow-hidden rounded-2xl border border-border/80 bg-white/20 p-5 shadow-sm backdrop-blur-md dark:bg-[#121a19]"
+              className="flex h-[390px] flex-col justify-between overflow-hidden rounded-2xl border border-border/80 bg-card p-5 shadow-sm backdrop-blur-md"
             >
               <div className="flex items-center justify-between">
                 <Skeleton className="h-6 w-28 rounded-full" />
@@ -236,7 +236,7 @@ export function CoursesCatalogSection({
       )}
 
       {!loading && !error && filteredCourses.length === 0 && (
-        <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-border bg-white/20 p-12 text-center backdrop-blur-md dark:bg-[#121a19]">
+        <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-border bg-card p-12 text-center backdrop-blur-md">
           <span className="inline-flex size-12 items-center justify-center rounded-full border border-[#10b981]/40 bg-[#10b981]/15 text-[#10b981]">
             <BookOpen className="size-6" aria-hidden="true" />
           </span>
@@ -279,7 +279,7 @@ export function CoursesCatalogSection({
               <article
                 key={course.id}
 className={cn(
-  "flex flex-col justify-between overflow-hidden rounded-2xl border bg-[#0F1115]/80 text-foreground backdrop-blur-md transition-colors",
+  "flex flex-col justify-between overflow-hidden rounded-2xl border bg-card text-foreground backdrop-blur-md transition-colors",
   isEnrolled
     ? "border-[#10b981] shadow-[0_0_0_2px_rgba(16,185,129,0.35),0_8px_24px_rgba(16,185,129,0.18)]"
     : "border-border/80 shadow-md hover:border-[#10b981]/50",
@@ -318,7 +318,7 @@ className={cn(
                         </span>
                       )}
                       {typeof course.enrollmentCount === "number" && (
-                        <span className="inline-flex items-center gap-1 rounded bg-white/10 px-2 py-0.5 font-medium text-muted-foreground">
+                        <span className="inline-flex items-center gap-1 rounded bg-muted px-2 py-0.5 font-medium text-muted-foreground">
                           <Users className="size-3 text-[#10b981]" />
                           {course.enrollmentCount} students
                         </span>
@@ -339,7 +339,7 @@ className={cn(
                   </div>
                 </div>
 
-                <div className="space-y-3 border-t border-white/10 px-5 py-4">
+                <div className="space-y-3 border-t border-border px-5 py-4">
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <div className="flex min-w-0 items-center gap-2">
                       {course.teacher.avatar_url ? (

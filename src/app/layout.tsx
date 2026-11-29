@@ -3,6 +3,7 @@ import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 
 import { LocaleProvider } from "@/components/i18n/locale-provider";
+import { GlobalLoadingProvider } from "@/components/feedback/global-loading-provider";
 import { PreferencesScript } from "@/components/theme/preferences-script";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
@@ -85,8 +86,10 @@ export default function RootLayout({
       <body className="flex min-h-full flex-col bg-background text-foreground">
         <ThemeProvider>
           <LocaleProvider>
-            {children}
-            <Toaster />
+            <GlobalLoadingProvider>
+              {children}
+              <Toaster />
+            </GlobalLoadingProvider>
           </LocaleProvider>
         </ThemeProvider>
       </body>

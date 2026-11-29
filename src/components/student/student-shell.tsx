@@ -23,6 +23,7 @@ import {
 
 import { LanguageSelector } from "@/components/i18n/language-selector";
 import { useLocale } from "@/components/i18n/locale-provider";
+import { useGlobalLoading } from "@/components/feedback/global-loading-provider";
 import { GlobalSearchTrigger } from "@/components/shared/global-search-trigger";
 import { NotificationBell } from "@/components/shared/notification-bell";
 import {
@@ -62,6 +63,7 @@ export function StudentShell({
   const { locale } = useLocale();
   const studentT = getStudentDictionary(locale);
   const authT = getAuthDictionary(locale);
+  const { showLoading, hideLoading } = useGlobalLoading();
   const [signingOut, setSigningOut] = useState(false);
 
   const sections: readonly NavSection[] = useMemo(
@@ -162,10 +164,16 @@ export function StudentShell({
 
   async function handleSignOut() {
     setSigningOut(true);
-    await signOutAction();
-    toast.success(authT.common.signedOutToast);
-    router.push("/login");
-    router.refresh();
+    showLoading(authT.common.signingOut);
+    try {
+      await signOutAction();
+      toast.success(authT.common.signedOutToast);
+      router.push("/login");
+      router.refresh();
+    } finally {
+      hideLoading();
+      setSigningOut(false);
+    }
   }
 
   return (
@@ -198,7 +206,7 @@ export function StudentShell({
                         />
                       ) : (
                         <GraduationCap
-                          className="size-4 text-emerald-600 dark:text-emerald-400"
+                          className="size-4 text-emerald-600 dark:text-gold-foreground"
                           aria-hidden="true"
                         />
                       )}

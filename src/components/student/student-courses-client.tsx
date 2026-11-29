@@ -38,10 +38,10 @@ interface StudentCoursesClientProps {
 }
 
 const DARK_GLASS_MODAL =
-  "max-h-[85dvh] overflow-y-auto border-white/10 bg-[#0F1115]/85 text-foreground backdrop-blur-xl shadow-[0_14px_40px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.06)] dark:border-white/10 dark:bg-[#0F1115]/85 sm:max-w-2xl";
+  "max-h-[85dvh] overflow-y-auto border-border bg-card text-foreground backdrop-blur-xl shadow-[0_14px_40px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.06)] dark:border-border dark:bg-card sm:max-w-2xl";
 
 const DARK_GLASS_BOX =
-  "border-white/10 bg-[#0F1115]/55 backdrop-blur-md";
+  "border-border bg-muted/60 backdrop-blur-md";
 
 export function StudentCoursesClient({ data }: StudentCoursesClientProps) {
   const router = useRouter();
@@ -137,7 +137,7 @@ export function StudentCoursesClient({ data }: StudentCoursesClientProps) {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by course, category, or instructor..."
-              className="border-white/10 bg-[#0F1115]/75 pl-9 backdrop-blur-md dark:bg-[#0F1115]/75"
+              className="border-border bg-card pl-9 backdrop-blur-md dark:bg-card"
             />
           </div>
 
@@ -190,7 +190,7 @@ export function StudentCoursesClient({ data }: StudentCoursesClientProps) {
                 <img
                   src={inspectedCourse.image_url}
                   alt={inspectedCourse.title}
-                  className="h-48 w-full rounded-xl border border-white/10 object-cover"
+                  className="h-48 w-full rounded-xl border border-border object-cover"
                 />
 
                 {/* Key Metadata with Public Teacher Profile Link */}
@@ -209,7 +209,7 @@ export function StudentCoursesClient({ data }: StudentCoursesClientProps) {
                       {inspectedCourse.teacher_id && (
                         <Link
                           href={`/teachers/${inspectedCourse.teacher_id}`}
-                          className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-emerald-400 hover:underline"
+                          className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-gold-foreground hover:underline"
                         >
                           <span>Public Profile</span>
                           <ExternalLink className="size-2.5" />
@@ -254,7 +254,7 @@ export function StudentCoursesClient({ data }: StudentCoursesClientProps) {
                 </div>
 
                 {/* Approved Reviews */}
-                <div className="space-y-2.5 border-t border-white/10 pt-4">
+                <div className="space-y-2.5 border-t border-border pt-4">
                   <div className="flex items-center justify-between">
                     <h4 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
                       <Star className="size-4 fill-amber-400 text-amber-400" />
@@ -300,7 +300,7 @@ export function StudentCoursesClient({ data }: StudentCoursesClientProps) {
               <DialogFooter className="gap-2">
                 <Button
                   variant="outline"
-                  className="border-white/15 bg-[#0F1115]/60 hover:bg-[#0F1115]/80"
+                  className="border-border bg-muted/60 hover:bg-card"
                   onClick={() => setInspectedCourse(null)}
                 >
                   Close

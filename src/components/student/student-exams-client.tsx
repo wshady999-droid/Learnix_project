@@ -39,13 +39,13 @@ interface StudentExamsClientProps {
 }
 
 const DARK_GLASS_CARD =
-  "w-full border-white/10 bg-[#0F1115]/75 text-foreground backdrop-blur-xl shadow-[0_10px_34px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)]";
+  "w-full border-border bg-card text-foreground backdrop-blur-xl shadow-[0_10px_34px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)]";
 
 const DARK_GLASS_ROW =
-  "flex w-full flex-col items-center justify-between gap-4 rounded-xl border border-white/10 bg-[#0F1115]/55 p-4 backdrop-blur-md transition-colors hover:border-[#C99A22]/35 hover:bg-[#0F1115]/70 md:flex-row";
+  "flex w-full flex-col items-center justify-between gap-4 rounded-xl border border-border bg-muted/60 p-4 backdrop-blur-md transition-colors hover:border-[#C99A22]/35 hover:bg-muted/60 md:flex-row";
 
 const DARK_GLASS_ACTIVE_ROW =
-  "flex w-full flex-col items-center justify-between gap-4 rounded-xl border border-[#C99A22]/50 bg-[#0F1115]/65 p-4 backdrop-blur-md shadow-[0_0_24px_rgba(201,154,34,0.12)] transition-colors hover:bg-[#0F1115]/75 md:flex-row";
+  "flex w-full flex-col items-center justify-between gap-4 rounded-xl border border-[#C99A22]/50 bg-muted/60 p-4 backdrop-blur-md shadow-[0_0_24px_rgba(201,154,34,0.12)] transition-colors hover:bg-card md:flex-row";
 
 export function StudentExamsClient({ data }: StudentExamsClientProps) {
   const { locale } = useLocale();
@@ -148,7 +148,7 @@ export function StudentExamsClient({ data }: StudentExamsClientProps) {
             <div className="flex flex-col gap-6">
               {courseExamGroups.map((group) => (
                 <Card key={group.course.id} className={DARK_GLASS_CARD}>
-                  <CardHeader className="border-b border-white/10 px-5 pt-4 pb-3">
+                  <CardHeader className="border-b border-border px-5 pt-4 pb-3">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="flex items-center gap-3">
                         <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-[#C99A22]/30 bg-[#C99A22]/10 text-[#C99A22]">
@@ -158,7 +158,7 @@ export function StudentExamsClient({ data }: StudentExamsClientProps) {
                           <div className="flex flex-wrap items-center gap-2">
                             <Badge
                               variant="outline"
-                              className="border-white/15 bg-[#0F1115]/60 font-mono text-[10px] text-foreground"
+                              className="border-border bg-muted/60 font-mono text-[10px] text-foreground"
                             >
                               {group.course.code}
                             </Badge>
@@ -218,7 +218,7 @@ export function StudentExamsClient({ data }: StudentExamsClientProps) {
                                   {exam.camera_monitoring_enabled && (
                                     <Badge
                                       variant="outline"
-                                      className="border-white/15 bg-[#0F1115]/60 px-1.5 py-0.5 text-[10px]"
+                                      className="border-border bg-muted/60 px-1.5 py-0.5 text-[10px]"
                                     >
                                       <Camera className="mr-1 size-3 text-[#C99A22]" />
                                       Camera
@@ -235,7 +235,7 @@ export function StudentExamsClient({ data }: StudentExamsClientProps) {
                                 )}
                               </div>
 
-                              <div className="flex w-full flex-1 items-center justify-evenly gap-2 border-y border-white/10 py-3 md:border-x md:border-y-0 md:py-0">
+                              <div className="flex w-full flex-1 items-center justify-evenly gap-2 border-y border-border py-3 md:border-x md:border-y-0 md:py-0">
                                 <div className="text-center">
                                   <p className="text-sm font-semibold text-foreground">
                                     {exam.questionCount}
@@ -308,7 +308,7 @@ export function StudentExamsClient({ data }: StudentExamsClientProps) {
                                     asChild
                                     variant="outline"
                                     size="sm"
-                                    className="w-full border-white/15 bg-[#0F1115]/60 hover:bg-[#0F1115]/80 md:w-auto"
+                                    className="w-full border-border bg-muted/60 hover:bg-card md:w-auto"
                                   >
                                     <Link href={`/student/exams/${exam.id}`}>
                                       <Award className="mr-2 size-4" />
@@ -342,7 +342,7 @@ export function StudentExamsClient({ data }: StudentExamsClientProps) {
             ) : (
               <Table>
                 <TableHeader>
-                  <TableRow className="border-white/10 hover:bg-white/5">
+                  <TableRow className="border-border hover:bg-muted/50">
                     <TableHead>Examination</TableHead>
                     <TableHead>Attempt</TableHead>
                     <TableHead>Status</TableHead>
@@ -355,7 +355,7 @@ export function StudentExamsClient({ data }: StudentExamsClientProps) {
                   {data.attempts.map((att) => (
                     <TableRow
                       key={att.id}
-                      className="border-white/10 hover:bg-white/5"
+                      className="border-border hover:bg-muted/50"
                     >
                       <TableCell>
                         <p className="font-semibold text-foreground">
@@ -390,7 +390,7 @@ export function StudentExamsClient({ data }: StudentExamsClientProps) {
                           asChild
                           variant="outline"
                           size="sm"
-                          className="border-white/15 bg-[#0F1115]/60 hover:bg-[#0F1115]/80"
+                          className="border-border bg-muted/60 hover:bg-card"
                         >
                           <Link href={`/student/exams/${att.exam_id}`}>
                             {att.status === "in_progress"

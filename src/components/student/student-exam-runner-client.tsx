@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import { toast } from "sonner";
 import {
   AlertTriangle,
@@ -25,13 +26,7 @@ import {
 import { useLocale } from "@/components/i18n/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -50,11 +45,16 @@ import {
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   studentLogExamViolationAction,
+  studentLogPhoneDetectionAction,
   studentSaveExamAnswerAction,
   studentStartExamAttemptAction,
   studentSubmitExamAttemptAction,
 } from "@/services/student/actions";
 import type { StudentExamRunnerData } from "@/services/student/queries";
+import type { MonitorStatus, PhoneDetectionPayload } from "@/components/student/exam-monitor";
+
+// استدعاء المكون الخاص بالذكاء الاصطناعي ديناميكياً
+const ExamAiMonitor = dynamic(() => import("./exam-monitor"), { ssr: false });
 
 interface StudentExamRunnerClientProps {
   data: StudentExamRunnerData;
@@ -77,9 +77,7 @@ function formatSecondsToClock(totalSec: number): string {
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
-export function StudentExamRunnerClient({
-  data,
-}: StudentExamRunnerClientProps) {
+export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) {
   const router = useRouter();
   const { locale } = useLocale();
   const t = getStudentDictionary(locale);
@@ -91,6 +89,8 @@ export function StudentExamRunnerClient({
   const [cameraVerified, setCameraVerified] = useState(false);
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
+  const [monitorStatus, setMonitorStatus] = useState<MonitorStatus>("initializing");
+  const [videoReady, setVideoReady] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
 
@@ -99,9 +99,7 @@ export function StudentExamRunnerClient({
   const [isSavingAnswer, setIsSavingAnswer] = useState(false);
   const [lastSavedIso, setLastSavedIso] = useState<string | null>(null);
   const [submitDialogOpen, setSubmitDialogOpen] = useState(false);
-  const [isPaused, setIsPaused] = useState<boolean>(
-    Boolean(data.activeAttempt?.is_paused),
-  );
+  const [isPaused, setIsPaused] = useState<boolean>(Boolean(data.activeAttempt?.is_paused));
   const [pausedReason, setPausedReason] = useState<string | null>(
     data.activeAttempt?.paused_reason ?? null,
   );
@@ -112,10 +110,7 @@ export function StudentExamRunnerClient({
     data.activeAttempt?.violations_count ?? 0,
   );
   const [remainingSeconds, setRemainingSeconds] = useState<number>(() => {
-    if (
-      data.activeAttempt?.is_paused &&
-      typeof data.activeAttempt.remaining_seconds === "number"
-    ) {
+    if (data.activeAttempt?.is_paused && typeof data.activeAttempt.remaining_seconds === "number") {
       return Math.max(0, data.activeAttempt.remaining_seconds);
     }
     return data.exam.duration_minutes * 60;
@@ -129,19 +124,17 @@ export function StudentExamRunnerClient({
     remainingSecondsRef.current = remainingSeconds;
   }, [remainingSeconds]);
 
-  const [answersMap, setAnswersMap] = useState<Record<string, LocalAnswerState>>(
-    () => {
-      const init: Record<string, LocalAnswerState> = {};
-      for (const ans of data.savedAnswers) {
-        init[ans.question_id] = {
-          selectedOptionId: ans.selected_option_id,
-          selectedOptionIds: ans.selected_option_ids ?? [],
-          answerText: ans.answer_text ?? "",
-        };
-      }
-      return init;
-    },
-  );
+  const [answersMap, setAnswersMap] = useState<Record<string, LocalAnswerState>>(() => {
+    const init: Record<string, LocalAnswerState> = {};
+    for (const ans of data.savedAnswers) {
+      init[ans.question_id] = {
+        selectedOptionId: ans.selected_option_id,
+        selectedOptionIds: ans.selected_option_ids ?? [],
+        answerText: ans.answer_text ?? "",
+      };
+    }
+    return init;
+  });
 
   const activeAttempt = data.activeAttempt;
   const currentQuestion = data.questions[currentIndex] ?? null;
@@ -165,10 +158,7 @@ export function StudentExamRunnerClient({
       setIsPaused(Boolean(activeAttempt.is_paused));
       setPausedReason(activeAttempt.paused_reason ?? null);
       setPausedAtIso(activeAttempt.paused_at ?? null);
-      if (
-        activeAttempt.is_paused &&
-        typeof activeAttempt.remaining_seconds === "number"
-      ) {
+      if (activeAttempt.is_paused && typeof activeAttempt.remaining_seconds === "number") {
         setRemainingSeconds(Math.max(0, activeAttempt.remaining_seconds));
       }
     }
@@ -200,9 +190,7 @@ export function StudentExamRunnerClient({
             resume_status?: string;
           };
           if (updated.is_paused === false && updated.resume_status === "approved") {
-            toast.success(
-              "Your instructor approved resuming your examination!",
-            );
+            toast.success("Your instructor approved resuming your examination!");
             setIsPaused(false);
             pauseInFlightRef.current = false;
           } else if (updated.status === "invalidated") {
@@ -226,24 +214,31 @@ export function StudentExamRunnerClient({
       mediaStreamRef.current = null;
     }
     setCameraActive(false);
+    setVideoReady(false);
   }, []);
 
   const requestCameraStream = useCallback(async () => {
     setCameraError(null);
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
-      setCameraError(
-        "Camera hardware API is unavailable in this browser environment.",
-      );
+      setCameraError("Camera hardware API is unavailable in this browser environment.");
       return false;
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "user", width: { ideal: 320 }, height: { ideal: 240 } },
+        video: {
+          facingMode: "user",
+          width: { ideal: 640 },
+          height: { ideal: 480 },
+          frameRate: { ideal: 15, max: 30 },
+        },
         audio: false,
       });
       mediaStreamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
+        videoRef.current.onloadedmetadata = () => {
+          setVideoReady(true);
+        };
       }
       setCameraVerified(true);
       setCameraActive(true);
@@ -271,12 +266,7 @@ export function StudentExamRunnerClient({
     return () => {
       stopCameraStream();
     };
-  }, [
-    activeAttempt,
-    data.exam.camera_monitoring_enabled,
-    requestCameraStream,
-    stopCameraStream,
-  ]);
+  }, [activeAttempt, data.exam.camera_monitoring_enabled, requestCameraStream, stopCameraStream]);
 
   const recordViolation = useCallback(
     async (
@@ -336,6 +326,83 @@ export function StudentExamRunnerClient({
     [activeAttempt, data.exam.id, isPaused],
   );
 
+  // ✨ AI phone detection: record a PENDING_REVIEW event + pause with reconciliation.
+  const handleAiPhoneDetected = useCallback(
+    async (payload: PhoneDetectionPayload) => {
+      if (!activeAttempt || isPaused || pauseInFlightRef.current) return;
+      pauseInFlightRef.current = true;
+
+      const timestampIso = payload.detectedAtIso || new Date().toISOString();
+      const snapshotRemaining = remainingSecondsRef.current;
+
+      // 1. Save the latest answer BEFORE pausing (best-effort; never block pause).
+      const q = currentQuestionRef.current;
+      const curAns = q ? answersMapRef.current[q.id] : undefined;
+      if (
+        q &&
+        curAns &&
+        (Boolean(curAns.selectedOptionId) ||
+          curAns.selectedOptionIds.length > 0 ||
+          curAns.answerText.trim().length > 0)
+      ) {
+        try {
+          await studentSaveExamAnswerAction({
+            examId: data.exam.id,
+            attemptId: activeAttempt.id,
+            questionId: q.id,
+            selectedOptionId: curAns.selectedOptionId,
+            selectedOptionIds: curAns.selectedOptionIds,
+            answerText: curAns.answerText || null,
+          });
+          setLastSavedIso(timestampIso);
+        } catch (e) {
+          console.error("[AI monitor] pre-pause answer save failed:", e);
+          /* answer save failure must not block the pause */
+        }
+      }
+
+      // 2. Optimistically lock the client, then record on the server.
+      setIsPaused(true);
+      setPausedReason("PHONE_DETECTED");
+      setPausedAtIso(timestampIso);
+      setLocalViolationCount((c) => c + 1);
+
+      try {
+        const res = await studentLogPhoneDetectionAction({
+          attemptId: activeAttempt.id,
+          confidence: payload.confidence,
+          source: payload.source,
+          remainingSeconds: snapshotRemaining,
+          details: {
+            clientTimestamp: timestampIso,
+            detectionSource: payload.source,
+          },
+        });
+
+        if (!res.ok) {
+          // Reconcile: if the server did not pause, release the client lock so
+          // the student is not permanently stuck on a failed request.
+          toast.error("Could not record the phone detection. Your exam was not paused.");
+          setIsPaused(false);
+          pauseInFlightRef.current = false;
+          return;
+        }
+        toast.warning(
+          "A possible phone detection was recorded and requires instructor review. Your answers and remaining time are preserved.",
+        );
+        router.refresh();
+      } catch (e) {
+        console.error("[AI monitor] studentLogPhoneDetectionAction threw:", e);
+        toast.error(
+          "Network error while recording the phone detection. Your exam was not paused.",
+        );
+        setIsPaused(false);
+        pauseInFlightRef.current = false;
+      }
+    },
+    [activeAttempt, data.exam.id, isPaused, router],
+  );
+
   const handleFinalSubmit = useCallback(
     async (dueToExpiration = false) => {
       if (!activeAttempt || isPaused) return;
@@ -349,11 +416,7 @@ export function StudentExamRunnerClient({
           toast.error(res.error);
           return;
         }
-        toast.success(
-          dueToExpiration
-            ? t.exams.timeExpiredToast
-            : t.exams.submittedSuccessToast,
-        );
+        toast.success(dueToExpiration ? t.exams.timeExpiredToast : t.exams.submittedSuccessToast);
         setSubmitDialogOpen(false);
         router.refresh();
       });
@@ -373,8 +436,7 @@ export function StudentExamRunnerClient({
   useEffect(() => {
     if (!activeAttempt || isPaused) return;
     const updateRemaining = () => {
-      const diffMs =
-        new Date(activeAttempt.expires_at).getTime() - Date.now();
+      const diffMs = new Date(activeAttempt.expires_at).getTime() - Date.now();
       const nextSec = Math.max(0, Math.floor(diffMs / 1000));
       setRemainingSeconds(nextSec);
 
@@ -428,20 +490,10 @@ export function StudentExamRunnerClient({
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (
-        (e.ctrlKey || e.metaKey) &&
-        ["p", "c", "s"].includes(e.key.toLowerCase())
-      ) {
+      if ((e.ctrlKey || e.metaKey) && ["p", "c", "s"].includes(e.key.toLowerCase())) {
         e.preventDefault();
-        toast.warning(
-          "Printing and copying shortcuts are disabled during active examinations.",
-        );
-        void recordViolation(
-          "prohibited_shortcut",
-          "medium",
-          { key: e.key },
-          false,
-        );
+        toast.warning("Printing and copying shortcuts are disabled during active examinations.");
+        void recordViolation("prohibited_shortcut", "medium", { key: e.key }, false);
       }
     };
 
@@ -478,12 +530,7 @@ export function StudentExamRunnerClient({
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("beforeunload", handleBeforeUnload);
     };
-  }, [
-    activeAttempt,
-    isPaused,
-    data.exam.camera_monitoring_enabled,
-    recordViolation,
-  ]);
+  }, [activeAttempt, isPaused, data.exam.camera_monitoring_enabled, recordViolation]);
 
   // Persist answer to backend immediately (auto-save)
   const persistAnswer = useCallback(
@@ -598,11 +645,11 @@ export function StudentExamRunnerClient({
     ).length;
 
     const currentAnswer = currentQuestion
-      ? answersMap[currentQuestion.id] ?? {
+      ? (answersMap[currentQuestion.id] ?? {
           selectedOptionId: null,
           selectedOptionIds: [],
           answerText: "",
-        }
+        })
       : null;
 
     const watermarkText = `${data.studentName} • ${data.studentEmail}`;
@@ -611,7 +658,7 @@ export function StudentExamRunnerClient({
     if (isPaused) {
       return (
         <div className="mx-auto max-w-xl py-10">
-          <Card className="border-destructive/50 bg-[#0F1115]/90 text-foreground shadow-xl backdrop-blur-xl">
+          <Card className="border-destructive/50 bg-card text-foreground shadow-xl backdrop-blur-xl">
             <CardHeader className="text-center">
               <div className="mx-auto flex size-14 items-center justify-center rounded-2xl border border-destructive/40 bg-destructive/15 text-destructive">
                 <Lock className="size-7" />
@@ -625,27 +672,20 @@ export function StudentExamRunnerClient({
                   {(pausedReason || "focus_change").replace(/_/g, " ")}
                 </strong>
                 ) was recorded
-                {pausedAtIso
-                  ? ` at ${pausedAtIso.slice(11, 19)} UTC`
-                  : ""}. Your current answers ({answeredCount} /{" "}
-                {data.questions.length}) and remaining timer (
-                {formatSecondsToClock(remainingSeconds)}) have been saved, and
-                your instructor has been notified.
+                {pausedAtIso ? ` at ${pausedAtIso.slice(11, 19)} UTC` : ""}. Your current answers (
+                {answeredCount} / {data.questions.length}) and remaining timer (
+                {formatSecondsToClock(remainingSeconds)}) have been saved, and your instructor has
+                been notified.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4 text-xs">
-              <div className="rounded-xl border border-white/10 bg-[#141922] p-3.5 text-muted-foreground">
-                You cannot resume this examination until your instructor reviews
-                and approves your attempt. This page updates automatically in
-                real time as soon as approval is granted.
+              <div className="rounded-xl border border-border bg-muted p-3.5 text-muted-foreground">
+                You cannot resume this examination until your instructor reviews and approves your
+                attempt. This page updates automatically in real time as soon as approval is
+                granted.
               </div>
               <div className="flex flex-wrap items-center justify-center gap-2.5">
-                <Button
-                  type="button"
-                  variant="gold"
-                  size="sm"
-                  onClick={() => router.refresh()}
-                >
+                <Button type="button" variant="gold" size="sm" onClick={() => router.refresh()}>
                   <RefreshCw className="size-3.5" />
                   <span>Check Approval Status</span>
                 </Button>
@@ -665,7 +705,7 @@ export function StudentExamRunnerClient({
     }
 
     return (
-      <div className="relative select-none space-y-6 print:hidden">
+      <div className="relative space-y-6 select-none print:hidden">
         {/* Dynamic Security Watermark Overlay */}
         <div
           aria-hidden="true"
@@ -708,11 +748,7 @@ export function StudentExamRunnerClient({
                   className="gap-1.5 px-3 py-1"
                 >
                   <Camera className="size-3.5" />
-                  <span>
-                    {cameraActive
-                      ? t.exams.cameraActiveIndicator
-                      : "Camera Standby"}
-                  </span>
+                  <span>{cameraActive ? t.exams.cameraActiveIndicator : "Camera Standby"}</span>
                 </Badge>
               )}
 
@@ -721,11 +757,7 @@ export function StudentExamRunnerClient({
                 <span>{formatSecondsToClock(remainingSeconds)}</span>
               </div>
 
-              <Button
-                variant="gold"
-                size="sm"
-                onClick={() => setSubmitDialogOpen(true)}
-              >
+              <Button variant="gold" size="sm" onClick={() => setSubmitDialogOpen(true)}>
                 <Send className="size-3.5" />
                 <span>{t.exams.submitExamButton}</span>
               </Button>
@@ -775,18 +807,12 @@ export function StudentExamRunnerClient({
                     currentQuestion.questionType === "true_false") && (
                     <div className="space-y-2.5">
                       {currentQuestion.options.map((opt, optIdx) => {
-                        const selected =
-                          currentAnswer.selectedOptionId === opt.id;
+                        const selected = currentAnswer.selectedOptionId === opt.id;
                         return (
                           <button
                             key={opt.id}
                             type="button"
-                            onClick={() =>
-                              handleSelectSingleOption(
-                                currentQuestion.id,
-                                opt.id,
-                              )
-                            }
+                            onClick={() => handleSelectSingleOption(currentQuestion.id, opt.id)}
                             className={
                               selected
                                 ? "flex w-full items-center gap-3 rounded-xl border-2 border-gold-primary bg-gold-primary/10 p-3.5 text-left text-sm font-medium text-foreground transition"
@@ -814,29 +840,19 @@ export function StudentExamRunnerClient({
                   {currentQuestion.questionType === "multiple_choice" && (
                     <div className="space-y-2.5">
                       {currentQuestion.options.map((opt, optIdx) => {
-                        const selected =
-                          currentAnswer.selectedOptionIds.includes(opt.id);
+                        const selected = currentAnswer.selectedOptionIds.includes(opt.id);
                         return (
                           <button
                             key={opt.id}
                             type="button"
-                            onClick={() =>
-                              handleToggleMultipleOption(
-                                currentQuestion.id,
-                                opt.id,
-                              )
-                            }
+                            onClick={() => handleToggleMultipleOption(currentQuestion.id, opt.id)}
                             className={
                               selected
                                 ? "flex w-full items-center gap-3 rounded-xl border-2 border-gold-primary bg-gold-primary/10 p-3.5 text-left text-sm font-medium text-foreground"
                                 : "flex w-full items-center gap-3 rounded-xl border border-border/80 bg-background p-3.5 text-left text-sm text-foreground hover:border-gold-primary/50"
                             }
                           >
-                            <input
-                              type="checkbox"
-                              readOnly
-                              checked={selected}
-                            />
+                            <input type="checkbox" readOnly checked={selected} />
                             <span className="font-semibold text-gold-foreground">
                               {getOptionLetter(optIdx)}.
                             </span>
@@ -854,27 +870,15 @@ export function StudentExamRunnerClient({
                       <Textarea
                         rows={7}
                         value={currentAnswer.answerText}
-                        onChange={(e) =>
-                          handleEssayTextChange(
-                            currentQuestion.id,
-                            e.target.value,
-                          )
-                        }
-                        onBlur={() =>
-                          void persistAnswer(currentQuestion.id, currentAnswer)
-                        }
+                        onChange={(e) => handleEssayTextChange(currentQuestion.id, e.target.value)}
+                        onBlur={() => void persistAnswer(currentQuestion.id, currentAnswer)}
                         placeholder="Write your detailed response here. Your answer auto-saves when you move away or click Save..."
                       />
                       <div className="flex justify-end">
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() =>
-                            void persistAnswer(
-                              currentQuestion.id,
-                              currentAnswer,
-                            )
-                          }
+                          onClick={() => void persistAnswer(currentQuestion.id, currentAnswer)}
                         >
                           <Save className="size-3.5" />
                           <span>Save Written Response</span>
@@ -889,9 +893,7 @@ export function StudentExamRunnerClient({
                       variant="outline"
                       size="sm"
                       disabled={currentIndex === 0}
-                      onClick={() =>
-                        setCurrentIndex((i) => Math.max(0, i - 1))
-                      }
+                      onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
                     >
                       <ArrowLeft className="size-3.5" />
                       <span>Previous</span>
@@ -902,20 +904,14 @@ export function StudentExamRunnerClient({
                         variant="gold"
                         size="sm"
                         onClick={() =>
-                          setCurrentIndex((i) =>
-                            Math.min(data.questions.length - 1, i + 1),
-                          )
+                          setCurrentIndex((i) => Math.min(data.questions.length - 1, i + 1))
                         }
                       >
                         <span>Next Question</span>
                         <ArrowRight className="size-3.5" />
                       </Button>
                     ) : (
-                      <Button
-                        variant="gold"
-                        size="sm"
-                        onClick={() => setSubmitDialogOpen(true)}
-                      >
+                      <Button variant="gold" size="sm" onClick={() => setSubmitDialogOpen(true)}>
                         <Send className="size-3.5" />
                         <span>{t.exams.submitExamButton}</span>
                       </Button>
@@ -954,9 +950,7 @@ export function StudentExamRunnerClient({
                       key={q.id}
                       type="button"
                       size="sm"
-                      variant={
-                        isCurrent ? "gold" : isAnswered ? "secondary" : "outline"
-                      }
+                      variant={isCurrent ? "gold" : isAnswered ? "secondary" : "outline"}
                       onClick={() => setCurrentIndex(idx)}
                       className="font-mono text-xs"
                     >
@@ -983,11 +977,47 @@ export function StudentExamRunnerClient({
                     playsInline
                     className="aspect-video w-full rounded-lg border border-border bg-black object-cover"
                   />
-                  {cameraError && (
-                    <p className="text-xs text-destructive">{cameraError}</p>
+
+                  {/* ✨ Local AI phone detection wired to the existing video stream.
+                      Kept mounted for the whole active attempt so the model is not
+                      re-downloaded after a pause/resume; the loop is controlled by
+                      `enabled`. */}
+                  {cameraActive && videoReady && (
+                    <ExamAiMonitor
+                      videoRef={videoRef}
+                      enabled={data.exam.camera_monitoring_enabled && !isPaused}
+                      onPhoneDetected={handleAiPhoneDetected}
+                      onStatusChange={setMonitorStatus}
+                    />
+                  )}
+
+                  {cameraError && <p className="text-xs text-destructive">{cameraError}</p>}
+
+                  {cameraActive && (
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] text-muted-foreground">AI Phone Monitor:</span>
+                      <Badge
+                        variant={
+                          monitorStatus === "active"
+                            ? "gold"
+                            : monitorStatus === "error"
+                              ? "destructive"
+                              : "outline"
+                        }
+                        className="text-[10px]"
+                      >
+                        {monitorStatus === "active"
+                          ? t.exams.monitorStatusActive
+                          : monitorStatus === "initializing"
+                            ? t.exams.monitorStatusInitializing
+                            : monitorStatus === "temporarily_unavailable"
+                              ? t.exams.monitorStatusUnavailable
+                              : t.exams.monitorStatusError}
+                      </Badge>
+                    </div>
                   )}
                   <p className="text-[11px] text-muted-foreground">
-                    Focus changes and repeated tab switches are logged for instructor review. Browser indicators assist integrity review and do not automatically invalidate your progress.
+                    {t.exams.aiDetectionAccuracyNotice}
                   </p>
                 </CardContent>
               </Card>
@@ -1000,19 +1030,14 @@ export function StudentExamRunnerClient({
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
               <DialogTitle>{t.exams.submitConfirmHeading}</DialogTitle>
-              <DialogDescription>
-                {t.exams.submitConfirmDescription}
-              </DialogDescription>
+              <DialogDescription>{t.exams.submitConfirmDescription}</DialogDescription>
             </DialogHeader>
             <p className="text-xs text-muted-foreground">
-              Answered: <strong>{answeredCount}</strong> of{" "}
-              <strong>{data.questions.length}</strong> questions.
+              Answered: <strong>{answeredCount}</strong> of <strong>{data.questions.length}</strong>{" "}
+              questions.
             </p>
             <DialogFooter>
-              <Button
-                variant="outline"
-                onClick={() => setSubmitDialogOpen(false)}
-              >
+              <Button variant="outline" onClick={() => setSubmitDialogOpen(false)}>
                 {t.common.cancel}
               </Button>
               <Button
@@ -1048,9 +1073,7 @@ export function StudentExamRunnerClient({
             <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground">
               {data.exam.title}
             </h1>
-            <p className="text-sm text-muted-foreground">
-              {t.exams.resultSummaryHeading}
-            </p>
+            <p className="text-sm text-muted-foreground">{t.exams.resultSummaryHeading}</p>
           </div>
         </div>
 
@@ -1058,9 +1081,7 @@ export function StudentExamRunnerClient({
           <Card className="border-gold-primary/40 bg-gold-primary/5">
             <CardContent className="flex items-center gap-3 p-6 text-sm">
               <Lock className="size-5 shrink-0 text-gold-foreground" />
-              <p className="text-foreground">
-                {t.exams.resultPendingPublicationNotice}
-              </p>
+              <p className="text-foreground">{t.exams.resultPendingPublicationNotice}</p>
             </CardContent>
           </Card>
         ) : (
@@ -1074,9 +1095,7 @@ export function StudentExamRunnerClient({
                     {Number(data.publishedResult.score_percent).toFixed(1)}%
                   </p>
                   <Badge
-                    variant={
-                      data.publishedResult.passed ? "gold" : "destructive"
-                    }
+                    variant={data.publishedResult.passed ? "gold" : "destructive"}
                     className="mt-2"
                   >
                     {data.publishedResult.passed ? "Passed" : "Needs Revision"}
@@ -1099,12 +1118,9 @@ export function StudentExamRunnerClient({
 
               <Card>
                 <CardContent className="p-5">
-                  <p className="text-xs text-muted-foreground">
-                    Teacher Feedback
-                  </p>
+                  <p className="text-xs text-muted-foreground">Teacher Feedback</p>
                   <p className="mt-2 text-sm text-foreground">
-                    {data.publishedResult.feedback ||
-                      "Auto-graded upon submission."}
+                    {data.publishedResult.feedback || "Auto-graded upon submission."}
                   </p>
                 </CardContent>
               </Card>
@@ -1113,9 +1129,7 @@ export function StudentExamRunnerClient({
             {/* Difficulty & Weak Topics Analysis */}
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">
-                  {t.exams.weakTopicsHeading}
-                </CardTitle>
+                <CardTitle className="text-base">{t.exams.weakTopicsHeading}</CardTitle>
               </CardHeader>
               <CardContent className="grid gap-4 sm:grid-cols-3">
                 {difficultyBreakdown.map((item) => (
@@ -1127,17 +1141,13 @@ export function StudentExamRunnerClient({
                       <Badge variant="outline" className="uppercase">
                         {item.difficulty}
                       </Badge>
-                      <span className="font-mono font-bold text-foreground">
-                        {item.pct}%
-                      </span>
+                      <span className="font-mono font-bold text-foreground">{item.pct}%</span>
                     </div>
                     <p className="mt-2 text-muted-foreground">
                       {item.earned} / {item.max} marks ({item.count} questions)
                     </p>
                     {item.count > 0 && item.pct < 70 && (
-                      <p className="mt-1.5 text-destructive">
-                        Recommended for targeted revision.
-                      </p>
+                      <p className="mt-1.5 text-destructive">Recommended for targeted revision.</p>
                     )}
                   </div>
                 ))}
@@ -1148,23 +1158,16 @@ export function StudentExamRunnerClient({
             {data.exam.allow_answer_review && (
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-base">
-                    {t.exams.answerBreakdownHeading}
-                  </CardTitle>
+                  <CardTitle className="text-base">{t.exams.answerBreakdownHeading}</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4 text-xs">
                   {data.questions.map((q, qIdx) => {
-                    const ans = data.savedAnswers.find(
-                      (a) => a.question_id === q.id,
-                    );
+                    const ans = data.savedAnswers.find((a) => a.question_id === q.id);
                     const earned = Number(ans?.points_awarded ?? 0);
                     const isFull = earned >= q.points;
 
                     return (
-                      <div
-                        key={q.id}
-                        className="rounded-xl border border-border/80 p-4"
-                      >
+                      <div key={q.id} className="rounded-xl border border-border/80 p-4">
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div className="flex items-center gap-2">
                             {isFull ? (
@@ -1191,9 +1194,7 @@ export function StudentExamRunnerClient({
                             {q.options.map((opt, optIdx) => {
                               const picked =
                                 ans?.selected_option_id === opt.id ||
-                                (ans?.selected_option_ids ?? []).includes(
-                                  opt.id,
-                                );
+                                (ans?.selected_option_ids ?? []).includes(opt.id);
                               return (
                                 <div
                                   key={opt.id}
@@ -1208,7 +1209,7 @@ export function StudentExamRunnerClient({
                                   {getOptionLetter(optIdx)}.{" "}
                                   {sanitizeQuizOptionText(opt.optionText)}{" "}
                                   {opt.isCorrect && (
-                                    <span className="font-mono text-[10px] text-emerald-600 dark:text-emerald-400">
+                                    <span className="font-mono text-[10px] text-emerald-600 dark:text-gold-foreground">
                                       (Correct Answer)
                                     </span>
                                   )}
@@ -1225,9 +1226,7 @@ export function StudentExamRunnerClient({
 
                         {ans?.answer_text && (
                           <p className="mt-2 rounded-lg bg-muted/40 p-2.5 text-muted-foreground">
-                            <strong className="text-foreground">
-                              Your Response:{" "}
-                            </strong>
+                            <strong className="text-foreground">Your Response: </strong>
                             {ans.answer_text}
                           </p>
                         )}
@@ -1241,9 +1240,7 @@ export function StudentExamRunnerClient({
 
                         {q.explanation && (
                           <p className="mt-2 text-muted-foreground">
-                            <strong className="text-foreground">
-                              Explanation:{" "}
-                            </strong>
+                            <strong className="text-foreground">Explanation: </strong>
                             {q.explanation}
                           </p>
                         )}
@@ -1279,9 +1276,7 @@ export function StudentExamRunnerClient({
             </Badge>
           </div>
           <CardTitle className="mt-2 text-2xl">{data.exam.title}</CardTitle>
-          <CardDescription>
-            {data.exam.description || t.exams.instructionsHeading}
-          </CardDescription>
+          <CardDescription>{data.exam.description || t.exams.instructionsHeading}</CardDescription>
         </CardHeader>
 
         <CardContent className="space-y-6 text-xs">
@@ -1302,23 +1297,17 @@ export function StudentExamRunnerClient({
               <p className="text-base font-bold text-foreground">
                 {Number(data.exam.passing_score)}%
               </p>
-              <p className="text-muted-foreground">
-                {t.exams.passingScoreLabel}
-              </p>
+              <p className="text-muted-foreground">{t.exams.passingScoreLabel}</p>
             </div>
             <div className="rounded-lg border border-border p-3 text-center">
-              <p className="text-base font-bold text-foreground">
-                {data.exam.version_count}
-              </p>
+              <p className="text-base font-bold text-foreground">{data.exam.version_count}</p>
               <p className="text-muted-foreground">Exam Versions</p>
             </div>
           </div>
 
           {data.exam.instructions && (
             <div className="rounded-xl border border-border/80 bg-muted/30 p-4">
-              <p className="font-semibold text-foreground">
-                {t.exams.instructionsHeading}
-              </p>
+              <p className="font-semibold text-foreground">{t.exams.instructionsHeading}</p>
               <p className="mt-1.5 whitespace-pre-wrap text-muted-foreground">
                 {data.exam.instructions}
               </p>
@@ -1367,9 +1356,7 @@ export function StudentExamRunnerClient({
                 )}
               </div>
 
-              {cameraError && (
-                <p className="text-xs text-destructive">{cameraError}</p>
-              )}
+              {cameraError && <p className="text-xs text-destructive">{cameraError}</p>}
 
               <video
                 ref={videoRef}
@@ -1390,9 +1377,7 @@ export function StudentExamRunnerClient({
                   checked={cameraConsent}
                   onChange={(e) => setCameraConsent(e.target.checked)}
                 />
-                <span className="text-foreground">
-                  {t.exams.cameraConsentCheckboxLabel}
-                </span>
+                <span className="text-foreground">{t.exams.cameraConsentCheckboxLabel}</span>
               </label>
 
               <label className="flex cursor-pointer items-start gap-2.5">
@@ -1402,9 +1387,7 @@ export function StudentExamRunnerClient({
                   checked={guardianConsent}
                   onChange={(e) => setGuardianConsent(e.target.checked)}
                 />
-                <span className="text-foreground">
-                  {t.exams.guardianConsentCheckboxLabel}
-                </span>
+                <span className="text-foreground">{t.exams.guardianConsentCheckboxLabel}</span>
               </label>
             </div>
           )}
@@ -1429,8 +1412,7 @@ export function StudentExamRunnerClient({
               size="lg"
               disabled={
                 isPending ||
-                (data.exam.camera_monitoring_enabled &&
-                  (!cameraConsent || !guardianConsent))
+                (data.exam.camera_monitoring_enabled && (!cameraConsent || !guardianConsent))
               }
               onClick={handleStartExam}
             >

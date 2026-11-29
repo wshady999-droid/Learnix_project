@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useMemo, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -47,13 +47,12 @@ interface StudentOverviewClientProps {
 }
 
 const DARK_GLASS_CARD =
-  "border-white/10 bg-[#0F1115]/75 text-foreground backdrop-blur-xl shadow-[0_10px_34px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)] dark:border-white/10 dark:bg-[#0F1115]/75";
+  "border-border bg-card text-card-foreground backdrop-blur-xl shadow-sm";
 
 const KPI_HOVER_CARD =
-  "border-white/10 bg-[#0F1115]/75 text-foreground backdrop-blur-xl shadow-[0_10px_34px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)] transition-all duration-300 ease-out hover:-translate-y-1 hover:scale-[1.02] hover:border-emerald-400/50 hover:bg-emerald-950/60 hover:shadow-[0_14px_36px_rgba(16,185,129,0.22),inset_0_1px_0_rgba(110,231,183,0.22)] dark:border-white/10 dark:bg-[#0F1115]/75 dark:hover:border-emerald-400/50 dark:hover:bg-emerald-950/60";
+  "border-border bg-card text-card-foreground backdrop-blur-xl shadow-sm transition-all duration-300 ease-out hover:-translate-y-1 hover:scale-[1.02] hover:border-primary/50 hover:bg-accent";
 
-const DARK_GLASS_INNER =
-  "border-white/10 bg-[#0F1115]/55 backdrop-blur-md";
+const DARK_GLASS_INNER = "border-border bg-muted/60 backdrop-blur-md";
 
 export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
   const router = useRouter();
@@ -61,39 +60,46 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
   const t = getStudentDictionary(locale);
   const [isPending, startTransition] = useTransition();
 
-  const kpiCards = [
-    {
-      label: t.overview.enrolledCourses,
-      value: data.enrolledCoursesCount,
-      icon: BookOpen,
-      href: "/student/my-learning",
-      highlight: true,
-    },
-    {
-      label: t.overview.completionProgress,
-      value: `${data.averageCompletionPercent}%`,
-      icon: TrendingUp,
-      href: "/student/performance",
-    },
-    {
-      label: t.overview.upcomingAssignments,
-      value: data.upcomingAssignmentsCount,
-      icon: FileText,
-      href: "/student/assignments",
-    },
-    {
-      label: t.overview.upcomingExams,
-      value: data.upcomingExamsCount,
-      icon: ClipboardCheck,
-      href: "/student/exams",
-    },
-  ];
+  const kpiCards = useMemo(
+    () => [
+      {
+        label: t.overview.enrolledCourses,
+        value: data.enrolledCoursesCount,
+        icon: BookOpen,
+        href: "/student/my-learning",
+        highlight: true,
+      },
+      {
+        label: t.overview.completionProgress,
+        value: `${data.averageCompletionPercent}%`,
+        icon: TrendingUp,
+        href: "/student/performance",
+      },
+      {
+        label: t.overview.upcomingAssignments,
+        value: data.upcomingAssignmentsCount,
+        icon: FileText,
+        href: "/student/assignments",
+      },
+      {
+        label: t.overview.upcomingExams,
+        value: data.upcomingExamsCount,
+        icon: ClipboardCheck,
+        href: "/student/exams",
+      },
+    ],
+    [t, data],
+  );
 
-  const chartData = data.enrolledCourses.map((c) => ({
-    name: c.title.slice(0, 18),
-    progress: c.progressPercent,
-    examScore: c.averageExamScore,
-  }));
+  const chartData = useMemo(
+    () =>
+      data.enrolledCourses.map((c) => ({
+        name: c.title.slice(0, 18),
+        progress: c.progressPercent,
+        examScore: c.averageExamScore,
+      })),
+    [data.enrolledCourses],
+  );
 
   function handleMarkAllRead() {
     startTransition(async () => {
@@ -142,14 +148,14 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
               >
                 <CardContent className="flex items-center justify-between p-4">
                   <div>
-                    <p className="text-xs font-medium text-muted-foreground transition-colors duration-300 group-hover:text-emerald-200">
+                    <p className="text-xs font-medium text-muted-foreground transition-colors duration-300 group-hover:text-gold-foreground">
                       {item.label}
                     </p>
                     <p className="mt-1 text-xl font-bold text-foreground transition-transform duration-300 group-hover:translate-x-0.5">
                       {item.value}
                     </p>
                   </div>
-                  <div className="rounded-full border border-emerald-400/25 bg-emerald-500/15 p-2.5 text-emerald-400 transition-all duration-300 group-hover:scale-110 group-hover:border-emerald-400/60 group-hover:bg-emerald-500/25 group-hover:text-emerald-300">
+                  <div className="rounded-full border border-emerald-400/25 bg-emerald-500/15 p-2.5 text-gold-foreground transition-all duration-300 group-hover:scale-110 group-hover:border-emerald-400/60 group-hover:bg-emerald-500/25 group-hover:text-gold-foreground">
                     <Icon className="size-5" />
                   </div>
                 </CardContent>
@@ -161,7 +167,7 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
 
       {/* 2. Enrolled Courses */}
       <Card className={DARK_GLASS_CARD}>
-        <CardHeader className="flex flex-row items-center justify-between border-b border-white/10">
+        <CardHeader className="flex flex-row items-center justify-between border-b border-border">
           <div>
             <CardTitle className="text-base">
               {t.overview.enrolledCoursesSectionTitle}
@@ -175,7 +181,7 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
               asChild
               variant="outline"
               size="sm"
-              className="border-white/15 bg-[#0F1115]/55 text-foreground hover:bg-[#0F1115]/80"
+              className="border-border bg-muted/60 text-foreground hover:bg-card"
             >
               <Link href="/student/my-learning">{t.nav.courses}</Link>
             </Button>
@@ -207,7 +213,7 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
                     <div className="flex items-center justify-between gap-2">
                       <Badge
                         variant="outline"
-                        className="border-white/15 bg-[#0F1115]/60 text-xs"
+                        className="border-border bg-muted/60 text-xs"
                       >
                         {course.category || "Course"}
                       </Badge>
@@ -216,7 +222,7 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
                           "px-2 py-0.5",
                           course.progressPercent >= 100
                             ? "border-transparent bg-emerald-500 text-white"
-                            : "border-white/15 bg-[#0F1115]/60 text-foreground",
+                            : "border-border bg-muted/60 text-foreground",
                         )}
                       >
                         {course.progressPercent}%
@@ -228,14 +234,14 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
                     <CardDescription className="text-xs">
                       <Link
                         href={`/teachers/${course.teacher_id}`}
-                        className="hover:text-emerald-400 hover:underline"
+                        className="hover:text-gold-foreground hover:underline"
                       >
                         {course.teacherName}
                       </Link>
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="pb-3">
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
                       <div
                         className="h-full bg-emerald-500 transition-all"
                         style={{
@@ -249,7 +255,7 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
                       asChild
                       variant="outline"
                       size="sm"
-                      className="w-full border-white/15 bg-[#0F1115]/60 text-foreground hover:bg-[#0F1115]/85"
+                      className="w-full border-border bg-muted/60 text-foreground hover:bg-card"
                     >
                       <Link href={`/student/my-learning?courseId=${course.id}`}>
                         {t.common.continueLearning}
@@ -266,7 +272,7 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
       {/* 3. Progress Chart & Notifications */}
       <div className="grid gap-6 lg:grid-cols-12">
         <Card className={cn(DARK_GLASS_CARD, "lg:col-span-8")}>
-          <CardHeader className="border-b border-white/10">
+          <CardHeader className="border-b border-border">
             <CardTitle className="text-base">
               {t.overview.studyChartTitle}
             </CardTitle>
@@ -317,7 +323,7 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
         </Card>
 
         <Card className={cn(DARK_GLASS_CARD, "lg:col-span-4")}>
-          <CardHeader className="flex flex-row items-center justify-between border-b border-white/10">
+          <CardHeader className="flex flex-row items-center justify-between border-b border-border">
             <CardTitle className="text-base">
               {t.overview.notificationsTitle}
             </CardTitle>
@@ -327,7 +333,7 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
                 size="sm"
                 disabled={isPending}
                 onClick={handleMarkAllRead}
-                className="text-emerald-400 hover:bg-emerald-500/15 hover:text-emerald-300"
+                className="text-gold-foreground hover:bg-emerald-500/15 hover:text-gold-foreground"
               >
                 <CheckCheck className="size-3.5" />
                 <span>{t.overview.markAllReadButton}</span>
@@ -360,7 +366,7 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
                         className={cn(
                           "px-2 py-0.5",
                           notif.isRead
-                            ? "border-white/15 bg-[#0F1115]/60 text-foreground"
+                            ? "border-border bg-muted/60 text-foreground"
                             : "border-transparent bg-emerald-500 text-white",
                         )}
                       >
@@ -381,7 +387,7 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
       {/* 4. Upcoming Quizzes, Assignments, Recent Grades & Teacher Messages */}
       <div className="grid gap-6 lg:grid-cols-4">
         <Card className={DARK_GLASS_CARD}>
-          <CardHeader className="flex flex-row items-center justify-between border-b border-white/10 pb-3">
+          <CardHeader className="flex flex-row items-center justify-between border-b border-border pb-3">
             <CardTitle className="text-base">
               {t.overview.upcomingExamsTitle}
             </CardTitle>
@@ -418,7 +424,7 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
                         {exam.courseTitle} • {exam.duration_minutes}m
                       </p>
                     </div>
-                    <Badge className="shrink-0 border border-emerald-400/25 bg-emerald-500/15 text-emerald-300">
+                    <Badge className="shrink-0 border border-emerald-400/25 bg-emerald-500/15 text-gold-foreground">
                       {Number(exam.total_points)} pts
                     </Badge>
                   </Link>
@@ -429,7 +435,7 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
         </Card>
 
         <Card className={DARK_GLASS_CARD}>
-          <CardHeader className="flex flex-row items-center justify-between border-b border-white/10 pb-3">
+          <CardHeader className="flex flex-row items-center justify-between border-b border-border pb-3">
             <CardTitle className="text-base">
               {t.overview.upcomingAssignmentsTitle}
             </CardTitle>
@@ -469,7 +475,7 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
                     </div>
                     <Badge
                       variant="outline"
-                      className="shrink-0 border-white/15 bg-[#0F1115]/60"
+                      className="shrink-0 border-border bg-muted/60"
                     >
                       {Number(asg.max_points)} pts
                     </Badge>
@@ -481,7 +487,7 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
         </Card>
 
         <Card className={DARK_GLASS_CARD}>
-          <CardHeader className="flex flex-row items-center justify-between border-b border-white/10 pb-3">
+          <CardHeader className="flex flex-row items-center justify-between border-b border-border pb-3">
             <CardTitle className="text-base">
               {t.overview.recentGradesTitle}
             </CardTitle>
@@ -536,7 +542,7 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
         </Card>
 
         <Card className={DARK_GLASS_CARD}>
-          <CardHeader className="flex flex-row items-center justify-between border-b border-white/10 pb-3">
+          <CardHeader className="flex flex-row items-center justify-between border-b border-border pb-3">
             <CardTitle className="text-base">Recent Teacher Messages</CardTitle>
             <Link
               href="/messages"

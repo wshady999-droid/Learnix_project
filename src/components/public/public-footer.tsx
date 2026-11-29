@@ -1,20 +1,28 @@
 "use client";
 
 import Link from "next/link";
-import { toast } from "sonner";
-import { Clock, Globe, Mail, MapPin, Phone, Share2 } from "lucide-react";
+import { Globe, Mail, MessageCircle, Phone } from "lucide-react";
+import { FaFacebook, FaGithub, FaInstagram, FaLinkedin, FaTiktok, FaXTwitter } from "react-icons/fa6";
 
 import { useLocale } from "@/components/i18n/locale-provider";
 import { BrandLogo } from "@/components/shared/brand-logo";
-import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 
-const SOCIAL_PLACEHOLDERS = [
-  { id: "linkedin", name: "LinkedIn" },
-  { id: "x", name: "X" },
-  { id: "youtube", name: "YouTube" },
-  { id: "github", name: "GitHub" },
+const SOCIAL_LINKS = [
+  { id: "facebook", name: "Facebook", href: "https://www.facebook.com/profile.php?id=61596878617365", icon: FaFacebook },
+  { id: "instagram", name: "Instagram", href: "https://www.instagram.com/learnix2027", icon: FaInstagram },
+  { id: "tiktok", name: "TikTok", href: "https://www.tiktok.com/@learnix2027", icon: FaTiktok },
+  { id: "x", name: "X", href: "https://x.com/learnix2027", icon: FaXTwitter },
+  { id: "linkedin", name: "LinkedIn", href: "https://www.linkedin.com/in/learnix-165b87452", icon: FaLinkedin },
+  { id: "github", name: "GitHub", href: "https://github.com/learnix2027", icon: FaGithub },
 ] as const;
+
+const CONTACT = {
+  email: "learnix2027@gmail.com",
+  phone: "01060324982",
+  phoneIntl: "+201060324982",
+  whatsapp: "https://wa.me/201060324982",
+} as const;
 
 export function PublicFooter() {
   const { t } = useLocale();
@@ -49,26 +57,27 @@ export function PublicFooter() {
             <p className="max-w-sm text-sm leading-relaxed text-gray-600 dark:text-[#B8CECA]">
               {t.footer.aboutDescription}
             </p>
-            <div className="space-y-2 pt-1">
+            <div className="space-y-3 pt-1">
               <p className="text-xs font-semibold tracking-wider text-gray-500 uppercase dark:text-[#7A9993]">
-                {t.footer.socialLabel}
+                Official Social Channels
               </p>
               <div className="flex flex-wrap items-center gap-2">
-                {SOCIAL_PLACEHOLDERS.map((social) => (
-                  <button
-                    key={social.id}
-                    type="button"
-                    onClick={() =>
-                      toast.info(`${social.name} — ${t.common.placeholderTag}`, {
-                        description: t.footer.socialPlaceholderToast,
-                      })
-                    }
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 transition-colors hover:border-emerald-500 hover:text-emerald-600 dark:border-[#1A453B] dark:bg-[#12352D] dark:text-[#B8CECA] dark:hover:border-[#20B89A] dark:hover:bg-[#20B89A]/10 dark:hover:text-[#8FFFD2]"
-                  >
-                    <Share2 className="size-3" aria-hidden="true" />
-                    <span>{social.name}</span>
-                  </button>
-                ))}
+                {SOCIAL_LINKS.map((social) => {
+                  const Icon = social.icon;
+                  return (
+                    <a
+                      key={social.id}
+                      href={social.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={social.name}
+                      title={social.name}
+                      className="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white p-2 text-gray-700 transition-colors hover:border-emerald-500 hover:text-emerald-600 dark:border-[#1A453B] dark:bg-[#12352D] dark:text-[#B8CECA] dark:hover:border-[#20B89A] dark:hover:bg-[#20B89A]/10 dark:hover:text-[#8FFFD2]"
+                    >
+                      <Icon className="size-4" />
+                    </a>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -113,44 +122,48 @@ export function PublicFooter() {
 
           {/* Column 4: Contact Information */}
           <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-xs font-semibold tracking-wider text-[#0a1f1d] uppercase dark:text-white">
-                {t.footer.contactTitle}
-              </h2>
-              <Badge
-                variant="gold-subtle"
-                className="border-emerald-500/40 bg-emerald-500/15 text-[10px] text-emerald-600 dark:border-[#20B89A]/40 dark:bg-[#20B89A]/15 dark:text-[#8FFFD2]"
-              >
-                {t.common.placeholderTag}
-              </Badge>
-            </div>
-            <ul className="flex flex-col gap-2.5 text-xs text-gray-600 dark:text-[#B8CECA]">
-              <li className="flex items-start gap-2">
-                <Mail className="mt-0.5 size-3.5 shrink-0 text-emerald-600 dark:text-[#00E5C0]" aria-hidden="true" />
-                <div>
-                  <span className="font-semibold text-[#0a1f1d] dark:text-white">{t.contact.emailLabel}: </span>
-                  <span>{t.contact.emailPlaceholderValue}</span>
+            <h2 className="text-xs font-semibold tracking-wider text-[#0a1f1d] uppercase dark:text-white">
+              {t.footer.contactTitle}
+            </h2>
+            <ul className="flex flex-col gap-3 text-sm text-gray-600 dark:text-[#B8CECA]">
+              <li className="flex items-center gap-2.5">
+                <Mail className="size-4 shrink-0 text-emerald-600 dark:text-[#00E5C0]" aria-hidden="true" />
+                <div className="flex flex-wrap items-center gap-x-1">
+                  <span className="font-semibold text-[#0a1f1d] dark:text-white">Support Email:</span>
+                  <a
+                    href={`mailto:${CONTACT.email}`}
+                    className="transition-colors hover:text-emerald-600 dark:hover:text-[#00E5C0]"
+                  >
+                    {CONTACT.email}
+                  </a>
                 </div>
               </li>
-              <li className="flex items-start gap-2">
-                <Phone className="mt-0.5 size-3.5 shrink-0 text-emerald-600 dark:text-[#00E5C0]" aria-hidden="true" />
-                <div>
-                  <span className="font-semibold text-[#0a1f1d] dark:text-white">{t.contact.phoneLabel}: </span>
-                  <span>{t.contact.phonePlaceholderValue}</span>
+              <li className="flex items-center gap-2.5">
+                <Phone className="size-4 shrink-0 text-emerald-600 dark:text-[#00E5C0]" aria-hidden="true" />
+                <div className="flex flex-wrap items-center gap-x-1">
+                  <span className="font-semibold text-[#0a1f1d] dark:text-white">Phone / Desk:</span>
+                  <a
+                    href={`tel:${CONTACT.phoneIntl}`}
+                    className="transition-colors hover:text-emerald-600 dark:hover:text-[#00E5C0]"
+                    dir="ltr"
+                  >
+                    {CONTACT.phone}
+                  </a>
                 </div>
               </li>
-              <li className="flex items-start gap-2">
-                <MapPin className="mt-0.5 size-3.5 shrink-0 text-emerald-600 dark:text-[#00E5C0]" aria-hidden="true" />
-                <div>
-                  <span className="font-semibold text-[#0a1f1d] dark:text-white">{t.contact.addressLabel}: </span>
-                  <span>{t.contact.addressPlaceholderValue}</span>
-                </div>
-              </li>
-              <li className="flex items-start gap-2">
-                <Clock className="mt-0.5 size-3.5 shrink-0 text-emerald-600 dark:text-[#00E5C0]" aria-hidden="true" />
-                <div>
-                  <span className="font-semibold text-[#0a1f1d] dark:text-white">{t.contact.hoursLabel}: </span>
-                  <span>{t.contact.hoursPlaceholderValue}</span>
+              <li className="flex items-center gap-2.5">
+                <MessageCircle className="size-4 shrink-0 text-emerald-600 dark:text-[#00E5C0]" aria-hidden="true" />
+                <div className="flex flex-wrap items-center gap-x-1">
+                  <span className="font-semibold text-[#0a1f1d] dark:text-white">WhatsApp:</span>
+                  <a
+                    href={CONTACT.whatsapp}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="transition-colors hover:text-emerald-600 dark:hover:text-[#00E5C0]"
+                    dir="ltr"
+                  >
+                    {CONTACT.phone}
+                  </a>
                 </div>
               </li>
             </ul>

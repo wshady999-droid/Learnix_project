@@ -52,9 +52,9 @@ interface StudentAssignmentsClientProps {
 }
 
 const DARK_GLASS_CARD =
-  "border-white/10 bg-[#0F1115]/75 text-foreground backdrop-blur-xl shadow-[0_10px_34px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)] dark:border-white/10 dark:bg-[#0F1115]/75";
+  "border-border bg-card text-foreground backdrop-blur-xl shadow-[0_10px_34px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)] dark:border-border dark:bg-card";
 
-const DARK_GLASS_SUBBOX = "border-white/10 bg-[#0F1115]/55 backdrop-blur-md";
+const DARK_GLASS_SUBBOX = "border-border bg-muted/60 backdrop-blur-md";
 
 export function StudentAssignmentsClient({
   data,
@@ -236,7 +236,7 @@ export function StudentAssignmentsClient({
           <select
             className={cn(
               fieldBase,
-              "h-9 w-52 border-white/10 bg-[#0F1115]/75 text-xs backdrop-blur-md",
+              "h-9 w-52 border-border bg-card text-xs backdrop-blur-md",
             )}
             value={courseFilter}
             onChange={(e) => setCourseFilter(e.target.value)}
@@ -252,7 +252,7 @@ export function StudentAssignmentsClient({
           <select
             className={cn(
               fieldBase,
-              "h-9 w-40 border-white/10 bg-[#0F1115]/75 text-xs backdrop-blur-md",
+              "h-9 w-40 border-border bg-card text-xs backdrop-blur-md",
             )}
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
@@ -282,7 +282,7 @@ export function StudentAssignmentsClient({
         <div className="grid gap-6 lg:grid-cols-12">
           {/* Assignment List */}
           <Card className={cn(DARK_GLASS_CARD, "lg:col-span-4")}>
-            <CardHeader className="border-b border-white/10 pb-3">
+            <CardHeader className="border-b border-border pb-3">
               <CardTitle className="text-sm">
                 Assignments ({filteredAssignments.length})
               </CardTitle>
@@ -298,8 +298,8 @@ export function StudentAssignmentsClient({
                     className={cn(
                       "w-full rounded-xl border p-3 text-left transition-colors",
                       isSelected
-                        ? "border-[#C99A22]/60 bg-[#0F1115]/80"
-                        : "border-white/10 bg-[#0F1115]/45 hover:bg-[#0F1115]/65",
+                        ? "border-[#C99A22]/60 bg-card"
+                        : "border-border bg-muted/50 hover:bg-muted/60",
                     )}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -341,18 +341,18 @@ export function StudentAssignmentsClient({
             ) : (
               <>
                 <Card className={DARK_GLASS_CARD}>
-                  <CardHeader className="border-b border-white/10">
+                  <CardHeader className="border-b border-border">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                         <Badge
                           variant="outline"
-                          className="border-white/15 bg-[#0F1115]/60 text-xs"
+                          className="border-border bg-muted/60 text-xs"
                         >
                           {activeAssignment.courseTitle}
                         </Badge>
                         <Link
                           href={`/teachers/${activeAssignment.teacherId}`}
-                          className="inline-flex items-center gap-1 font-medium text-emerald-400 hover:underline"
+                          className="inline-flex items-center gap-1 font-medium text-gold-foreground hover:underline"
                         >
                           <User className="size-3" />
                           <span>{activeAssignment.teacherName}</span>
@@ -377,7 +377,7 @@ export function StudentAssignmentsClient({
                       {!activeAssignment.allowLateSubmissions && (
                         <Badge
                           variant="outline"
-                          className="border-white/15 bg-[#0F1115]/60 text-[10px]"
+                          className="border-border bg-muted/60 text-[10px]"
                         >
                           Strict Deadline
                         </Badge>
@@ -438,7 +438,7 @@ export function StudentAssignmentsClient({
                                   type="button"
                                   variant="outline"
                                   size="sm"
-                                  className="h-7 border-white/15 bg-[#0F1115]/60 px-2"
+                                  className="h-7 border-border bg-muted/60 px-2"
                                   onClick={() =>
                                     setPreviewModal({
                                       bucketId: mat.storageBucket,
@@ -480,11 +480,11 @@ export function StudentAssignmentsClient({
 
                 {/* Published Grade & Feedback Card */}
                 {activeAssignment.submission?.isGradePublished ? (
-                  <Card className="border-emerald-400/35 bg-[#0F1115]/75 text-foreground backdrop-blur-xl">
+                  <Card className="border-emerald-400/35 bg-card text-foreground backdrop-blur-xl">
                     <CardHeader>
                       <CardTitle className="flex items-center justify-between text-base">
                         <span className="flex items-center gap-2">
-                          <Award className="size-5 text-emerald-400" />
+                          <Award className="size-5 text-gold-foreground" />
                           Published Grade & Feedback
                         </span>
                         <Badge variant="gold" className="text-sm">
@@ -535,7 +535,7 @@ export function StudentAssignmentsClient({
 
                 {/* Answer & File Upload Workspace */}
                 <Card className={DARK_GLASS_CARD}>
-                  <CardHeader className="border-b border-white/10">
+                  <CardHeader className="border-b border-border">
                     <CardTitle className="text-base">Your Solution</CardTitle>
                     <CardDescription>
                       {activeAssignment.submission?.isGradePublished
@@ -649,13 +649,13 @@ export function StudentAssignmentsClient({
                     )}
 
                     {!activeAssignment.submission?.isGradePublished && (
-                      <div className="flex flex-wrap items-center justify-end gap-2 border-t border-white/10 pt-4">
+                      <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-4">
                         <Button
                           type="button"
                           variant="outline"
                           size="sm"
                           disabled={isPending || uploading}
-                          className="border-white/15 bg-[#0F1115]/60 hover:bg-[#0F1115]/80"
+                          className="border-border bg-muted/60 hover:bg-card"
                           onClick={() => handleSaveOrSubmit(true)}
                         >
                           <Save className="size-3.5" />

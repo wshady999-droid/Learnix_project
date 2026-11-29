@@ -358,7 +358,7 @@ export function StudentMotivationClient({
                       </span>
                     </p>
                     {cert.final_score !== null && (
-                      <p className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
+                      <p className="flex items-center gap-1.5 text-emerald-600 dark:text-gold-foreground">
                         <CheckCircle2 className="size-3.5" />
                         <span>
                           Final Score: {Number(cert.final_score).toFixed(1)}%

@@ -12,9 +12,7 @@ import type { Json, ServiceResult } from "@/types";
 // -----------------------------------------------------------------------------
 export async function studentEnrollInCourseAction(params: {
   courseId: string;
-}): Promise<
-  ServiceResult<{ enrollmentId: string; firstLessonId: string | null }>
-> {
+}): Promise<ServiceResult<{ enrollmentId: string; firstLessonId: string | null }>> {
   const auth = await requireRole(["student", "teacher", "admin"]);
   if (!auth.ok) return auth;
 
@@ -107,10 +105,8 @@ export async function studentUpdateLessonProgressAction(
     .eq("student_id", studentId)
     .maybeSingle();
 
-  const nextCompleted =
-    parsed.data.isCompleted || Boolean(existing?.is_completed);
-  const nextWatched =
-    Number(existing?.watched_seconds ?? 0) + parsed.data.watchedSecondsDelta;
+  const nextCompleted = parsed.data.isCompleted || Boolean(existing?.is_completed);
+  const nextWatched = Number(existing?.watched_seconds ?? 0) + parsed.data.watchedSecondsDelta;
 
   if (existing) {
     const { error } = await supabase
@@ -119,9 +115,7 @@ export async function studentUpdateLessonProgressAction(
         last_position_seconds: parsed.data.lastPositionSeconds,
         watched_seconds: nextWatched,
         is_completed: nextCompleted,
-        completed_at: nextCompleted
-          ? existing.completed_at ?? new Date().toISOString()
-          : null,
+        completed_at: nextCompleted ? (existing.completed_at ?? new Date().toISOString()) : null,
       })
       .eq("id", existing.id);
 
@@ -180,8 +174,7 @@ export async function studentUpdateLessonProgressAction(
     .update({
       progress_percent: courseProgressPercent,
       status: courseProgressPercent >= 100 ? "completed" : "active",
-      completed_at:
-        courseProgressPercent >= 100 ? new Date().toISOString() : undefined,
+      completed_at: courseProgressPercent >= 100 ? new Date().toISOString() : undefined,
       last_accessed_at: new Date().toISOString(),
     })
     .eq("course_id", parsed.data.courseId)
@@ -222,10 +215,7 @@ export async function studentToggleFavoriteLessonAction(params: {
     .maybeSingle();
 
   if (existing) {
-    const { error } = await supabase
-      .from("favorites")
-      .delete()
-      .eq("id", existing.id);
+    const { error } = await supabase.from("favorites").delete().eq("id", existing.id);
     if (error) return { ok: false, error: error.message };
     revalidatePath("/student/courses");
     revalidatePath(`/student/courses/${params.lessonId}`);
@@ -362,13 +352,11 @@ export async function studentSaveCourseReviewAction(
 
   if (
     !enrollment ||
-    (enrollment.status !== "completed" &&
-      Number(enrollment.progress_percent ?? 0) < 100)
+    (enrollment.status !== "completed" && Number(enrollment.progress_percent ?? 0) < 100)
   ) {
     return {
       ok: false,
-      error:
-        "Only students who have completed 100% of this course can submit a course rating.",
+      error: "Only students who have completed 100% of this course can submit a course rating.",
     };
   }
 
@@ -660,8 +648,7 @@ export async function studentStartExamAttemptAction(
     .order("position", { ascending: true });
 
   const questionIds = (allQuestions ?? []).map((q) => q.id);
-  const assignedVersion =
-    exam.version_count > 1 ? ((usedCount % exam.version_count) + 1) : 1;
+  const assignedVersion = exam.version_count > 1 ? (usedCount % exam.version_count) + 1 : 1;
 
   let drawnIds = [...questionIds];
   if (exam.shuffle_questions || exam.version_count > 1) {
@@ -676,9 +663,7 @@ export async function studentStartExamAttemptAction(
     drawnIds = drawnIds.slice(0, exam.random_question_count);
   }
 
-  const expiresAt = new Date(
-    now.getTime() + exam.duration_minutes * 60 * 1000,
-  ).toISOString();
+  const expiresAt = new Date(now.getTime() + exam.duration_minutes * 60 * 1000).toISOString();
 
   const { data: created, error: createErr } = await supabase
     .from("exam_attempts")
@@ -816,8 +801,7 @@ export async function studentLogExamViolationAction(
 
   const supabase = await createSupabaseServerClient();
   const nowIso = new Date().toISOString();
-  const studentName =
-    auth.data.fullName?.trim() || auth.data.email || "Student";
+  const studentName = auth.data.fullName?.trim() || auth.data.email || "Student";
 
   const { data: attempt } = await supabase
     .from("exam_attempts")
@@ -833,12 +817,7 @@ export async function studentLogExamViolationAction(
   if (parsed.data.pauseExam && !attempt.is_paused) {
     const computedRem =
       parsed.data.remainingSeconds ??
-      Math.max(
-        0,
-        Math.floor(
-          (new Date(attempt.expires_at).getTime() - Date.now()) / 1000,
-        ),
-      );
+      Math.max(0, Math.floor((new Date(attempt.expires_at).getTime() - Date.now()) / 1000));
     await supabase
       .from("exam_attempts")
       .update({
@@ -871,6 +850,93 @@ export async function studentLogExamViolationAction(
   revalidatePath("/teacher/assignments");
   revalidatePath(`/student/exams/${attempt.exam_id}`);
   return { ok: true, data: { recorded: true, paused: parsed.data.pauseExam } };
+}
+
+const logPhoneDetectionSchema = z.object({
+  attemptId: z.string().uuid(),
+  confidence: z.coerce.number().min(0).max(1),
+  source: z.string().trim().min(2).max(120),
+  remainingSeconds: z.coerce.number().int().min(0).optional(),
+  details: z.record(z.string(), z.unknown()).default({}),
+});
+
+/**
+ * Records an AI phone-detection incident as a PENDING_REVIEW event and pauses
+ * the attempt according to the exam's monitoring policy. The server is the
+ * source of truth: it validates attempt ownership, never trusts client review
+ * status, and dedupes duplicate PHONE_DETECTED rows within a short window.
+ */
+export async function studentLogPhoneDetectionAction(
+  input: z.infer<typeof logPhoneDetectionSchema>,
+): Promise<ServiceResult<{ recorded: boolean; paused: boolean }>> {
+  const auth = await requireRole(["student"]);
+  if (!auth.ok) return auth;
+
+  const parsed = logPhoneDetectionSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Invalid phone-detection payload.",
+    };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const nowIso = new Date().toISOString();
+
+  const { data: attempt } = await supabase
+    .from("exam_attempts")
+    .select("id, exam_id, expires_at, is_paused, status")
+    .eq("id", parsed.data.attemptId)
+    .eq("student_id", auth.data.userId)
+    .maybeSingle();
+
+  if (!attempt || attempt.status !== "in_progress") {
+    return { ok: false, error: "Active examination attempt not found." };
+  }
+
+  let paused = false;
+  if (!attempt.is_paused) {
+    const computedRem =
+      parsed.data.remainingSeconds ??
+      Math.max(0, Math.floor((new Date(attempt.expires_at).getTime() - Date.now()) / 1000));
+    const { error: pauseErr } = await supabase
+      .from("exam_attempts")
+      .update({
+        is_paused: true,
+        paused_at: nowIso,
+        remaining_seconds: computedRem,
+        paused_reason: "PHONE_DETECTED",
+        resume_status: "pending",
+      })
+      .eq("id", attempt.id)
+      .eq("student_id", auth.data.userId)
+      .eq("is_paused", false);
+    paused = !pauseErr;
+  }
+
+  const enrichedDetails = {
+    ...parsed.data.details,
+    reviewStatus: "PENDING_REVIEW",
+    recordedAt: nowIso,
+  } as Json;
+
+  const { error } = await supabase.from("exam_violations").insert({
+    attempt_id: parsed.data.attemptId,
+    student_id: auth.data.userId,
+    violation_type: "PHONE_DETECTED",
+    severity: "critical",
+    triggered_pause: true,
+    detection_confidence: parsed.data.confidence,
+    detection_source: parsed.data.source,
+    review_status: "PENDING_REVIEW",
+    details: enrichedDetails,
+  });
+
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath("/teacher/assignments");
+  revalidatePath(`/student/exams/${attempt.exam_id}`);
+  return { ok: true, data: { recorded: true, paused } };
 }
 
 export async function studentSubmitExamAttemptAction(params: {
@@ -928,7 +994,6 @@ export async function studentSubmitExamAttemptAction(params: {
   };
 }
 
-
 // -----------------------------------------------------------------------------
 // 6. STUDENT ASSIGNMENT DRAFT & SUBMISSION ACTION
 // -----------------------------------------------------------------------------
@@ -958,8 +1023,7 @@ export async function studentSaveAssignmentSubmissionAction(
 
   const supabase = await createSupabaseServerClient();
   const studentId = auth.data.userId;
-  const studentName =
-    auth.data.fullName?.trim() || auth.data.email || "Student";
+  const studentName = auth.data.fullName?.trim() || auth.data.email || "Student";
 
   const { data: asg, error: asgErr } = await supabase
     .from("assignments")

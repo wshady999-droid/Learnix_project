@@ -23,10 +23,10 @@ interface StudentProfileClientProps {
 }
 
 const DARK_GLASS_CARD =
-  "border-white/10 bg-[#0F1115]/75 text-foreground backdrop-blur-xl shadow-[0_10px_34px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)] dark:border-white/10 dark:bg-[#0F1115]/75";
+  "border-border bg-card text-foreground backdrop-blur-xl shadow-[0_10px_34px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)] dark:border-border dark:bg-card";
 
 const DARK_GLASS_BOX =
-  "border-white/10 bg-[#0F1115]/55 backdrop-blur-md";
+  "border-border bg-muted/60 backdrop-blur-md";
 
 export function StudentProfileClient({ data }: StudentProfileClientProps) {
   const { locale } = useLocale();
@@ -46,7 +46,7 @@ export function StudentProfileClient({ data }: StudentProfileClientProps) {
       {/* Earned Certificates & Achievements Summary */}
       <div className="grid gap-6 md:grid-cols-2">
         <Card className={DARK_GLASS_CARD}>
-          <CardHeader className="flex flex-row items-center justify-between border-b border-white/10">
+          <CardHeader className="flex flex-row items-center justify-between border-b border-border">
             <div>
               <CardTitle className="flex items-center gap-2 text-base">
                 <Award className="size-4 text-[#C99A22]" />
@@ -60,7 +60,7 @@ export function StudentProfileClient({ data }: StudentProfileClientProps) {
               asChild
               variant="outline"
               size="sm"
-              className="border-white/15 bg-[#0F1115]/60 hover:bg-[#0F1115]/80"
+              className="border-border bg-muted/60 hover:bg-card"
             >
               <Link href="/student/motivation">{t.nav.motivation}</Link>
             </Button>
@@ -98,7 +98,7 @@ export function StudentProfileClient({ data }: StudentProfileClientProps) {
         </Card>
 
         <Card className={DARK_GLASS_CARD}>
-          <CardHeader className="border-b border-white/10">
+          <CardHeader className="border-b border-border">
             <CardTitle className="flex items-center gap-2 text-base">
               <Trophy className="size-4 text-[#C99A22]" />
               <span>{t.profile.achievementsSummaryTitle}</span>

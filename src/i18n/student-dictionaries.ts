@@ -92,6 +92,10 @@ export interface StudentDictionary {
     noteDeletedToast: string;
     practiceQuizHeading: string;
     practiceQuizDescription: string;
+    videoLoadingText: string;
+    videoErrorTitle: string;
+    videoErrorBody: string;
+    videoRetryButton: string;
   };
   aiAssistant: {
     title: string;
@@ -205,6 +209,11 @@ export interface StudentDictionary {
     resultPendingPublicationNotice: string;
     answerBreakdownHeading: string;
     weakTopicsHeading: string;
+    monitorStatusInitializing: string;
+    monitorStatusActive: string;
+    monitorStatusUnavailable: string;
+    monitorStatusError: string;
+    aiDetectionAccuracyNotice: string;
   };
 }
 
@@ -236,11 +245,13 @@ const en: StudentDictionary = {
     delete: "Delete",
     download: "Download File",
     noRecordsTitle: "No records yet",
-    noRecordsDescription: "Start exploring your enrolled courses and lessons to populate this view.",
+    noRecordsDescription:
+      "Start exploring your enrolled courses and lessons to populate this view.",
   },
   overview: {
     welcomePrefix: "Welcome back,",
-    subtitle: "Continue your learning journey, track upcoming exams, and review your study milestones.",
+    subtitle:
+      "Continue your learning journey, track upcoming exams, and review your study milestones.",
     enrolledCourses: "Enrolled Courses",
     completionProgress: "Avg. Course Progress",
     upcomingExams: "Upcoming Exams",
@@ -256,11 +267,13 @@ const en: StudentDictionary = {
     notificationsTitle: "Notification Center",
     markAllReadButton: "Mark Read",
     studyChartTitle: "Course Progress & Exam Performance",
-    studyChartDescription: "Comparison of lesson completion percentage and examination average per course.",
+    studyChartDescription:
+      "Comparison of lesson completion percentage and examination average per course.",
   },
   courses: {
     title: "My Courses & Curriculum Explorer",
-    subtitle: "Access chapters, watch lessons, resume from your last timestamp, bookmark favorites, and download permitted files.",
+    subtitle:
+      "Access chapters, watch lessons, resume from your last timestamp, bookmark favorites, and download permitted files.",
     tabEnrolled: "My Enrolled Courses",
     tabCatalog: "Available Published Courses",
     tabFavorites: "Saved Favorite Lessons",
@@ -300,12 +313,19 @@ const en: StudentDictionary = {
     noteDeletedToast: "Note removed.",
     practiceQuizHeading: "Post-Lesson Comprehension & Practice Quiz",
     practiceQuizDescription: "Review the interactive self-check exercises for this lesson.",
+    videoLoadingText: "Loading video…",
+    videoErrorTitle: "This video could not be played",
+    videoErrorBody:
+      "The video may use an unsupported codec, the link may have expired, or your connection was interrupted. Try again, or contact your teacher to re-upload an MP4 (H.264) video.",
+    videoRetryButton: "Retry playback",
   },
   aiAssistant: {
     title: "Learnix AI Study Assistant",
-    subtitle: "Your personal AI tutor for course Q&A, PDF discussions, lesson explanations, flashcards, terminology translation, and study plans.",
+    subtitle:
+      "Your personal AI tutor for course Q&A, PDF discussions, lesson explanations, flashcards, terminology translation, and study plans.",
     part9Badge: "Part 9 AI Backend Ready",
-    part9Description: "Connected to your live enrolled courses, lessons, and notes. Streaming LLM inference connects in Part 9.",
+    part9Description:
+      "Connected to your live enrolled courses, lessons, and notes. Streaming LLM inference connects in Part 9.",
     tabCourseQa: "Course Q&A & PDF Discussion",
     tabSummariesFlashcards: "Lesson Summaries & Flashcards",
     tabPracticeQuizTermTranslator: "Practice Quiz & Terminology Translator",
@@ -320,7 +340,8 @@ const en: StudentDictionary = {
   },
   performance: {
     title: "Student Performance & Analytics",
-    subtitle: "Track exam grades, course progress, study hours, strengths, and subjects needing revision.",
+    subtitle:
+      "Track exam grades, course progress, study hours, strengths, and subjects needing revision.",
     overallExamAverage: "Overall Exam Average",
     completedCoursesCount: "Completed Courses",
     totalStudyHours: "Logged Study Hours",
@@ -335,7 +356,8 @@ const en: StudentDictionary = {
   },
   motivation: {
     title: "Learning Motivation, Achievements & Certificates",
-    subtitle: "Complete weekly challenges, unlock academic badges, and claim verified completion certificates.",
+    subtitle:
+      "Complete weekly challenges, unlock academic badges, and claim verified completion certificates.",
     tabChallenges: "Weekly Challenges",
     tabAchievements: "Achievements & Rewards",
     tabCertificates: "My Certificates",
@@ -344,7 +366,8 @@ const en: StudentDictionary = {
     achievementsTitle: "Unlocked Academic Achievements",
     rewardsTitle: "Course Completion Rewards",
     certificatesTitle: "Verified Course Completion Certificates",
-    certificatesDescription: "Courses with 100% completion are eligible for instant certificate issuance.",
+    certificatesDescription:
+      "Courses with 100% completion are eligible for instant certificate issuance.",
     claimCertificateButton: "Claim Completion Certificate",
     certificateClaimedToast: "Official course certificate issued!",
     downloadCertificatePdfButton: "Print / Save Certificate PDF",
@@ -353,8 +376,10 @@ const en: StudentDictionary = {
   },
   ratings: {
     title: "Course & Teacher Ratings",
-    subtitle: "Share 1-to-5 star ratings and written feedback for your enrolled and completed courses.",
-    policyNotice: "Platform Policy: One verified course rating and one teacher rating per student per course. You may update your own review at any time.",
+    subtitle:
+      "Share 1-to-5 star ratings and written feedback for your enrolled and completed courses.",
+    policyNotice:
+      "Platform Policy: One verified course rating and one teacher rating per student per course. You may update your own review at any time.",
     selectCompletedCourseLabel: "Select Eligible Course",
     courseRatingStarsLabel: "Course Rating (1 to 5 Stars)",
     courseCommentLabel: "Written Course Feedback",
@@ -368,14 +393,16 @@ const en: StudentDictionary = {
   },
   profile: {
     title: "Student Profile, Preferences & Achievements",
-    subtitle: "Manage your avatar, personal info, password, 5-language preference, dark/light theme, and view your earned credentials.",
+    subtitle:
+      "Manage your avatar, personal info, password, 5-language preference, dark/light theme, and view your earned credentials.",
     openFullAccountSecurityButton: "Account & Security Settings",
     certificatesSummaryTitle: "Earned Certificates",
     achievementsSummaryTitle: "Learning Milestones",
   },
   exams: {
     title: "Secure Online Examination Center",
-    subtitle: "Take assigned examinations with auto-save protection, integrity monitoring, and instant or teacher-verified results.",
+    subtitle:
+      "Take assigned examinations with auto-save protection, integrity monitoring, and instant or teacher-verified results.",
     tabAvailable: "Assigned Examinations",
     tabHistory: "My Attempts & Results",
     startExamButton: "Open Examination",
@@ -389,10 +416,14 @@ const en: StudentDictionary = {
     cameraRequiredBadge: "Camera Monitoring Enabled",
     instructionsHeading: "Examination Instructions & Integrity Agreement",
     privacyNoticeHeading: "Camera Monitoring & Privacy Notice",
-    privacyNoticeBody: "When camera monitoring is enabled by your instructor, your webcam is activated strictly during the active examination session with a visible indicator. Event metadata and timestamps are retained only for the configured academic retention period and are never activated secretly. Uncertain automated detections never automatically fail your exam; all alerts are reviewed by your assigned teacher.",
-    browserLimitationNotice: "Technical Transparency: Web browsers cannot guarantee complete OS-level screenshot prevention. Dynamic watermarks, focus/tab monitoring, and copy/print deterrence are active during this session.",
-    cameraConsentCheckboxLabel: "I understand how camera & browser monitoring work and explicitly consent to session monitoring during this exam.",
-    guardianConsentCheckboxLabel: "I confirm student / parent-guardian consent for examination integrity monitoring under platform privacy policy.",
+    privacyNoticeBody:
+      "When camera monitoring is enabled by your instructor, your webcam is activated strictly during the active examination session with a visible indicator. Event metadata and timestamps are retained only for the configured academic retention period and are never activated secretly. Uncertain automated detections never automatically fail your exam; all alerts are reviewed by your assigned teacher.",
+    browserLimitationNotice:
+      "Technical Transparency: Web browsers cannot guarantee complete OS-level screenshot prevention. Dynamic watermarks, focus/tab monitoring, and copy/print deterrence are active during this session.",
+    cameraConsentCheckboxLabel:
+      "I understand how camera & browser monitoring work and explicitly consent to session monitoring during this exam.",
+    guardianConsentCheckboxLabel:
+      "I confirm student / parent-guardian consent for examination integrity monitoring under platform privacy policy.",
     verifyCameraButton: "Verify Camera Availability",
     cameraVerifiedBadge: "Camera Verified & Ready",
     confirmStartExamButton: "Confirm & Begin Examination",
@@ -402,17 +433,27 @@ const en: StudentDictionary = {
     cameraActiveIndicator: "CAMERA ACTIVE • SESSION MONITORED",
     simulatePhoneFlagButton: "Log AI Camera / Phone Check",
     focusObscuredHeading: "Examination Content Temporarily Obscured",
-    focusObscuredDescription: "Browser focus or tab switch detected. This timestamped event has been logged for teacher review while your exam progress remains safely preserved.",
+    focusObscuredDescription:
+      "Browser focus or tab switch detected. This timestamped event has been logged for teacher review while your exam progress remains safely preserved.",
     returnToExamButton: "Resume Examination View",
     submitExamButton: "Submit Examination",
     submitConfirmHeading: "Confirm Final Examination Submission",
-    submitConfirmDescription: "Are you sure you want to submit your examination? Choice questions are graded immediately and written essays are queued for AI suggestion & teacher verification.",
+    submitConfirmDescription:
+      "Are you sure you want to submit your examination? Choice questions are graded immediately and written essays are queued for AI suggestion & teacher verification.",
     submittedSuccessToast: "Examination submitted and saved.",
-    timeExpiredToast: "Examination time expired — your saved answers have been submitted automatically.",
+    timeExpiredToast:
+      "Examination time expired — your saved answers have been submitted automatically.",
     resultSummaryHeading: "Official Examination Result & Topic Diagnostics",
-    resultPendingPublicationNotice: "Your examination has been submitted. Official scores and answer breakdowns will appear once your instructor publishes the results.",
+    resultPendingPublicationNotice:
+      "Your examination has been submitted. Official scores and answer breakdowns will appear once your instructor publishes the results.",
     answerBreakdownHeading: "Question-by-Question Review & Explanations",
     weakTopicsHeading: "Difficulty & Topic Weakness Analysis",
+    monitorStatusInitializing: "Initializing",
+    monitorStatusActive: "Active",
+    monitorStatusUnavailable: "Temporarily unavailable",
+    monitorStatusError: "Error",
+    aiDetectionAccuracyNotice:
+      "Automated phone detection runs locally on your device and may be inaccurate. A possible detection pauses your exam and is always reviewed by your instructor before any decision is made.",
   },
 };
 
@@ -468,7 +509,8 @@ const ar: StudentDictionary = {
   },
   courses: {
     title: "دوراتي ومستكشف المناهج",
-    subtitle: "تصفح الفصول، شاهد الدروس، استكمل الفيديو من آخر موضع محفوظ، احفظ المفضلة، وحمّل الملفات التعليمية.",
+    subtitle:
+      "تصفح الفصول، شاهد الدروس، استكمل الفيديو من آخر موضع محفوظ، احفظ المفضلة، وحمّل الملفات التعليمية.",
     tabEnrolled: "دوراتي المسجلة",
     tabCatalog: "الدورات المتاحة للتسجيل",
     tabFavorites: "الدروس المفضلة",
@@ -508,12 +550,19 @@ const ar: StudentDictionary = {
     noteDeletedToast: "تم حذف الملاحظة.",
     practiceQuizHeading: "اختبار الفهم والتدريب بعد الدرس",
     practiceQuizDescription: "راجع أسئلة التقييم الذاتي الخاصة بهذا الدرس.",
+    videoLoadingText: "جارٍ تحميل الفيديو…",
+    videoErrorTitle: "تعذّر تشغيل هذا الفيديو",
+    videoErrorBody:
+      "قد يستخدم الفيديو ترميزًا غير مدعوم، أو انتهت صلاحية الرابط، أو انقطع الاتصال. حاول مرة أخرى، أو تواصل مع معلمك لإعادة رفع فيديو بصيغة MP4 (H.264).",
+    videoRetryButton: "إعادة المحاولة",
   },
   aiAssistant: {
     title: "مساعد الدراسة الذكي Learnix AI",
-    subtitle: "معلمك الذكي للإجابة عن أسئلة الدورات، مناقشة ملفات PDF، تلخيص الدروس، البطاقات التعليمية، ترجمة المصطلحات العلمية، وخطط المذاكرة.",
+    subtitle:
+      "معلمك الذكي للإجابة عن أسئلة الدورات، مناقشة ملفات PDF، تلخيص الدروس، البطاقات التعليمية، ترجمة المصطلحات العلمية، وخطط المذاكرة.",
     part9Badge: "جاهز للربط مع محرك الذكاء الاصطناعي (الجزء 9)",
-    part9Description: "مرتبط بدوراتك ودروسك الفعلية، وجاهز للربط مع نماذج الذكاء الاصطناعي في الجزء 9.",
+    part9Description:
+      "مرتبط بدوراتك ودروسك الفعلية، وجاهز للربط مع نماذج الذكاء الاصطناعي في الجزء 9.",
     tabCourseQa: "أسئلة الدورة ومناقشة PDF",
     tabSummariesFlashcards: "ملخصات الدروس والبطاقات التعليمية",
     tabPracticeQuizTermTranslator: "الاختبار التدريبي وترجمة المصطلحات",
@@ -528,7 +577,8 @@ const ar: StudentDictionary = {
   },
   performance: {
     title: "لوحة الأداء والتحليلات الدراسية",
-    subtitle: "تابع درجات الاختبارات، تقدم الدورات، ساعات الدراسة، نقاط القوة، والمواد التي تحتاج إلى مراجعة.",
+    subtitle:
+      "تابع درجات الاختبارات، تقدم الدورات، ساعات الدراسة، نقاط القوة، والمواد التي تحتاج إلى مراجعة.",
     overallExamAverage: "المتوسط العام للاختبارات",
     completedCoursesCount: "الدورات المكتملة",
     totalStudyHours: "ساعات الدراسة المسجلة",
@@ -543,7 +593,8 @@ const ar: StudentDictionary = {
   },
   motivation: {
     title: "التحفيز الدراسي والإنجازات والشهادات",
-    subtitle: "أكمل التحديات الأسبوعية، افتح أوسمة التفوق، واحصل على شهادات إتمام الدورات المعتمدة.",
+    subtitle:
+      "أكمل التحديات الأسبوعية، افتح أوسمة التفوق، واحصل على شهادات إتمام الدورات المعتمدة.",
     tabChallenges: "التحديات الأسبوعية",
     tabAchievements: "الإنجازات والمكافآت",
     tabCertificates: "شهاداتي المعتمدة",
@@ -562,7 +613,8 @@ const ar: StudentDictionary = {
   ratings: {
     title: "تقييم الدورات والمعلمين",
     subtitle: "قيّم الدورات والمعلمين من 1 إلى 5 نجوم مع كتابة رأيك بعد دراسة الدورة.",
-    policyNotice: "سياسة المنصة: تقييم واحد للدورة وتقييم واحد للمعلم لكل طالب في كل دورة، مع إمكانية تعديل تقييمك في أي وقت.",
+    policyNotice:
+      "سياسة المنصة: تقييم واحد للدورة وتقييم واحد للمعلم لكل طالب في كل دورة، مع إمكانية تعديل تقييمك في أي وقت.",
     selectCompletedCourseLabel: "اختر الدورة المؤهلة للتقييم",
     courseRatingStarsLabel: "تقييم الدورة (من 1 إلى 5 نجوم)",
     courseCommentLabel: "رأيك المكتوب في الدورة",
@@ -597,10 +649,14 @@ const ar: StudentDictionary = {
     cameraRequiredBadge: "مراقبة الكاميرا مطلوبة",
     instructionsHeading: "تعليمات الاختبار وميثاق النزاهة",
     privacyNoticeHeading: "إشعار الخصوصية ومراقبة الكاميرا",
-    privacyNoticeBody: "عند تفعيل مراقبة الكاميرا من قِبل المعلم، تعمل الكاميرا حصرياً أثناء جلسة الاختبار النشطة مع مؤشر مرئي واضح، ولا يتم تشغيلها سراً أبداً. يتم الاحتفاظ ببيانات الأحداث والتوقيتات فقط خلال فترة الحفظ المحددة، ولا تؤدي التنبيهات الآلية غير المؤكدة إلى الرسوب التلقائي بل تُعرض على المعلم للمراجعة.",
-    browserLimitationNotice: "شفافية تقنية: متصفحات الويب لا يمكنها منع التقاط الشاشة على مستوى نظام التشغيل بالكامل؛ لذلك يتم تفعيل العلامة المائية الديناميكية ومراقبة تبديل التبويبات ومنع النسخ والطباعة.",
-    cameraConsentCheckboxLabel: "أفهم آلية عمل مراقبة الكاميرا والمتصفح وأوافق صراحةً على مراقبة الجلسة أثناء هذا الاختبار.",
-    guardianConsentCheckboxLabel: "أؤكد موافقة الطالب / ولي الأمر على شروط نزاهة الاختبار وسياسة الخصوصية.",
+    privacyNoticeBody:
+      "عند تفعيل مراقبة الكاميرا من قِبل المعلم، تعمل الكاميرا حصرياً أثناء جلسة الاختبار النشطة مع مؤشر مرئي واضح، ولا يتم تشغيلها سراً أبداً. يتم الاحتفاظ ببيانات الأحداث والتوقيتات فقط خلال فترة الحفظ المحددة، ولا تؤدي التنبيهات الآلية غير المؤكدة إلى الرسوب التلقائي بل تُعرض على المعلم للمراجعة.",
+    browserLimitationNotice:
+      "شفافية تقنية: متصفحات الويب لا يمكنها منع التقاط الشاشة على مستوى نظام التشغيل بالكامل؛ لذلك يتم تفعيل العلامة المائية الديناميكية ومراقبة تبديل التبويبات ومنع النسخ والطباعة.",
+    cameraConsentCheckboxLabel:
+      "أفهم آلية عمل مراقبة الكاميرا والمتصفح وأوافق صراحةً على مراقبة الجلسة أثناء هذا الاختبار.",
+    guardianConsentCheckboxLabel:
+      "أؤكد موافقة الطالب / ولي الأمر على شروط نزاهة الاختبار وسياسة الخصوصية.",
     verifyCameraButton: "التحقق من جاهزية الكاميرا",
     cameraVerifiedBadge: "الكاميرا جاهزة ومفعّلة",
     confirmStartExamButton: "تأكيد وبدء الاختبار الآن",
@@ -610,17 +666,26 @@ const ar: StudentDictionary = {
     cameraActiveIndicator: "الكاميرا نشطة • الجلسة مراقبة",
     simulatePhoneFlagButton: "تسجيل فحص الكاميرا / الهاتف",
     focusObscuredHeading: "تم إخفاء محتوى الاختبار مؤقتاً",
-    focusObscuredDescription: "تم رصد مغادرة صفحة الاختبار أو فقدان تركيز النافذة، وتم تسجيل الحدث للمعلم مع الحفاظ الكامل على إجاباتك.",
+    focusObscuredDescription:
+      "تم رصد مغادرة صفحة الاختبار أو فقدان تركيز النافذة، وتم تسجيل الحدث للمعلم مع الحفاظ الكامل على إجاباتك.",
     returnToExamButton: "العودة إلى شاشة الاختبار",
     submitExamButton: "تسليم الاختبار النهائي",
     submitConfirmHeading: "تأكيد التسليم النهائي للاختبار",
-    submitConfirmDescription: "هل أنت متأكد من تسليم الاختبار؟ يتم تصحيح أسئلة الاختيار تلقائياً وإرسال الأسئلة المقالية لمراجعة المعلم.",
+    submitConfirmDescription:
+      "هل أنت متأكد من تسليم الاختبار؟ يتم تصحيح أسئلة الاختيار تلقائياً وإرسال الأسئلة المقالية لمراجعة المعلم.",
     submittedSuccessToast: "تم تسليم الاختبار وحفظ إجاباتك بنجاح.",
     timeExpiredToast: "انتهى وقت الاختبار — تم تسليم إجاباتك المحفوظة تلقائياً.",
     resultSummaryHeading: "نتيجة الاختبار وتحليل الأداء",
-    resultPendingPublicationNotice: "تم تسليم اختبارك بنجاح. ستظهر الدرجة التفصيلية فور اعتماد ونشر النتيجة من قِبل المعلم.",
+    resultPendingPublicationNotice:
+      "تم تسليم اختبارك بنجاح. ستظهر الدرجة التفصيلية فور اعتماد ونشر النتيجة من قِبل المعلم.",
     answerBreakdownHeading: "مراجعة الأسئلة والإجابات والشرح",
     weakTopicsHeading: "تحليل مستويات الصعوبة ونقاط الضعف",
+    monitorStatusInitializing: "جارٍ التهيئة",
+    monitorStatusActive: "نشط",
+    monitorStatusUnavailable: "غير متاح مؤقتاً",
+    monitorStatusError: "خطأ",
+    aiDetectionAccuracyNotice:
+      "يتم تشغيل كشف الهاتف آلياً على جهازك محلياً وقد يكون غير دقيق. أي كشف محتمل يوقف اختبارك ويتم مراجعته دائماً من قبل معلمك قبل اتخاذ أي قرار.",
   },
 };
 
@@ -639,6 +704,15 @@ const de: StudentDictionary = {
     ratings: "Kursbewertungen",
     profile: "Mein Profil",
   },
+  exams: {
+    ...en.exams,
+    monitorStatusInitializing: "Initialisierung",
+    monitorStatusActive: "Aktiv",
+    monitorStatusUnavailable: "Vorübergehend nicht verfügbar",
+    monitorStatusError: "Fehler",
+    aiDetectionAccuracyNotice:
+      "Die automatische Telefonerkennung läuft lokal auf deinem Gerät und kann ungenau sein. Eine mögliche Erkennung pausiert deine Prüfung und wird immer von deiner Lehrkraft geprüft, bevor eine Entscheidung getroffen wird.",
+  },
 };
 
 const it: StudentDictionary = {
@@ -656,6 +730,15 @@ const it: StudentDictionary = {
     ratings: "Valutazioni Corsi",
     profile: "Profilo Studente",
   },
+  exams: {
+    ...en.exams,
+    monitorStatusInitializing: "Inizializzazione",
+    monitorStatusActive: "Attivo",
+    monitorStatusUnavailable: "Temporaneamente non disponibile",
+    monitorStatusError: "Errore",
+    aiDetectionAccuracyNotice:
+      "Il rilevamento automatico del telefono viene eseguito localmente sul tuo dispositivo e potrebbe essere impreciso. Un possibile rilevamento mette in pausa l'esame e viene sempre esaminato dal tuo insegnante prima di qualsiasi decisione.",
+  },
 };
 
 const fr: StudentDictionary = {
@@ -672,6 +755,15 @@ const fr: StudentDictionary = {
     motivation: "Motivation & Certificats",
     ratings: "Évaluations des Cours",
     profile: "Profil Étudiant",
+  },
+  exams: {
+    ...en.exams,
+    monitorStatusInitializing: "Initialisation",
+    monitorStatusActive: "Actif",
+    monitorStatusUnavailable: "Temporairement indisponible",
+    monitorStatusError: "Erreur",
+    aiDetectionAccuracyNotice:
+      "La détection automatique du téléphone s'exécute localement sur votre appareil et peut être imprécise. Une détection possible met votre examen en pause et est toujours examinée par votre enseignant avant toute décision.",
   },
 };
 

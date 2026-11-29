@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowRight,
   Bookmark,
@@ -15,6 +16,7 @@ import {
   HelpCircle,
   NotebookPen,
   PlayCircle,
+  RefreshCw,
   Trash2,
 } from "lucide-react";
 
@@ -23,6 +25,7 @@ import { useLocale } from "@/components/i18n/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { LearnixFilePreview } from "@/components/ui/file-preview";
+import { Spinner } from "@/components/ui/spinner";
 import {
   Card,
   CardContent,
@@ -75,12 +78,54 @@ export function StudentLessonViewerClient({
   const [noteTimestamp, setNoteTimestamp] = useState(
     String(data.progress?.last_position_seconds ?? 0),
   );
+  const [videoStatus, setVideoStatus] = useState<"loading" | "ready" | "error">(
+    "loading",
+  );
+  const [videoError, setVideoError] = useState<string | null>(null);
+  const videoRetriedRef = useRef(false);
 
   function handleVideoLoadedMetadata() {
     const startSec = Number(data.progress?.last_position_seconds ?? 0);
     if (videoRef.current && startSec > 0) {
       videoRef.current.currentTime = startSec;
     }
+    // Metadata (dimensions/duration) loaded successfully → clear the loader.
+    setVideoStatus("ready");
+    setVideoError(null);
+  }
+
+  function handleVideoCanPlay() {
+    setVideoStatus("ready");
+    setVideoError(null);
+  }
+
+  function handleVideoWaiting() {
+    setVideoStatus((prev) => (prev === "error" ? prev : "loading"));
+  }
+
+  function handleVideoPlaying() {
+    setVideoStatus("ready");
+    setVideoError(null);
+  }
+
+  function handleVideoError() {
+    setVideoStatus("error");
+    setVideoError(t.lessonViewer.videoErrorBody);
+    // Auto-retry once: the signed URL may have expired or the network blipped.
+    if (!videoRetriedRef.current) {
+      videoRetriedRef.current = true;
+      router.refresh();
+    }
+  }
+
+  function handleRetryVideo() {
+    videoRetriedRef.current = false;
+    setVideoError(null);
+    setVideoStatus("loading");
+    if (videoRef.current) {
+      videoRef.current.load();
+    }
+    router.refresh();
   }
 
   function handleSaveResumePosition(markComplete = false) {
@@ -198,7 +243,7 @@ export function StudentLessonViewerClient({
           <Button
             variant={data.isFavorited ? "gold" : "outline"}
             size="sm"
-            disabled={isPending}
+            disabled={isPending} loading={isPending}
             onClick={handleToggleFavorite}
           >
             <Bookmark className="size-3.5" />
@@ -218,7 +263,7 @@ export function StudentLessonViewerClient({
             <Button
               variant="gold"
               size="sm"
-              disabled={isPending}
+              disabled={isPending} loading={isPending}
               onClick={() => handleSaveResumePosition(true)}
             >
               <CheckCircle2 className="size-4" />
@@ -235,24 +280,72 @@ export function StudentLessonViewerClient({
           <Card className="overflow-hidden border-border/80">
             <CardContent className="p-0">
               {data.signedVideoUrl ? (
-                <video
-                  ref={videoRef}
-                  src={data.signedVideoUrl}
-                  controls
-                  onLoadedMetadata={handleVideoLoadedMetadata}
-                  onTimeUpdate={() => {
-                    if (videoRef.current) {
-                      const sec = Math.round(videoRef.current.currentTime);
-                      // Throttle state updates to every 5 seconds to avoid per-second component re-renders
-                      if (Math.abs(sec - lastTrackedSecondRef.current) >= 5) {
-                        lastTrackedSecondRef.current = sec;
-                        setResumePosition(String(sec));
-                        setNoteTimestamp(String(sec));
+                <div className="relative aspect-video w-full overflow-hidden bg-black">
+                  <video
+                    ref={videoRef}
+                    src={data.signedVideoUrl}
+                    controls
+                    playsInline
+                    preload="metadata"
+                    onLoadedMetadata={handleVideoLoadedMetadata}
+                    onCanPlay={handleVideoCanPlay}
+                    onWaiting={handleVideoWaiting}
+                    onPlaying={handleVideoPlaying}
+                    onError={handleVideoError}
+                    onTimeUpdate={() => {
+                      if (videoRef.current) {
+                        const sec = Math.round(videoRef.current.currentTime);
+                        // Throttle state updates to every 5 seconds to avoid per-second component re-renders
+                        if (Math.abs(sec - lastTrackedSecondRef.current) >= 5) {
+                          lastTrackedSecondRef.current = sec;
+                          setResumePosition(String(sec));
+                          setNoteTimestamp(String(sec));
+                        }
                       }
-                    }
-                  }}
-                  className="aspect-video w-full bg-black"
-                />
+                    }}
+                    className="size-full object-contain"
+                  />
+
+                  {videoStatus === "loading" && (
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/60 text-white"
+                    >
+                      <Spinner
+                        size="lg"
+                        label={null}
+                        className="text-gold-highlight"
+                      />
+                      <span className="text-sm font-medium">
+                        {t.lessonViewer.videoLoadingText}
+                      </span>
+                    </div>
+                  )}
+
+                  {videoStatus === "error" && (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-neutral-950/90 p-6 text-center text-white">
+                      <AlertCircle className="size-10 text-red-400" />
+                      <div className="space-y-1">
+                        <p className="text-base font-semibold">
+                          {t.lessonViewer.videoErrorTitle}
+                        </p>
+                        <p className="mx-auto max-w-md text-xs text-neutral-300">
+                          {videoError ?? t.lessonViewer.videoErrorBody}
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="gold"
+                        size="sm"
+                        onClick={handleRetryVideo}
+                      >
+                        <RefreshCw className="size-3.5" />
+                        <span>{t.lessonViewer.videoRetryButton}</span>
+                      </Button>
+                    </div>
+                  )}
+                </div>
               ) : (
                 <div className="flex aspect-video flex-col items-center justify-center gap-3 bg-gradient-to-br from-charcoal to-black p-6 text-center text-white">
                   <Film className="size-10 text-gold-highlight" />
@@ -283,7 +376,7 @@ export function StudentLessonViewerClient({
                 <Button
                   variant="outline"
                   size="sm"
-                  disabled={isPending}
+                  disabled={isPending} loading={isPending}
                   onClick={() => handleSaveResumePosition(false)}
                 >
                   {t.lessonViewer.saveResumePositionButton}
@@ -413,7 +506,7 @@ export function StudentLessonViewerClient({
                 <Button
                   variant="gold"
                   size="sm"
-                  disabled={isPending}
+                  disabled={isPending} loading={isPending}
                   onClick={handleSaveNote}
                 >
                   <NotebookPen className="size-3.5" />
@@ -451,7 +544,7 @@ export function StudentLessonViewerClient({
                         <Button
                           variant="ghost"
                           size="sm"
-                          disabled={isPending}
+                          disabled={isPending} loading={isPending}
                           onClick={() => handleDeleteNote(note.id)}
                         >
                           <Trash2 className="size-3.5 text-destructive" />

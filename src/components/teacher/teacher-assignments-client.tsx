@@ -54,10 +54,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  getNowDateTimeLocalString,
-  isoToDateTimeLocalString,
-} from "@/lib/date-validation";
+import { getNowDateTimeLocalString, isoToDateTimeLocalString } from "@/lib/date-validation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import type { TableRow as DbTableRow } from "@/services/db/utils";
@@ -67,6 +64,7 @@ import {
   teacherGetAssignmentFileSignedUrlAction,
   teacherGradeAssignmentSubmissionAction,
   teacherReviewPausedExamAttemptAction,
+  teacherReviewPhoneDetectionAction,
   teacherSaveAssignmentAction,
 } from "@/services/teacher/actions";
 import type { TeacherGradingData } from "@/services/teacher/queries";
@@ -83,9 +81,7 @@ interface PendingMaterialUpload {
   mimeType: string;
 }
 
-export function TeacherAssignmentsClient({
-  data,
-}: TeacherAssignmentsClientProps) {
+export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
@@ -96,15 +92,9 @@ export function TeacherAssignmentsClient({
 
   // Assignment authoring modal state
   const [assignmentModalOpen, setAssignmentModalOpen] = useState(false);
-  const [editingAssignmentId, setEditingAssignmentId] = useState<
-    string | undefined
-  >(undefined);
-  const [editingOriginalDueAt, setEditingOriginalDueAt] = useState<
-    string | null
-  >(null);
-  const [assignCourseId, setAssignCourseId] = useState<string>(
-    data.courses[0]?.id ?? "",
-  );
+  const [editingAssignmentId, setEditingAssignmentId] = useState<string | undefined>(undefined);
+  const [editingOriginalDueAt, setEditingOriginalDueAt] = useState<string | null>(null);
+  const [assignCourseId, setAssignCourseId] = useState<string>(data.courses[0]?.id ?? "");
   const [assignTitle, setAssignTitle] = useState("");
   const [assignDescription, setAssignDescription] = useState("");
   const [assignInstructions, setAssignInstructions] = useState("");
@@ -113,9 +103,7 @@ export function TeacherAssignmentsClient({
   const [assignDueAt, setAssignDueAt] = useState("");
   const [assignAllowLate, setAssignAllowLate] = useState(true);
   const [assignIsPublished, setAssignIsPublished] = useState(true);
-  const [pendingMaterials, setPendingMaterials] = useState<
-    PendingMaterialUpload[]
-  >([]);
+  const [pendingMaterials, setPendingMaterials] = useState<PendingMaterialUpload[]>([]);
   const [uploadingMaterial, setUploadingMaterial] = useState(false);
   const [creatingAssignment, setCreatingAssignment] = useState(false);
 
@@ -131,15 +119,11 @@ export function TeacherAssignmentsClient({
   } | null>(null);
 
   // AI grading loading tracker
-  const [analyzingSubmissionId, setAnalyzingSubmissionId] = useState<
-    string | null
-  >(null);
+  const [analyzingSubmissionId, setAnalyzingSubmissionId] = useState<string | null>(null);
 
   // Grading dialog state
   const [gradingDialogOpen, setGradingDialogOpen] = useState(false);
-  const [gradingSubmissionId, setGradingSubmissionId] = useState<string | null>(
-    null,
-  );
+  const [gradingSubmissionId, setGradingSubmissionId] = useState<string | null>(null);
   const [gradingPoints, setGradingPoints] = useState("");
   const [gradingFeedback, setGradingFeedback] = useState("");
   const [gradingPublish, setGradingPublish] = useState(true);
@@ -148,9 +132,17 @@ export function TeacherAssignmentsClient({
   >(undefined);
 
   // Exam resume review state
-  const [reviewingAttemptId, setReviewingAttemptId] = useState<string | null>(
-    null,
+  const [reviewingAttemptId, setReviewingAttemptId] = useState<string | null>(null);
+
+  // Phone-detection review dialog state
+  const [phoneReviewOpen, setPhoneReviewOpen] = useState(false);
+  const [phoneReviewViolationId, setPhoneReviewViolationId] = useState<string | null>(null);
+  const [phoneReviewDecision, setPhoneReviewDecision] = useState<"CONFIRMED" | "DISMISSED">(
+    "DISMISSED",
   );
+  const [phoneReviewNotes, setPhoneReviewNotes] = useState("");
+  const [phoneReviewPending, setPhoneReviewPending] = useState(false);
+  const [phoneStatusFilter, setPhoneStatusFilter] = useState<string>("PENDING_REVIEW");
 
   // -------------------------------------------------------------------------
   // Derived data
@@ -164,16 +156,10 @@ export function TeacherAssignmentsClient({
     return data.assignments
       .filter((a) => courseFilter === "all" || a.course_id === courseFilter)
       .map((a: DbTableRow<"assignments">) => {
-        const subs = data.assignmentSubmissions.filter(
-          (s) => s.assignment_id === a.id,
-        );
-        const mats = data.assignmentMaterials.filter(
-          (m) => m.assignment_id === a.id,
-        );
+        const subs = data.assignmentSubmissions.filter((s) => s.assignment_id === a.id);
+        const mats = data.assignmentMaterials.filter((m) => m.assignment_id === a.id);
         const graded = subs.filter((s) => s.is_grade_published);
-        const pending = subs.filter(
-          (s) => !s.is_grade_published && s.status !== "draft",
-        );
+        const pending = subs.filter((s) => !s.is_grade_published && s.status !== "draft");
         const aiSuggested = subs.filter(
           (s) => s.aiSuggestedGrade !== null && !s.is_grade_published,
         );
@@ -205,9 +191,7 @@ export function TeacherAssignmentsClient({
     return filteredEnrollments.map((enr) => {
       const stuSubs = data.assignmentSubmissions.filter(
         (s) =>
-          s.student_id === enr.studentId &&
-          s.courseId === enr.courseId &&
-          s.grade_points !== null,
+          s.student_id === enr.studentId && s.courseId === enr.courseId && s.grade_points !== null,
       );
       const stuResults = data.results.filter(
         (r) => r.student_id === enr.studentId && r.course_id === enr.courseId,
@@ -229,10 +213,8 @@ export function TeacherAssignmentsClient({
         stuResults.length > 0
           ? Number(
               (
-                stuResults.reduce(
-                  (sum, r) => sum + Number(r.score_percent ?? 0),
-                  0,
-                ) / stuResults.length
+                stuResults.reduce((sum, r) => sum + Number(r.score_percent ?? 0), 0) /
+                stuResults.length
               ).toFixed(1),
             )
           : null;
@@ -242,9 +224,7 @@ export function TeacherAssignmentsClient({
       if (examAvg !== null) buckets.push(examAvg);
       const overallPct =
         buckets.length > 0
-          ? Number(
-              (buckets.reduce((a, b) => a + b, 0) / buckets.length).toFixed(1),
-            )
+          ? Number((buckets.reduce((a, b) => a + b, 0) / buckets.length).toFixed(1))
           : null;
 
       return {
@@ -269,16 +249,11 @@ export function TeacherAssignmentsClient({
     courseTitleMap,
   ]);
 
-  const pausedAttempts = useMemo(
-    () => data.attempts.filter((a) => a.is_paused),
-    [data.attempts],
-  );
+  const pausedAttempts = useMemo(() => data.attempts.filter((a) => a.is_paused), [data.attempts]);
 
   // Summary metrics
   const totalSubmissions = data.assignmentSubmissions.length;
-  const gradedSubmissions = data.assignmentSubmissions.filter(
-    (s) => s.is_grade_published,
-  ).length;
+  const gradedSubmissions = data.assignmentSubmissions.filter((s) => s.is_grade_published).length;
   const pendingSubmissions = data.assignmentSubmissions.filter(
     (s) => !s.is_grade_published && s.status !== "draft",
   ).length;
@@ -291,9 +266,7 @@ export function TeacherAssignmentsClient({
     .map((s) => (Number(s.grade_points ?? 0) / Math.max(1, s.maxPoints)) * 100);
   const classAverage =
     allGrades.length > 0
-      ? Number(
-          (allGrades.reduce((a, b) => a + b, 0) / allGrades.length).toFixed(1),
-        )
+      ? Number((allGrades.reduce((a, b) => a + b, 0) / allGrades.length).toFixed(1))
       : 0;
 
   // -------------------------------------------------------------------------
@@ -400,8 +373,7 @@ export function TeacherAssignmentsClient({
       const chosen = new Date(assignDueAt);
       const isSameHistorical =
         editingOriginalDueAt &&
-        Math.abs(new Date(editingOriginalDueAt).getTime() - chosen.getTime()) <
-          60_000;
+        Math.abs(new Date(editingOriginalDueAt).getTime() - chosen.getTime()) < 60_000;
       if (!isSameHistorical && chosen.getTime() < Date.now() - 60_000) {
         toast.error("Due date cannot be in the past.");
         return;
@@ -432,9 +404,7 @@ export function TeacherAssignmentsClient({
       }
 
       toast.success(
-        editingAssignmentId
-          ? "Assignment updated."
-          : `Assignment "${assignTitle}" saved.`,
+        editingAssignmentId ? "Assignment updated." : `Assignment "${assignTitle}" saved.`,
       );
       setAssignmentModalOpen(false);
       router.refresh();
@@ -474,9 +444,7 @@ export function TeacherAssignmentsClient({
     router.refresh();
   }
 
-  async function handleRunAiGrading(
-    sub: TeacherGradingData["assignmentSubmissions"][number],
-  ) {
+  async function handleRunAiGrading(sub: TeacherGradingData["assignmentSubmissions"][number]) {
     setAnalyzingSubmissionId(sub.id);
     try {
       const res = await fetch("/api/ai/grade-assignment", {
@@ -519,9 +487,7 @@ export function TeacherAssignmentsClient({
     }
   }
 
-  function openGradingDialog(
-    sub: TeacherGradingData["assignmentSubmissions"][number],
-  ) {
+  function openGradingDialog(sub: TeacherGradingData["assignmentSubmissions"][number]) {
     setGradingSubmission(sub);
     setGradingSubmissionId(sub.id);
     setGradingPoints(
@@ -544,9 +510,7 @@ export function TeacherAssignmentsClient({
       return;
     }
     if (gradingSubmission && pts > gradingSubmission.maxPoints) {
-      toast.error(
-        `Grade cannot exceed maximum marks (${gradingSubmission.maxPoints}).`,
-      );
+      toast.error(`Grade cannot exceed maximum marks (${gradingSubmission.maxPoints}).`);
       return;
     }
 
@@ -573,10 +537,7 @@ export function TeacherAssignmentsClient({
     });
   }
 
-  function handleReviewPausedAttempt(
-    attemptId: string,
-    decision: "approved" | "rejected",
-  ) {
+  function handleReviewPausedAttempt(attemptId: string, decision: "approved" | "rejected") {
     setReviewingAttemptId(attemptId);
     startTransition(async () => {
       const res = await teacherReviewPausedExamAttemptAction({
@@ -597,12 +558,60 @@ export function TeacherAssignmentsClient({
     });
   }
 
+  function openPhoneReview(violationId: string) {
+    setPhoneReviewViolationId(violationId);
+    setPhoneReviewDecision("DISMISSED");
+    setPhoneReviewNotes("");
+    setPhoneReviewOpen(true);
+  }
+
+  function submitPhoneReview() {
+    if (!phoneReviewViolationId) return;
+    setPhoneReviewPending(true);
+    startTransition(async () => {
+      const res = await teacherReviewPhoneDetectionAction({
+        violationId: phoneReviewViolationId,
+        decision: phoneReviewDecision,
+        notes: phoneReviewNotes.trim() || undefined,
+      });
+      setPhoneReviewPending(false);
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success(
+        phoneReviewDecision === "CONFIRMED"
+          ? "Phone detection confirmed."
+          : "Phone detection dismissed.",
+      );
+      setPhoneReviewOpen(false);
+      setPhoneReviewViolationId(null);
+      router.refresh();
+    });
+  }
+
+  const phoneDetectionEvents = useMemo(
+    () => data.violations.filter((v) => v.violation_type === "PHONE_DETECTED"),
+    [data.violations],
+  );
+
+  const filteredPhoneEvents = useMemo(() => {
+    const list =
+      phoneStatusFilter === "ALL"
+        ? phoneDetectionEvents
+        : phoneDetectionEvents.filter((v) => v.review_status === phoneStatusFilter);
+    return [...list].sort((a, b) => {
+      const pa = a.review_status === "PENDING_REVIEW" ? 0 : 1;
+      const pb = b.review_status === "PENDING_REVIEW" ? 0 : 1;
+      if (pa !== pb) return pa - pb;
+      return new Date(b.occurred_at).getTime() - new Date(a.occurred_at).getTime();
+    });
+  }, [phoneDetectionEvents, phoneStatusFilter]);
+
   const existingMaterialsForEditing = useMemo(
     () =>
       editingAssignmentId
-        ? data.assignmentMaterials.filter(
-            (m) => m.assignment_id === editingAssignmentId,
-          )
+        ? data.assignmentMaterials.filter((m) => m.assignment_id === editingAssignmentId)
         : [],
     [data.assignmentMaterials, editingAssignmentId],
   );
@@ -614,13 +623,10 @@ export function TeacherAssignmentsClient({
     <div className="space-y-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Assignments
-          </h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Assignments</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Upload assignment materials, preview student submissions, run AI
-            grading suggestions, approve final grades, and review student
-            progress.
+            Upload assignment materials, preview student submissions, run AI grading suggestions,
+            approve final grades, and review student progress.
           </p>
         </div>
 
@@ -685,10 +691,7 @@ export function TeacherAssignmentsClient({
           <AlertCircle className="mr-1 size-3.5" />
           <span>
             Exam Monitoring ({data.violations.length}
-            {pausedAttempts.length > 0
-              ? ` • ${pausedAttempts.length} Paused`
-              : ""}
-            )
+            {pausedAttempts.length > 0 ? ` • ${pausedAttempts.length} Paused` : ""})
           </span>
         </Button>
       </div>
@@ -711,12 +714,8 @@ export function TeacherAssignmentsClient({
             </Card>
             <Card>
               <CardHeader className="pb-2">
-                <CardDescription>
-                  AI-Suggested (Awaiting Approval)
-                </CardDescription>
-                <CardTitle className="text-2xl">
-                  {aiPendingSubmissions}
-                </CardTitle>
+                <CardDescription>AI-Suggested (Awaiting Approval)</CardDescription>
+                <CardTitle className="text-2xl">{aiPendingSubmissions}</CardTitle>
               </CardHeader>
             </Card>
             <Card>
@@ -724,21 +723,16 @@ export function TeacherAssignmentsClient({
                 <CardDescription>
                   Published Grades ({gradedSubmissions}) • Class Average
                 </CardDescription>
-                <CardTitle className="text-2xl">
-                  {classAverage.toFixed(1)}%
-                </CardTitle>
+                <CardTitle className="text-2xl">{classAverage.toFixed(1)}%</CardTitle>
               </CardHeader>
             </Card>
           </div>
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">
-                Student Grades Overview
-              </CardTitle>
+              <CardTitle className="text-base">Student Grades Overview</CardTitle>
               <CardDescription>
-                Assignment and exam grades for enrolled students, with direct
-                one-click messaging.
+                Assignment and exam grades for enrolled students, with direct one-click messaging.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -764,33 +758,23 @@ export function TeacherAssignmentsClient({
                     {studentGradesOverview.map((row) => (
                       <TableRow key={row.key}>
                         <TableCell>
-                          <p className="font-semibold text-foreground">
-                            {row.studentName}
-                          </p>
+                          <p className="font-semibold text-foreground">{row.studentName}</p>
                           <p className="font-mono text-xs text-muted-foreground">
                             {row.studentEmail}
                           </p>
                         </TableCell>
-                        <TableCell className="text-xs font-medium">
-                          {row.courseTitle}
-                        </TableCell>
+                        <TableCell className="text-xs font-medium">{row.courseTitle}</TableCell>
                         <TableCell className="font-mono text-xs">
                           {row.assignAvg !== null
                             ? `${row.assignAvg}% (${row.gradedAssignmentsCount})`
                             : "—"}
                         </TableCell>
                         <TableCell className="font-mono text-xs">
-                          {row.examAvg !== null
-                            ? `${row.examAvg}% (${row.gradedExamsCount})`
-                            : "—"}
+                          {row.examAvg !== null ? `${row.examAvg}% (${row.gradedExamsCount})` : "—"}
                         </TableCell>
                         <TableCell>
                           {row.overallPct !== null ? (
-                            <Badge
-                              variant={
-                                row.overallPct >= 60 ? "gold" : "destructive"
-                              }
-                            >
+                            <Badge variant={row.overallPct >= 60 ? "gold" : "destructive"}>
                               {row.overallPct}%
                             </Badge>
                           ) : (
@@ -826,11 +810,7 @@ export function TeacherAssignmentsClient({
               title="No Assignments"
               description="Create an assignment and attach reference materials to collect student solutions."
               actions={
-                <Button
-                  variant="gold"
-                  size="sm"
-                  onClick={openNewAssignmentModal}
-                >
+                <Button variant="gold" size="sm" onClick={openNewAssignmentModal}>
                   <Plus className="size-4" />
                   <span>New Assignment</span>
                 </Button>
@@ -860,10 +840,7 @@ export function TeacherAssignmentsClient({
                       <Badge variant="outline" className="text-xs">
                         {a.submissionCount} submissions
                       </Badge>
-                      <Badge
-                        variant={a.gradedCount > 0 ? "gold" : "outline"}
-                        className="text-xs"
-                      >
+                      <Badge variant={a.gradedCount > 0 ? "gold" : "outline"} className="text-xs">
                         {a.gradedCount} published
                       </Badge>
                       {a.aiSuggestedCount > 0 && (
@@ -914,9 +891,7 @@ export function TeacherAssignmentsClient({
                                 variant="ghost"
                                 size="sm"
                                 className="h-6 px-1.5"
-                                onClick={() =>
-                                  void handleDeleteMaterial(mat.id, a.course_id)
-                                }
+                                onClick={() => void handleDeleteMaterial(mat.id, a.course_id)}
                               >
                                 <Trash2 className="size-3 text-destructive" />
                               </Button>
@@ -924,8 +899,7 @@ export function TeacherAssignmentsClient({
                           ))}
                           {a.attachment_storage_path &&
                             !a.materials.some(
-                              (m) =>
-                                m.storage_path === a.attachment_storage_path,
+                              (m) => m.storage_path === a.attachment_storage_path,
                             ) && (
                               <Button
                                 type="button"
@@ -933,21 +907,15 @@ export function TeacherAssignmentsClient({
                                 size="sm"
                                 onClick={() =>
                                   setPreviewTarget({
-                                    title: `Material: ${
-                                      a.attachment_file_name || "Attachment"
-                                    }`,
+                                    title: `Material: ${a.attachment_file_name || "Attachment"}`,
                                     bucketId: "assignment-attachments",
                                     storagePath: a.attachment_storage_path,
-                                    fileName:
-                                      a.attachment_file_name || "Attachment",
+                                    fileName: a.attachment_file_name || "Attachment",
                                   })
                                 }
                               >
                                 <Eye className="size-3.5" />
-                                <span>
-                                  {a.attachment_file_name ||
-                                    "Preview Attachment"}
-                                </span>
+                                <span>{a.attachment_file_name || "Preview Attachment"}</span>
                               </Button>
                             )}
                         </div>
@@ -982,21 +950,15 @@ export function TeacherAssignmentsClient({
                                   ).toFixed(0)}%)`
                                 : "Unpublished";
                             const aiLabel =
-                              s.aiSuggestedGrade !== null
-                                ? `${s.aiSuggestedGrade}/${maxPts}`
-                                : "—";
+                              s.aiSuggestedGrade !== null ? `${s.aiSuggestedGrade}/${maxPts}` : "—";
                             const isAnalyzing = analyzingSubmissionId === s.id;
 
                             return (
                               <TableRow key={s.id}>
                                 <TableCell>
-                                  <p className="text-sm font-medium">
-                                    {s.studentName}
-                                  </p>
+                                  <p className="text-sm font-medium">{s.studentName}</p>
                                   <p className="font-mono text-[11px] text-muted-foreground">
-                                    {s.submitted_at
-                                      .slice(0, 16)
-                                      .replace("T", " ")}
+                                    {s.submitted_at.slice(0, 16).replace("T", " ")}
                                   </p>
                                 </TableCell>
                                 <TableCell>
@@ -1033,9 +995,7 @@ export function TeacherAssignmentsClient({
                                           storagePath: s.attachment_storage_path,
                                           fileName:
                                             s.attachment_file_name ||
-                                            s.attachment_storage_path
-                                              ?.split("/")
-                                              .pop() ||
+                                            s.attachment_storage_path?.split("/").pop() ||
                                             "submission",
                                           mimeType: s.attachment_mime_type,
                                         })
@@ -1052,13 +1012,10 @@ export function TeacherAssignmentsClient({
                                         size="sm"
                                         title="Download submitted file"
                                         onClick={() => {
-                                          void teacherGetAssignmentFileSignedUrlAction(
-                                            {
-                                              storagePath:
-                                                s.attachment_storage_path!,
-                                              courseId: s.courseId,
-                                            },
-                                          ).then((res) => {
+                                          void teacherGetAssignmentFileSignedUrlAction({
+                                            storagePath: s.attachment_storage_path!,
+                                            courseId: s.courseId,
+                                          }).then((res) => {
                                             if (res.ok) {
                                               window.open(
                                                 res.data.signedUrl,
@@ -1083,9 +1040,7 @@ export function TeacherAssignmentsClient({
                                       variant="outline"
                                       size="sm"
                                       disabled={isAnalyzing}
-                                      onClick={() =>
-                                        void handleRunAiGrading(s)
-                                      }
+                                      onClick={() => void handleRunAiGrading(s)}
                                     >
                                       {isAnalyzing ? (
                                         <Loader2 className="size-3.5 animate-spin" />
@@ -1102,8 +1057,7 @@ export function TeacherAssignmentsClient({
                                     <Button
                                       type="button"
                                       variant={
-                                        s.aiSuggestedGrade !== null &&
-                                        !s.is_grade_published
+                                        s.aiSuggestedGrade !== null && !s.is_grade_published
                                           ? "gold"
                                           : "outline"
                                       }
@@ -1146,19 +1100,10 @@ export function TeacherAssignmentsClient({
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
                       <span>Max: {a.max_points} pts</span>
                       <span>•</span>
-                      <span>
-                        Due{" "}
-                        {a.due_at
-                          ? a.due_at.slice(0, 16).replace("T", " ")
-                          : "Open"}
-                      </span>
+                      <span>Due {a.due_at ? a.due_at.slice(0, 16).replace("T", " ") : "Open"}</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => openEditAssignmentModal(a)}
-                      >
+                      <Button variant="ghost" size="sm" onClick={() => openEditAssignmentModal(a)}>
                         <Edit3 className="size-3.5" />
                         <span>Edit & Materials</span>
                       </Button>
@@ -1204,9 +1149,7 @@ export function TeacherAssignmentsClient({
                 <TableBody>
                   {data.attempts.map((att) => (
                     <TableRow key={att.id}>
-                      <TableCell className="text-sm font-medium">
-                        {att.studentName}
-                      </TableCell>
+                      <TableCell className="text-sm font-medium">{att.studentName}</TableCell>
                       <TableCell className="text-sm">{att.examTitle}</TableCell>
                       <TableCell className="text-sm text-muted-foreground">
                         {att.courseTitle}
@@ -1229,9 +1172,7 @@ export function TeacherAssignmentsClient({
                         </Badge>
                       </TableCell>
                       <TableCell className="font-mono text-xs text-muted-foreground">
-                        {att.submitted_at
-                          ? att.submitted_at.slice(0, 16).replace("T", " ")
-                          : "—"}
+                        {att.submitted_at ? att.submitted_at.slice(0, 16).replace("T", " ") : "—"}
                       </TableCell>
                       <TableCell className="text-end">
                         <Button asChild variant="ghost" size="sm">
@@ -1257,15 +1198,11 @@ export function TeacherAssignmentsClient({
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
                   <AlertCircle className="size-4 text-destructive" />
-                  <span>
-                    Paused Exams Awaiting Your Approval ({pausedAttempts.length}
-                    )
-                  </span>
+                  <span>Paused Exams Awaiting Your Approval ({pausedAttempts.length})</span>
                 </CardTitle>
                 <CardDescription>
-                  These students triggered an exam security event. Their
-                  progress is saved and their exam is locked until you approve
-                  resuming or close the attempt.
+                  These students triggered an exam security event. Their progress is saved and their
+                  exam is locked until you approve resuming or close the attempt.
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -1283,22 +1220,15 @@ export function TeacherAssignmentsClient({
                   <TableBody>
                     {pausedAttempts.map((att) => (
                       <TableRow key={att.id}>
-                        <TableCell className="font-semibold">
-                          {att.studentName}
-                        </TableCell>
+                        <TableCell className="font-semibold">{att.studentName}</TableCell>
                         <TableCell>{att.examTitle}</TableCell>
                         <TableCell>
                           <Badge variant="destructive">
-                            {(att.paused_reason || "security_event").replace(
-                              /_/g,
-                              " ",
-                            )}
+                            {(att.paused_reason || "security_event").replace(/_/g, " ")}
                           </Badge>
                         </TableCell>
                         <TableCell className="font-mono text-xs">
-                          {att.paused_at
-                            ? att.paused_at.slice(0, 19).replace("T", " ")
-                            : "—"}
+                          {att.paused_at ? att.paused_at.slice(0, 19).replace("T", " ") : "—"}
                         </TableCell>
                         <TableCell className="font-mono text-xs">
                           {att.remaining_seconds !== null
@@ -1311,9 +1241,7 @@ export function TeacherAssignmentsClient({
                               size="sm"
                               variant="gold"
                               disabled={reviewingAttemptId === att.id}
-                              onClick={() =>
-                                handleReviewPausedAttempt(att.id, "approved")
-                              }
+                              onClick={() => handleReviewPausedAttempt(att.id, "approved")}
                             >
                               <Play className="size-3.5" />
                               <span>Approve Resume</span>
@@ -1322,9 +1250,7 @@ export function TeacherAssignmentsClient({
                               size="sm"
                               variant="destructive"
                               disabled={reviewingAttemptId === att.id}
-                              onClick={() =>
-                                handleReviewPausedAttempt(att.id, "rejected")
-                              }
+                              onClick={() => handleReviewPausedAttempt(att.id, "rejected")}
                             >
                               <XCircle className="size-3.5" />
                               <span>Close Attempt</span>
@@ -1339,14 +1265,107 @@ export function TeacherAssignmentsClient({
             </Card>
           )}
 
+          {/* AI PHONE-DETECTION REVIEW */}
+          <Card className="border-gold-primary/40">
+            <CardHeader>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <CardTitle className="text-base">AI Phone-Detection Review</CardTitle>
+                  <CardDescription>
+                    Possible phone detections are flagged locally on the student&apos;s device and
+                    are never treated as confirmed cheating. Review each event and confirm or
+                    dismiss it.
+                  </CardDescription>
+                </div>
+                <select
+                  className="h-9 rounded-md border border-border bg-background px-3 text-xs"
+                  value={phoneStatusFilter}
+                  onChange={(e) => setPhoneStatusFilter(e.target.value)}
+                >
+                  <option value="PENDING_REVIEW">Pending review</option>
+                  <option value="CONFIRMED">Confirmed</option>
+                  <option value="DISMISSED">Dismissed</option>
+                  <option value="ALL">All statuses</option>
+                </select>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {filteredPhoneEvents.length === 0 ? (
+                <EmptyState
+                  icon={AlertCircle}
+                  title="No Phone Detections"
+                  description="No AI phone-detection events match this filter."
+                />
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Student</TableHead>
+                      <TableHead>Exam</TableHead>
+                      <TableHead>Confidence</TableHead>
+                      <TableHead>Source</TableHead>
+                      <TableHead>Detected</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Reviewed By</TableHead>
+                      <TableHead className="text-end">Action</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredPhoneEvents.map((v) => (
+                      <TableRow key={v.id}>
+                        <TableCell className="font-medium">{v.studentName}</TableCell>
+                        <TableCell>{v.examTitle}</TableCell>
+                        <TableCell className="font-mono text-xs">
+                          {v.detection_confidence !== null
+                            ? `${Math.round(Number(v.detection_confidence) * 100)}%`
+                            : "—"}
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
+                          {v.detection_source || "—"}
+                        </TableCell>
+                        <TableCell className="font-mono text-xs text-muted-foreground">
+                          {v.occurred_at.slice(0, 19).replace("T", " ")}
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant={
+                              v.review_status === "CONFIRMED"
+                                ? "destructive"
+                                : v.review_status === "DISMISSED"
+                                  ? "outline"
+                                  : "gold"
+                            }
+                            className="text-[10px]"
+                          >
+                            {v.review_status.replace(/_/g, " ")}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
+                          {v.reviewed_at
+                            ? `${v.reviewerName || "Reviewer"} · ${v.reviewed_at
+                                .slice(0, 19)
+                                .replace("T", " ")}`
+                            : "—"}
+                        </TableCell>
+                        <TableCell className="text-end">
+                          <Button size="sm" variant="outline" onClick={() => openPhoneReview(v.id)}>
+                            Review
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">
-                Recorded Exam Monitoring Events
-              </CardTitle>
+              <CardTitle className="text-base">Recorded Exam Monitoring Events</CardTitle>
               <CardDescription>
-                Timestamped browser visibility, focus, clipboard, and camera
-                events recorded during active exams.
+                Timestamped browser visibility, focus, clipboard, and camera events recorded during
+                active exams.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -1371,9 +1390,7 @@ export function TeacherAssignmentsClient({
                   <TableBody>
                     {data.violations.map((v) => (
                       <TableRow key={v.id}>
-                        <TableCell className="font-medium">
-                          {v.studentName}
-                        </TableCell>
+                        <TableCell className="font-medium">{v.studentName}</TableCell>
                         <TableCell>{v.examTitle}</TableCell>
                         <TableCell className="text-xs">
                           {v.violation_type.replace(/_/g, " ")}
@@ -1398,20 +1415,13 @@ export function TeacherAssignmentsClient({
                             <Button
                               size="sm"
                               variant="gold"
-                              onClick={() =>
-                                handleReviewPausedAttempt(
-                                  v.attempt_id,
-                                  "approved",
-                                )
-                              }
+                              onClick={() => handleReviewPausedAttempt(v.attempt_id, "approved")}
                             >
                               Approve Resume
                             </Button>
                           ) : (
                             <Badge variant="outline" className="text-[10px]">
-                              {v.attemptResumeStatus === "none"
-                                ? "logged"
-                                : v.attemptResumeStatus}
+                              {v.attemptResumeStatus === "none" ? "logged" : v.attemptResumeStatus}
                             </Badge>
                           )}
                         </TableCell>
@@ -1425,16 +1435,79 @@ export function TeacherAssignmentsClient({
         </div>
       )}
 
+      {/* Phone-Detection Review Confirmation Dialog */}
+      <Dialog open={phoneReviewOpen} onOpenChange={setPhoneReviewOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Review Phone Detection</DialogTitle>
+            <DialogDescription>
+              Confirm that a phone was used, or dismiss this as a false detection. Your decision is
+              recorded in the audit trail.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label>Decision</Label>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={phoneReviewDecision === "CONFIRMED" ? "destructive" : "outline"}
+                  onClick={() => setPhoneReviewDecision("CONFIRMED")}
+                >
+                  Confirm
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={phoneReviewDecision === "DISMISSED" ? "gold" : "outline"}
+                  onClick={() => setPhoneReviewDecision("DISMISSED")}
+                >
+                  Dismiss
+                </Button>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Review Note (optional)</Label>
+              <Textarea
+                rows={3}
+                value={phoneReviewNotes}
+                onChange={(e) => setPhoneReviewNotes(e.target.value)}
+                placeholder="Add context for the audit trail..."
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setPhoneReviewOpen(false)}
+              disabled={phoneReviewPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant={phoneReviewDecision === "CONFIRMED" ? "destructive" : "gold"}
+              onClick={submitPhoneReview}
+              disabled={phoneReviewPending}
+            >
+              {phoneReviewPending
+                ? "Saving..."
+                : phoneReviewDecision === "CONFIRMED"
+                  ? "Confirm Detection"
+                  : "Dismiss Detection"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Assignment Authoring & Materials Modal */}
       <Dialog open={assignmentModalOpen} onOpenChange={setAssignmentModalOpen}>
         <DialogContent className="max-h-[88dvh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>
-              {editingAssignmentId ? "Edit Assignment" : "New Assignment"}
-            </DialogTitle>
+            <DialogTitle>{editingAssignmentId ? "Edit Assignment" : "New Assignment"}</DialogTitle>
             <DialogDescription>
-              Configure assignment details, attach reference materials (PDF,
-              Word, PowerPoint, Excel, video, image), and set a future deadline.
+              Configure assignment details, attach reference materials (PDF, Word, PowerPoint,
+              Excel, video, image), and set a future deadline.
             </DialogDescription>
           </DialogHeader>
 
@@ -1522,12 +1595,10 @@ export function TeacherAssignmentsClient({
             <div className="space-y-2 rounded-xl border border-border/80 bg-muted/30 p-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <Label className="text-xs font-semibold">
-                    Assignment Materials
-                  </Label>
+                  <Label className="text-xs font-semibold">Assignment Materials</Label>
                   <p className="text-[11px] text-muted-foreground">
-                    Upload PDF, Word, PowerPoint, Excel, video, or image files
-                    for students to preview and download.
+                    Upload PDF, Word, PowerPoint, Excel, video, or image files for students to
+                    preview and download.
                   </p>
                 </div>
                 <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-semibold hover:border-emerald-500">
@@ -1536,9 +1607,7 @@ export function TeacherAssignmentsClient({
                   ) : (
                     <Upload className="size-3.5 text-emerald-500" />
                   )}
-                  <span>
-                    {uploadingMaterial ? "Uploading..." : "Upload Files"}
-                  </span>
+                  <span>{uploadingMaterial ? "Uploading..." : "Upload Files"}</span>
                   <input
                     type="file"
                     multiple
@@ -1550,8 +1619,7 @@ export function TeacherAssignmentsClient({
                 </label>
               </div>
 
-              {(existingMaterialsForEditing.length > 0 ||
-                pendingMaterials.length > 0) && (
+              {(existingMaterialsForEditing.length > 0 || pendingMaterials.length > 0) && (
                 <div className="mt-2 flex flex-wrap gap-2">
                   {existingMaterialsForEditing.map((m) => (
                     <Badge key={m.id} variant="outline" className="gap-1.5">
@@ -1564,9 +1632,7 @@ export function TeacherAssignmentsClient({
                       <button
                         type="button"
                         onClick={() =>
-                          setPendingMaterials((prev) =>
-                            prev.filter((_, i) => i !== idx),
-                          )
+                          setPendingMaterials((prev) => prev.filter((_, i) => i !== idx))
                         }
                         className="ml-1 text-xs"
                       >
@@ -1596,18 +1662,12 @@ export function TeacherAssignmentsClient({
                   onChange={(e) => setAssignIsPublished(e.target.checked)}
                   className="size-4 rounded border-border accent-emerald-600"
                 />
-                <span className="text-sm font-medium">
-                  Publish to enrolled students
-                </span>
+                <span className="text-sm font-medium">Publish to enrolled students</span>
               </label>
             </div>
 
             <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setAssignmentModalOpen(false)}
-              >
+              <Button type="button" variant="outline" onClick={() => setAssignmentModalOpen(false)}>
                 Cancel
               </Button>
               <Button
@@ -1678,8 +1738,7 @@ export function TeacherAssignmentsClient({
                 : "Review, Approve & Publish Grade"}
             </DialogTitle>
             <DialogDescription>
-              {gradingSubmission?.assignmentTitle} —{" "}
-              {gradingSubmission?.studentName}
+              {gradingSubmission?.assignmentTitle} — {gradingSubmission?.studentName}
             </DialogDescription>
           </DialogHeader>
 
@@ -1687,14 +1746,10 @@ export function TeacherAssignmentsClient({
             <div className="grid gap-3 rounded-xl border border-border/70 bg-muted/30 p-3.5 text-sm sm:grid-cols-2">
               <div>
                 <p className="text-xs text-muted-foreground">Max Points</p>
-                <p className="font-mono font-semibold">
-                  {gradingSubmission?.maxPoints}
-                </p>
+                <p className="font-mono font-semibold">{gradingSubmission?.maxPoints}</p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">
-                  AI Suggested Score
-                </p>
+                <p className="text-xs text-muted-foreground">AI Suggested Score</p>
                 <p className="font-mono font-semibold text-emerald-500">
                   {gradingSubmission?.aiSuggestedGrade !== null &&
                   gradingSubmission?.aiSuggestedGrade !== undefined
@@ -1704,9 +1759,7 @@ export function TeacherAssignmentsClient({
               </div>
               {gradingSubmission?.aiExplanation && (
                 <div className="sm:col-span-2">
-                  <p className="text-xs font-medium text-foreground">
-                    AI Grading Rationale
-                  </p>
+                  <p className="text-xs font-medium text-foreground">AI Grading Rationale</p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
                     {gradingSubmission.aiExplanation}
                   </p>
@@ -1726,8 +1779,7 @@ export function TeacherAssignmentsClient({
                       writtenText: gradingSubmission.submission_text,
                       bucketId: "assignment-attachments",
                       storagePath: gradingSubmission.attachment_storage_path,
-                      fileName:
-                        gradingSubmission.attachment_file_name || "submission",
+                      fileName: gradingSubmission.attachment_file_name || "submission",
                       mimeType: gradingSubmission.attachment_mime_type,
                     })
                   }
@@ -1742,13 +1794,9 @@ export function TeacherAssignmentsClient({
                     variant="outline"
                     size="sm"
                     onClick={() => {
-                      setGradingPoints(
-                        String(gradingSubmission.aiSuggestedGrade),
-                      );
+                      setGradingPoints(String(gradingSubmission.aiSuggestedGrade));
                       if (gradingSubmission.aiSuggestedFeedback) {
-                        setGradingFeedback(
-                          gradingSubmission.aiSuggestedFeedback,
-                        );
+                        setGradingFeedback(gradingSubmission.aiSuggestedFeedback);
                       }
                     }}
                   >
@@ -1788,26 +1836,15 @@ export function TeacherAssignmentsClient({
                 onChange={(e) => setGradingPublish(e.target.checked)}
                 className="size-4 rounded border-border accent-emerald-600"
               />
-              <span className="text-sm">
-                Approve & publish grade to student immediately
-              </span>
+              <span className="text-sm">Approve & publish grade to student immediately</span>
             </label>
           </div>
 
           <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setGradingDialogOpen(false)}
-            >
+            <Button type="button" variant="outline" onClick={() => setGradingDialogOpen(false)}>
               Cancel
             </Button>
-            <Button
-              type="button"
-              variant="gold"
-              onClick={handleSaveGrade}
-              disabled={isPending}
-            >
+            <Button type="button" variant="gold" onClick={handleSaveGrade} disabled={isPending}>
               {isPending
                 ? "Saving…"
                 : gradingPublish
