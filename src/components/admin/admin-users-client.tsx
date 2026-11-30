@@ -214,6 +214,7 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
   }
 
   async function handleReactivateUser(user: ProfileRow) {
+    if (user.role === "admin") return;
     setBusyUserId(user.id);
     const res = await adminChangeUserStatusAction({
       targetUserId: user.id,
@@ -229,7 +230,7 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
   }
 
   async function handleConfirmSuspendUser() {
-    if (!suspendingUser) return;
+    if (!suspendingUser || suspendingUser.role === "admin") return;
     if (suspensionReason.trim().length < 3) {
       toast.error("Please enter a suspension reason.");
       return;
@@ -252,6 +253,7 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
   }
 
   async function handleDeleteUserClick(user: ProfileRow) {
+    if (user.role === "admin") return;
     setStudentDeletePreview(null);
     if (user.role === "student") {
       const preview = await adminGetStudentDeletionPreviewAction({
@@ -265,7 +267,7 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
   }
 
   async function handleConfirmDeleteUser() {
-    if (!deletingUser) return;
+    if (!deletingUser || deletingUser.role === "admin") return;
     setBusyUserId(deletingUser.id);
     const target = deletingUser;
     const result = await run(
@@ -300,7 +302,7 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
   }
 
   async function handleConfirmDeactivateTeacher() {
-    if (!deactivatingTeacher) return;
+    if (!deactivatingTeacher || deactivatingTeacher.role === "admin") return;
     if (deactivationReason.trim().length < 3) {
       toast.error("Please enter a deactivation reason (at least 3 characters).");
       return;
@@ -559,10 +561,9 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
             },
             {
               id: "requests",
-              label: `${adminT.users.tabTeacherRequests} (${
-                data.teacherRequests.filter((r) => r.status === "pending")
-                  .length
-              })`,
+              label: `${adminT.users.tabTeacherRequests} (${data.teacherRequests.filter((r) => r.status === "pending")
+                .length
+                })`,
             },
             { id: "bulk", label: adminT.users.tabBulkImport },
           ] as const
@@ -571,11 +572,10 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
             key={tab.id}
             type="button"
             onClick={() => setActiveTab(tab.id)}
-            className={`rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors ${
-              activeTab === tab.id
-                ? "bg-emerald-600 font-semibold text-white shadow-xs"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
+            className={`rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors ${activeTab === tab.id
+              ? "bg-emerald-600 font-semibold text-white shadow-xs"
+              : "text-muted-foreground hover:text-foreground"
+              }`}
           >
             {tab.label}
           </button>
@@ -660,6 +660,7 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
                 <TableBody>
                   {paginatedProfiles.map((user) => {
                     const isSelf = user.id === data.currentAdminId;
+                    const isProtectedAdmin = user.role === "admin";
                     return (
                       <TableRow key={user.id}>
                         <TableCell>
@@ -709,62 +710,70 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
                               />
                               <span>View</span>
                             </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() =>
-                                handleSendPasswordReset(user.email)
-                              }
-                            >
-                              <KeyRound
-                                className="size-3.5"
-                                aria-hidden="true"
-                              />
-                              <span>Reset Password</span>
-                            </Button>
-                            {user.status === "suspended" ? (
-                              <Button
-                                variant="gold"
-                                size="sm"
-                                disabled={busyUserId === user.id}
-                                onClick={() => void handleReactivateUser(user)}
-                              >
-                                Reactivate
-                              </Button>
-                            ) : user.role === "teacher" ? (
-                              <Button
-                                variant="destructive"
-                                size="sm"
-                                disabled={busyUserId === user.id || isSelf}
-                                onClick={() => {
-                                  setDeactivatingTeacher(user);
-                                  setDeactivationReason("");
-                                }}
-                              >
-                                Suspend
-                              </Button>
-                            ) : (
-                              <Button
-                                variant="destructive"
-                                size="sm"
-                                disabled={busyUserId === user.id || isSelf}
-                                onClick={() => {
-                                  setSuspendingUser(user);
-                                  setSuspensionReason("");
-                                }}
-                              >
-                                Suspend
-                              </Button>
+                            {!isProtectedAdmin && (
+                              <>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() =>
+                                    handleSendPasswordReset(user.email)
+                                  }
+                                >
+                                  <KeyRound
+                                    className="size-3.5"
+                                    aria-hidden="true"
+                                  />
+                                  <span>Reset Password</span>
+                                </Button>
+                                {user.status === "suspended" ? (
+                                  <Button
+                                    variant="gold"
+                                    size="sm"
+                                    disabled={busyUserId === user.id}
+                                    onClick={() =>
+                                      void handleReactivateUser(user)
+                                    }
+                                  >
+                                    Reactivate
+                                  </Button>
+                                ) : user.role === "teacher" ? (
+                                  <Button
+                                    variant="destructive"
+                                    size="sm"
+                                    disabled={busyUserId === user.id || isSelf}
+                                    onClick={() => {
+                                      setDeactivatingTeacher(user);
+                                      setDeactivationReason("");
+                                    }}
+                                  >
+                                    Suspend
+                                  </Button>
+                                ) : (
+                                  <Button
+                                    variant="destructive"
+                                    size="sm"
+                                    disabled={busyUserId === user.id || isSelf}
+                                    onClick={() => {
+                                      setSuspendingUser(user);
+                                      setSuspensionReason("");
+                                    }}
+                                  >
+                                    Suspend
+                                  </Button>
+                                )}
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  title="Delete account permanently"
+                                  disabled={busyUserId === user.id || isSelf}
+                                  onClick={() =>
+                                    void handleDeleteUserClick(user)
+                                  }
+                                >
+                                  <Trash2 className="size-3.5 text-destructive" />
+                                </Button>
+                              </>
                             )}
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              title="Delete account permanently"
-                              disabled={busyUserId === user.id || isSelf}
-                              onClick={() => void handleDeleteUserClick(user)}
-                            >
-                              <Trash2 className="size-3.5 text-destructive" />
-                            </Button>
                           </div>
                         </TableCell>
                       </TableRow>

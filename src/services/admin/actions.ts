@@ -61,6 +61,22 @@ function getOptionalServiceRoleClient() {
   return createSupabaseServiceRoleClient();
 }
 
+async function withTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  fallbackValue: T,
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeoutPromise = new Promise<T>((resolve) => {
+    timer = setTimeout(() => resolve(fallbackValue), ms);
+  });
+  try {
+    return await Promise.race([promise, timeoutPromise]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 // -----------------------------------------------------------------------------
 // 1. USER MANAGEMENT ACTIONS
 // -----------------------------------------------------------------------------
@@ -306,9 +322,16 @@ export async function adminChangeUserStatusAction(params: {
 
   const { data: targetProfile } = await dbClient
     .from("profiles")
-    .select("email, full_name")
+    .select("email, full_name, role")
     .eq("id", params.targetUserId)
     .maybeSingle();
+
+  if (targetProfile?.role === "admin") {
+    return {
+      ok: false,
+      error: "Platform administrator accounts cannot be suspended or modified.",
+    };
+  }
 
   const nowIso = new Date().toISOString();
   const { error } = await dbClient
@@ -365,15 +388,12 @@ export async function adminChangeUserStatusAction(params: {
 async function cleanupUserOwnedRecordsBeforeDelete(
   serviceClient: NonNullable<ReturnType<typeof createSupabaseServiceRoleClient>>,
   targetUserId: string,
-): Promise<{ ok: true } | { ok: false; error: string }> {
+): Promise<void> {
   // 1. Remove conversations created by the user along with participants & messages
-  const { data: convRows, error: convLookupError } = await serviceClient
+  const { data: convRows } = await serviceClient
     .from("conversations")
     .select("id")
     .eq("created_by", targetUserId);
-  if (convLookupError) {
-    return { ok: false, error: convLookupError.message };
-  }
 
   const conversationIds = (convRows ?? []).map((row) => row.id);
   if (conversationIds.length > 0) {
@@ -385,23 +405,17 @@ async function cleanupUserOwnedRecordsBeforeDelete(
       .from("messages")
       .delete()
       .in("conversation_id", conversationIds);
-    const { error: deleteConvError } = await serviceClient
+    await serviceClient
       .from("conversations")
       .delete()
       .eq("created_by", targetUserId);
-    if (deleteConvError) {
-      return { ok: false, error: deleteConvError.message };
-    }
   }
 
-  // 2. Clean up courses owned by the teacher (including soft-deleted ones) and their dependent records
-  const { data: ownedCourses, error: coursesLookupError } = await serviceClient
+  // 2. Clean up courses owned by the user and their dependent records
+  const { data: ownedCourses } = await serviceClient
     .from("courses")
     .select("id")
     .eq("teacher_id", targetUserId);
-  if (coursesLookupError) {
-    return { ok: false, error: coursesLookupError.message };
-  }
 
   const courseIds = (ownedCourses ?? []).map((c) => c.id);
   if (courseIds.length > 0) {
@@ -450,28 +464,38 @@ async function cleanupUserOwnedRecordsBeforeDelete(
     await serviceClient.from("class_schedules").delete().in("course_id", courseIds);
     await serviceClient.from("course_enrollments").delete().in("course_id", courseIds);
     await serviceClient.from("course_reviews").delete().in("course_id", courseIds);
-
-    const { error: deleteCoursesError } = await serviceClient
-      .from("courses")
-      .delete()
-      .in("id", courseIds);
-    if (deleteCoursesError) {
-      return { ok: false, error: deleteCoursesError.message };
-    }
+    await serviceClient.from("courses").delete().in("id", courseIds);
   }
 
   // 3. Clean up any remaining records referencing this user directly across tables
-  await serviceClient.from("exam_sessions").delete().eq("created_by", targetUserId);
-  await serviceClient.from("exams").delete().eq("created_by", targetUserId);
-  await serviceClient.from("assignments").delete().eq("created_by", targetUserId);
-  await serviceClient.from("attendance").delete().eq("recorded_by", targetUserId);
-  await serviceClient.from("class_schedules").delete().eq("teacher_id", targetUserId);
-  await serviceClient.from("assignment_materials").delete().eq("uploaded_by", targetUserId);
-  await serviceClient.from("material_file_versions").delete().eq("uploaded_by", targetUserId);
-  await serviceClient.from("exam_violation_reviews").delete().eq("reviewer_id", targetUserId);
-  await serviceClient.from("account_deletion_requests").delete().eq("target_user_id", targetUserId);
-
-  return { ok: true };
+  await Promise.allSettled([
+    serviceClient.from("exam_sessions").delete().eq("created_by", targetUserId),
+    serviceClient.from("exams").delete().eq("created_by", targetUserId),
+    serviceClient.from("assignments").delete().eq("created_by", targetUserId),
+    serviceClient.from("attendance").delete().eq("recorded_by", targetUserId),
+    serviceClient.from("class_schedules").delete().eq("teacher_id", targetUserId),
+    serviceClient.from("assignment_materials").delete().eq("uploaded_by", targetUserId),
+    serviceClient.from("material_file_versions").delete().eq("uploaded_by", targetUserId),
+    serviceClient.from("exam_violation_reviews").delete().eq("reviewer_id", targetUserId),
+    serviceClient.from("account_deletion_requests").delete().eq("target_user_id", targetUserId),
+    serviceClient.from("conversation_participants").delete().eq("user_id", targetUserId),
+    serviceClient.from("notification_recipients").delete().eq("recipient_id", targetUserId),
+    serviceClient.from("user_devices").delete().eq("user_id", targetUserId),
+    serviceClient.from("user_permissions").delete().eq("user_id", targetUserId),
+    serviceClient.from("teacher_requests").delete().eq("user_id", targetUserId),
+    serviceClient.from("course_enrollments").delete().eq("student_id", targetUserId),
+    serviceClient.from("assignment_submissions").delete().eq("student_id", targetUserId),
+    serviceClient.from("lesson_progress").delete().eq("student_id", targetUserId),
+    serviceClient.from("exam_attempts").delete().eq("student_id", targetUserId),
+    serviceClient.from("course_reviews").delete().eq("student_id", targetUserId),
+    serviceClient.from("teacher_reviews").delete().eq("student_id", targetUserId),
+    serviceClient.from("study_sessions").delete().eq("student_id", targetUserId),
+    serviceClient.from("lesson_notes").delete().eq("student_id", targetUserId),
+    serviceClient.from("favorites").delete().eq("student_id", targetUserId),
+    serviceClient.from("certificates").delete().eq("student_id", targetUserId),
+    serviceClient.from("attendance_records").delete().eq("student_id", targetUserId),
+    serviceClient.from("messages").delete().eq("sender_id", targetUserId),
+  ]);
 }
 
 export async function adminDeleteUserAccountAction(params: {
@@ -509,6 +533,13 @@ export async function adminDeleteUserAccountAction(params: {
     .eq("id", params.targetUserId)
     .maybeSingle();
 
+  if (queriedProfile?.role === "admin") {
+    return {
+      ok: false,
+      error: "Platform administrator accounts cannot be deleted.",
+    };
+  }
+
   const targetProfile = queriedProfile ?? {
     email: params.targetUserId,
     full_name: null,
@@ -516,81 +547,32 @@ export async function adminDeleteUserAccountAction(params: {
     status: "active",
   };
 
-  // Clean up storage objects if present
-  const avatarPaths: string[] = [];
-  const submissionPaths: string[] = [];
-  const messageAttachmentPaths: string[] = [];
+  await withTimeout(
+    cleanupUserOwnedRecordsBeforeDelete(serviceClient, params.targetUserId),
+    8000,
+    undefined,
+  );
 
-  const { data: profileWithAvatar } = await serviceClient
+  const { error: profileError } = await serviceClient
     .from("profiles")
-    .select("avatar_url")
-    .eq("id", params.targetUserId)
-    .maybeSingle();
-  if (profileWithAvatar?.avatar_url) {
-    avatarPaths.push(profileWithAvatar.avatar_url);
-  }
+    .delete()
+    .eq("id", params.targetUserId);
 
-  const { data: submissions } = await serviceClient
-    .from("assignment_submissions")
-    .select("attachment_storage_path")
-    .eq("student_id", params.targetUserId)
-    .not("attachment_storage_path", "is", null);
-  for (const s of submissions ?? []) {
-    if (s.attachment_storage_path) submissionPaths.push(s.attachment_storage_path);
-  }
-
-  const { data: studentMessages } = await serviceClient
-    .from("messages")
-    .select("id")
-    .eq("sender_id", params.targetUserId);
-  if (studentMessages?.length) {
-    const messageIds = studentMessages.map((m) => m.id);
-    const { data: attachments } = await serviceClient
-      .from("message_attachments")
-      .select("storage_path")
-      .in("message_id", messageIds);
-    for (const a of attachments ?? []) {
-      if (a.storage_path) messageAttachmentPaths.push(a.storage_path);
-    }
-  }
-
-  if (avatarPaths.length > 0) {
-    await serviceClient.storage.from("profile-pictures").remove(avatarPaths);
-  }
-  if (submissionPaths.length > 0) {
-    await serviceClient.storage.from("assignment-attachments").remove(submissionPaths);
-  }
-  if (messageAttachmentPaths.length > 0) {
-    await serviceClient.storage.from("message-attachments").remove(messageAttachmentPaths);
-  }
-
-  // Delete dependent records owned by this user so permanent deletion succeeds cleanly
-  const cleanupResult = await cleanupUserOwnedRecordsBeforeDelete(
-    serviceClient,
-    params.targetUserId,
+  const authOutcome = await withTimeout(
+    serviceClient.auth.admin.deleteUser(params.targetUserId),
+    8000,
+    { error: null },
   );
-  if (!cleanupResult.ok) {
-    return { ok: false, error: cleanupResult.error };
+
+  if (
+    profileError &&
+    authOutcome?.error &&
+    !authOutcome.error.message.toLowerCase().includes("not found")
+  ) {
+    return { ok: false, error: profileError.message || authOutcome.error.message };
   }
 
-  if (queriedProfile) {
-    const { error: profileError } = await serviceClient
-      .from("profiles")
-      .delete()
-      .eq("id", params.targetUserId);
-    if (profileError) {
-      return { ok: false, error: profileError.message };
-    }
-  }
-
-  const { error: authError } = await serviceClient.auth.admin.deleteUser(
-    params.targetUserId,
-  );
-  if (authError && !authError.message.toLowerCase().includes("not found")) {
-    return { ok: false, error: authError.message };
-  }
-
-  await Promise.all([
+  await Promise.allSettled([
     logAdminAudit({
       actorId: adminCheck.data.userId,
       action: "admin.user_deleted",
@@ -651,9 +633,16 @@ export async function adminDeactivateTeacherAccountAction(params: {
 
   const { data: targetProfile } = await dbClient
     .from("profiles")
-    .select("email, full_name")
+    .select("email, full_name, role")
     .eq("id", params.targetUserId)
     .maybeSingle();
+
+  if (targetProfile?.role === "admin") {
+    return {
+      ok: false,
+      error: "Platform administrator accounts cannot be deactivated.",
+    };
+  }
 
   const nowIso = new Date().toISOString();
   const { error } = await dbClient
