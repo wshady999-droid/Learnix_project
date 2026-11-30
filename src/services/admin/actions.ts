@@ -365,7 +365,6 @@ const DELETE_BLOCKING_TABLES = [
   { table: "courses", column: "teacher_id", label: "courses taught" },
   { table: "exams", column: "created_by", label: "exams created" },
   { table: "exam_sessions", column: "created_by", label: "exam sessions created" },
-  { table: "conversations", column: "created_by", label: "conversations created" },
   { table: "assignments", column: "created_by", label: "assignments created" },
   { table: "attendance", column: "recorded_by", label: "attendance records" },
   { table: "class_schedules", column: "teacher_id", label: "class schedules taught" },
@@ -373,6 +372,48 @@ const DELETE_BLOCKING_TABLES = [
   { table: "material_file_versions", column: "uploaded_by", label: "material file versions uploaded" },
   { table: "exam_violation_reviews", column: "reviewer_id", label: "phone detection reviews" },
 ] as const;
+
+async function deleteUserCreatedConversations(
+  serviceClient: ReturnType<typeof createSupabaseServiceRoleClient>,
+  targetUserId: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!serviceClient) {
+    return { ok: false, error: "SUPABASE_SERVICE_ROLE_KEY is required." };
+  }
+
+  const { data: convRows, error: convLookupError } = await serviceClient
+    .from("conversations")
+    .select("id")
+    .eq("created_by", targetUserId);
+
+  if (convLookupError) {
+    return { ok: false, error: convLookupError.message };
+  }
+
+  const conversationIds = (convRows ?? []).map((row) => row.id);
+  if (conversationIds.length > 0) {
+    await serviceClient
+      .from("conversation_participants")
+      .delete()
+      .in("conversation_id", conversationIds);
+
+    await serviceClient
+      .from("messages")
+      .delete()
+      .in("conversation_id", conversationIds);
+  }
+
+  const { error: deleteConvError } = await serviceClient
+    .from("conversations")
+    .delete()
+    .eq("created_by", targetUserId);
+
+  if (deleteConvError) {
+    return { ok: false, error: deleteConvError.message };
+  }
+
+  return { ok: true };
+}
 
 async function countDependentRecords(
   serviceClient: ReturnType<typeof createSupabaseServiceRoleClient>,
@@ -436,6 +477,14 @@ export async function adminDeleteUserAccountAction(params: {
     status: "active",
     deletion_state: "none",
   };
+
+  const convCleanup = await deleteUserCreatedConversations(
+    serviceClient,
+    params.targetUserId,
+  );
+  if (!convCleanup.ok) {
+    return { ok: false, error: convCleanup.error };
+  }
 
   const targetRole = targetProfile.role as string;
 
