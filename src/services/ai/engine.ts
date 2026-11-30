@@ -390,6 +390,84 @@ function extractTextFromOfficeZip(
 }
 
 /**
+ * Extracts readable text from a PDF buffer. Handles both uncompressed literal
+ * strings and FlateDecode-compressed content streams (the common case for
+ * modern PDFs), pulling text from Tj/TJ operators rather than metadata.
+ */
+function extractTextFromPdf(buffer: Buffer): string {
+  const parts: string[] = [];
+
+  const collectLiteralStrings = (text: string) => {
+    // ( ... ) literal strings, honouring simple escapes.
+    const parenRegex = /\(([^()\\]{2,400})\)/g;
+    let m: RegExpExecArray | null = parenRegex.exec(text);
+    while (m !== null) {
+      const candidate = (m[1] ?? "")
+        .replace(/\\([nrtbf()\\])/g, " ")
+        .replace(/[^\x20-\x7E\u0600-\u06FF\n]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (candidate && /[a-zA-Z\u0600-\u06FF]{2,}/.test(candidate)) {
+        parts.push(candidate);
+      }
+      m = parenRegex.exec(text);
+    }
+    // < ... > hex strings (UTF-16BE common for PDFs).
+    const hexRegex = /<([0-9A-Fa-f\s]{4,})>/g;
+    let h: RegExpExecArray | null = hexRegex.exec(text);
+    while (h !== null) {
+      const hex = (h[1] ?? "").replace(/\s+/g, "");
+      if (hex.length % 4 === 0) {
+        let decoded = "";
+        for (let i = 0; i < hex.length; i += 4) {
+          decoded += String.fromCharCode(parseInt(hex.slice(i, i + 4), 16));
+        }
+        const clean = decoded.replace(/[^\x20-\x7E\u0600-\u06FF\n]/g, " ").replace(/\s+/g, " ").trim();
+        if (clean && /[a-zA-Z\u0600-\u06FF]{2,}/.test(clean)) parts.push(clean);
+      }
+      h = hexRegex.exec(text);
+    }
+  };
+
+  // 1) Inflate FlateDecode streams and read their text operators.
+  const streamRegex = /stream\r?\n/g;
+  let sm: RegExpExecArray | null = streamRegex.exec(buffer.toString("latin1"));
+  const latin = buffer.toString("latin1");
+  while (sm !== null) {
+    const start = sm.index + sm[0].length;
+    const end = latin.indexOf("endstream", start);
+    if (end === -1) break;
+    const raw = buffer.subarray(start, end);
+    // Trim trailing EOL before endstream.
+    let data = raw;
+    if (data.length >= 2 && data[data.length - 1] === 0x0a && data[data.length - 2] === 0x0d) {
+      data = data.subarray(0, data.length - 2);
+    } else if (data.length >= 1 && data[data.length - 1] === 0x0a) {
+      data = data.subarray(0, data.length - 1);
+    }
+    try {
+      const inflated = zlib.inflateSync(data).toString("latin1");
+      collectLiteralStrings(inflated);
+    } catch {
+      try {
+        const inflated = zlib.inflateRawSync(data).toString("latin1");
+        collectLiteralStrings(inflated);
+      } catch {
+        // Not a flate stream; ignore.
+      }
+    }
+    sm = streamRegex.exec(latin);
+  }
+
+  // 2) Fallback: literal strings across the whole file (uncompressed PDFs).
+  if (parts.length === 0) {
+    collectLiteralStrings(latin);
+  }
+
+  return parts.join(" ").replace(/\s+/g, " ").trim();
+}
+
+/**
  * Extracts readable text from a PDF, DOCX, PPTX, XLSX, or plain-text buffer without external native dependencies.
  */
 export function extractReadableTextFromUpload(
@@ -415,6 +493,11 @@ export function extractReadableTextFromUpload(
 
   if (lower.endsWith(".xlsx")) {
     return extractTextFromOfficeZip(buffer, "xlsx");
+  }
+
+  // Extract text from PDF content streams (FlateDecode) and literal strings.
+  if (lower.endsWith(".pdf")) {
+    return extractTextFromPdf(buffer);
   }
 
   // Extract printable ASCII / UTF-8 text streams from PDF literal strings & content blocks
@@ -2038,7 +2121,11 @@ async function callServerGroqCompletion(params: {
     !hasTools &&
     supportsGroqJsonObjectMode(modelToUse);
 
-  for (let attempt = 0; attempt < 2; attempt++) {
+  const MAX_RETRY_ATTEMPTS = 3;
+  const BASE_BACKOFF_MS = 1000;
+
+  for (let attempt = 0; attempt < MAX_RETRY_ATTEMPTS; attempt++) {
+    const isLastAttempt = attempt === MAX_RETRY_ATTEMPTS - 1;
     try {
       const res = await fetchImpl(GROQ_CHAT_COMPLETIONS_URL, {
         method: "POST",
@@ -2063,12 +2150,23 @@ async function callServerGroqCompletion(params: {
         signal: AbortSignal.timeout(30000),
       });
 
-      if (res.status === 429 && attempt === 0) {
+      if (res.status === 429 && !isLastAttempt) {
         const retryAfterSec = Number.parseFloat(
           res.headers.get("retry-after") || "4",
         );
-        const waitMs = Math.min(Math.max(retryAfterSec * 1000, 1500), 7000);
-        await new Promise((r) => setTimeout(r, waitMs));
+        const baseWait = Math.min(Math.max(retryAfterSec * 1000, 1500), 10000);
+        const jitter = Math.floor(Math.random() * 1000);
+        await new Promise((r) => setTimeout(r, baseWait + jitter));
+        continue;
+      }
+
+      if (
+        (res.status === 502 || res.status === 503 || res.status === 504) &&
+        !isLastAttempt
+      ) {
+        const backoffMs = BASE_BACKOFF_MS * Math.pow(2, attempt);
+        const jitter = Math.floor(Math.random() * 1000);
+        await new Promise((r) => setTimeout(r, backoffMs + jitter));
         continue;
       }
 
@@ -2164,18 +2262,44 @@ async function callServerGroqCompletion(params: {
         errorCode: mappedCode,
       };
     } catch (err) {
+      if (isLastAttempt) {
+        const errName =
+          err instanceof Error && err.name
+            ? err.name.toUpperCase()
+            : "NETWORK_ERROR";
+        const isTimeout =
+          errName.includes("TIMEOUT") || errName.includes("ABORT");
+        return {
+          ok: false,
+          status: isTimeout ? 504 : 502,
+          modelUsed: modelToUse,
+          errorCode: isTimeout ? "GROQ_TIMEOUT" : `GROQ_${errName}`,
+        };
+      }
+
       const errName =
         err instanceof Error && err.name
           ? err.name.toUpperCase()
           : "NETWORK_ERROR";
-      const isTimeout =
-        errName.includes("TIMEOUT") || errName.includes("ABORT");
-      return {
-        ok: false,
-        status: isTimeout ? 504 : 502,
-        modelUsed: modelToUse,
-        errorCode: isTimeout ? "GROQ_TIMEOUT" : `GROQ_${errName}`,
-      };
+      const isTransient =
+        errName.includes("TIMEOUT") ||
+        errName.includes("ABORT") ||
+        errName === "NETWORK_ERROR" ||
+        errName.includes("FETCH");
+
+      if (!isTransient) {
+        return {
+          ok: false,
+          status: 502,
+          modelUsed: modelToUse,
+          errorCode: `GROQ_${errName}`,
+        };
+      }
+
+      const backoffMs = BASE_BACKOFF_MS * Math.pow(2, attempt);
+      const jitter = Math.floor(Math.random() * 1000);
+      await new Promise((r) => setTimeout(r, backoffMs + jitter));
+      continue;
     }
   }
 

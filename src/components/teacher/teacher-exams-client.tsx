@@ -66,6 +66,7 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import type { TableRow as DbTableRow } from "@/services/db/utils";
 import {
+  teacherDeleteExamAction,
   teacherDeleteQuestionAction,
   teacherImportBankQuestionToExamAction,
   teacherSaveExamAction,
@@ -259,8 +260,8 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
       toast.error("Select a course first.");
       return;
     }
-    if (!genTitle.trim()) {
-      toast.error("Enter a Quiz Title.");
+    if (selectedMaterialIds.length === 0) {
+      toast.error("Select at least one lesson material to generate questions from.");
       return;
     }
     if (genTypes.length === 0) {
@@ -278,7 +279,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
           mode: "exam_generator",
           prompt:
             genTopicFocus.trim() ||
-            `Generate a ${genDifficulty} quiz titled "${genTitle}" grounded in this course.`,
+            `Generate a ${genDifficulty} quiz grounded strictly in the selected lesson materials.`,
           questionCount: Math.max(1, Math.min(30, Number(genQuestionCount) || 5)),
           totalMarks: Math.max(1, Number(genTotalMarks) || 50),
           difficultyMix: genDifficulty,
@@ -301,6 +302,12 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
           prompt: dq.prompt.replace(/^\[Draft for Teacher Review\]\s*/i, ""),
         })),
       );
+      if (!genTitle.trim()) {
+        const derived =
+          genTopicFocus.trim() ||
+          `AI Quiz — ${new Date().toLocaleDateString()}`;
+        setGenTitle(derived);
+      }
       toast.success(
         `Generated ${json.data.draftQuestions.length} editable draft questions.`,
       );
@@ -383,8 +390,8 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
   }
 
   function handleSaveGeneratedQuiz(status: "draft" | "published") {
-    if (!genCourseId || !genTitle.trim()) {
-      toast.error("Course and Quiz Title are required.");
+    if (!genCourseId) {
+      toast.error("Select a course first.");
       return;
     }
     if (draftQuestions.length === 0) {
@@ -392,10 +399,15 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
       return;
     }
 
+    const finalTitle =
+      genTitle.trim() ||
+      genTopicFocus.trim() ||
+      `AI Quiz — ${new Date().toLocaleDateString()}`;
+
     startTransition(async () => {
       const res = await teacherSaveGeneratedQuizAction({
         courseId: genCourseId,
-        title: genTitle,
+        title: finalTitle,
         description: genTopicFocus || undefined,
         durationMinutes: Number(genDurationMinutes) || 30,
         totalPoints: Number(genTotalMarks) || 50,
@@ -416,8 +428,8 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
 
       toast.success(
         status === "published"
-          ? `Quiz "${genTitle}" published (${res.data.questionCount} questions)!`
-          : `Quiz "${genTitle}" saved as draft.`,
+          ? `Quiz "${finalTitle}" published (${res.data.questionCount} questions)!`
+          : `Quiz "${finalTitle}" saved as draft.`,
       );
       setSelectedExamId(res.data.examId);
       setDraftQuestions([]);
@@ -696,6 +708,28 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
     });
   }
 
+  function handleDeleteExam(exam: { id: string; course_id: string; title: string }) {
+    const confirmed = window.confirm(
+      `Delete quiz "${exam.title}"? This permanently removes the quiz and all of its questions, student attempts, and results. This cannot be undone.`,
+    );
+    if (!confirmed) return;
+    startTransition(async () => {
+      const res = await teacherDeleteExamAction({
+        examId: exam.id,
+        courseId: exam.course_id,
+      });
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success(`Quiz "${exam.title}" deleted.`);
+      if (selectedExamId === exam.id) {
+        setSelectedExamId(data.exams.find((e) => e.id !== exam.id)?.id ?? "");
+      }
+      router.refresh();
+    });
+  }
+
   function handleCloneBankQuestion(sourceQuestionId: string) {
     if (!activeExamId) {
       toast.error("Select a target quiz first.");
@@ -937,14 +971,25 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                           <span>Students</span>
                         </Button>
                       </div>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => openEditExamModal(exam)}
-                      >
-                        <Edit3 className="size-3.5" />
-                        <span>{t.common.edit}</span>
-                      </Button>
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => openEditExamModal(exam)}
+                        >
+                          <Edit3 className="size-3.5" />
+                          <span>{t.common.edit}</span>
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-destructive hover:text-destructive"
+                          onClick={() => handleDeleteExam(exam)}
+                        >
+                          <Trash2 className="size-3.5" />
+                          <span>Delete Quiz</span>
+                        </Button>
+                      </div>
                     </CardFooter>
                   </Card>
                 );
@@ -988,11 +1033,11 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                 </div>
 
                 <div className="space-y-1.5 sm:col-span-2">
-                  <Label>Quiz Title *</Label>
+                  <Label>Quiz Title (optional)</Label>
                   <Input
                     value={genTitle}
                     onChange={(e) => setGenTitle(e.target.value)}
-                    placeholder="Module 2 Mastery Quiz: Neural Architectures"
+                    placeholder="Leave blank to auto-name from the selected materials"
                   />
                 </div>
 

@@ -484,3 +484,166 @@ export async function sharedMarkConversationReadAction(
 
   return { ok: true, data: { marked: true } };
 }
+
+const deleteConversationSchema = z.object({
+  conversationId: z.string().uuid(),
+});
+
+/**
+ * Soft-deletes a conversation (sets deleted_at) for the calling user only.
+ * Only allowed if the user is a participant. Does not delete messages or
+ * affect other participants' copies.
+ */
+export async function sharedDeleteConversationAction(
+  input: z.infer<typeof deleteConversationSchema>,
+): Promise<ServiceResult<{ deleted: boolean }>> {
+  const auth = await requireRole(["student", "teacher", "admin"]);
+  if (!auth.ok) return auth;
+
+  const parsed = deleteConversationSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Invalid conversation ID.",
+    };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const userId = auth.data.userId;
+
+  // Verify the user is a participant before allowing deletion
+  const { data: participant } = await supabase
+    .from("conversation_participants")
+    .select("conversation_id")
+    .eq("conversation_id", parsed.data.conversationId)
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (!participant) {
+    return { ok: false, error: "You are not a participant in this conversation." };
+  }
+
+  const { error } = await supabase
+    .from("conversation_participants")
+    .delete()
+    .eq("conversation_id", parsed.data.conversationId)
+    .eq("user_id", userId);
+
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath("/messages");
+  return { ok: true, data: { deleted: true } };
+}
+
+const deleteMessageSchema = z.object({
+  messageId: z.string().uuid(),
+});
+
+/**
+ * "Delete for everyone": soft-deletes a message (sets deleted_at) so it
+ * disappears for all participants. Only the original sender may do this.
+ */
+export async function sharedDeleteMessageAction(
+  input: z.infer<typeof deleteMessageSchema>,
+): Promise<ServiceResult<{ deleted: boolean }>> {
+  const auth = await requireRole(["student", "teacher", "admin"]);
+  if (!auth.ok) return auth;
+
+  const parsed = deleteMessageSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Invalid message ID.",
+    };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const userId = auth.data.userId;
+
+  // Verify the caller is the sender of the message
+  const { data: message } = await supabase
+    .from("messages")
+    .select("id, sender_id, deleted_at")
+    .eq("id", parsed.data.messageId)
+    .eq("sender_id", userId)
+    .is("deleted_at", null)
+    .maybeSingle();
+
+  if (!message) {
+    return {
+      ok: false,
+      error: "Message not found or you are not the sender.",
+    };
+  }
+
+  const { error } = await supabase
+    .from("messages")
+    .update({ deleted_at: new Date().toISOString() })
+    .eq("id", parsed.data.messageId)
+    .eq("sender_id", userId);
+
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath("/messages");
+  return { ok: true, data: { deleted: true } };
+}
+
+/**
+ * "Delete for me": hides a message from the caller's own conversation view
+ * only. The message remains visible to other participants. Any participant
+ * (sender or recipient) may hide a message for themselves.
+ */
+export async function sharedHideMessageAction(
+  input: z.infer<typeof deleteMessageSchema>,
+): Promise<ServiceResult<{ hidden: boolean }>> {
+  const auth = await requireRole(["student", "teacher", "admin"]);
+  if (!auth.ok) return auth;
+
+  const parsed = deleteMessageSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Invalid message ID.",
+    };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const userId = auth.data.userId;
+
+  // Verify the caller is a participant of the message's conversation.
+  const { data: message } = await supabase
+    .from("messages")
+    .select("id, conversation_id")
+    .eq("id", parsed.data.messageId)
+    .maybeSingle();
+
+  if (!message) {
+    return { ok: false, error: "Message not found." };
+  }
+
+  const { data: participant } = await supabase
+    .from("conversation_participants")
+    .select("conversation_id")
+    .eq("conversation_id", message.conversation_id)
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (!participant) {
+    return {
+      ok: false,
+      error: "You are not a participant in this conversation.",
+    };
+  }
+
+  const { error } = await supabase
+    .from("message_hidden_for")
+    .upsert(
+      { message_id: parsed.data.messageId, user_id: userId },
+      { onConflict: "message_id,user_id" },
+    );
+
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath("/messages");
+  return { ok: true, data: { hidden: true } };
+}

@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Award, ExternalLink, ShieldCheck, Star } from "lucide-react";
+import { ExternalLink, ShieldCheck, Star } from "lucide-react";
 
 import { EmptyState } from "@/components/feedback/empty-state";
 import { useLocale } from "@/components/i18n/locale-provider";
@@ -89,39 +89,35 @@ export function StudentRatingsClient({ data }: StudentRatingsClientProps) {
     setTeacherSuggestions(tRev?.improvement_suggestions ?? "");
   }
 
-  function handleSubmitCourseReview() {
-    if (!selectedCourseId) return;
+  function handleSubmitCombinedRatings() {
+    if (!selectedCourseId || !activeCourse) return;
     startTransition(async () => {
-      const res = await studentSaveCourseReviewAction({
-        courseId: selectedCourseId,
-        rating: courseStars,
-        comment: courseComment,
-        improvementSuggestions: courseSuggestions,
-      });
-      if (!res.ok) {
-        toast.error(res.error);
+      // Submit both ratings through one combined interface. They are stored
+      // separately in course_reviews and teacher_reviews respectively.
+      const [courseRes, teacherRes] = await Promise.all([
+        studentSaveCourseReviewAction({
+          courseId: selectedCourseId,
+          rating: courseStars,
+          comment: courseComment,
+          improvementSuggestions: courseSuggestions,
+        }),
+        studentSaveTeacherReviewAction({
+          courseId: selectedCourseId,
+          teacherId: activeCourse.teacher_id,
+          rating: teacherStars,
+          comment: teacherComment,
+          improvementSuggestions: teacherSuggestions,
+        }),
+      ]);
+      if (!courseRes.ok) {
+        toast.error(courseRes.error);
+        return;
+      }
+      if (!teacherRes.ok) {
+        toast.error(teacherRes.error);
         return;
       }
       toast.success(t.ratings.courseReviewSavedToast);
-      router.refresh();
-    });
-  }
-
-  function handleSubmitTeacherReview() {
-    if (!selectedCourseId || !activeCourse) return;
-    startTransition(async () => {
-      const res = await studentSaveTeacherReviewAction({
-        courseId: selectedCourseId,
-        teacherId: activeCourse.teacher_id,
-        rating: teacherStars,
-        comment: teacherComment,
-        improvementSuggestions: teacherSuggestions,
-      });
-      if (!res.ok) {
-        toast.error(res.error);
-        return;
-      }
-      toast.success(t.ratings.teacherReviewSavedToast);
       router.refresh();
     });
   }
@@ -166,7 +162,17 @@ export function StudentRatingsClient({ data }: StudentRatingsClientProps) {
           description="Enroll in a course to rate the curriculum and instructor."
         />
       ) : (
-        <div className="grid gap-6 md:grid-cols-2">
+        <Card className={DARK_GLASS_CARD}>
+          <CardHeader className="border-b border-border">
+            <CardTitle className="text-base">
+              {activeCourse?.title ?? "Course"}
+            </CardTitle>
+            <CardDescription>
+              Instructor:{" "}
+              <strong>{activeCourse?.teacherName ?? "Instructor"}</strong>
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-6 pt-4 md:grid-cols-2">
           {/* Course Rating Form */}
           <Card className={DARK_GLASS_CARD}>
             <CardHeader className="border-b border-border">
@@ -224,16 +230,6 @@ export function StudentRatingsClient({ data }: StudentRatingsClientProps) {
                   className={DARK_GLASS_FIELD}
                 />
               </div>
-
-              <Button
-                variant="gold"
-                size="sm"
-                disabled={isPending}
-                onClick={handleSubmitCourseReview}
-              >
-                <Star className="size-3.5" />
-                <span>{t.ratings.submitCourseReviewButton}</span>
-              </Button>
             </CardContent>
           </Card>
 
@@ -304,19 +300,20 @@ export function StudentRatingsClient({ data }: StudentRatingsClientProps) {
                   className={DARK_GLASS_FIELD}
                 />
               </div>
-
-              <Button
-                variant="gold"
-                size="sm"
-                disabled={isPending}
-                onClick={handleSubmitTeacherReview}
-              >
-                <Award className="size-3.5" />
-                <span>{t.ratings.submitTeacherReviewButton}</span>
-              </Button>
             </CardContent>
           </Card>
-        </div>
+          </CardContent>
+          <div className="flex justify-end border-t border-border pt-4">
+            <Button
+              variant="gold"
+              disabled={isPending}
+              onClick={handleSubmitCombinedRatings}
+            >
+              <Star className="size-4" />
+              <span>Submit Ratings</span>
+            </Button>
+          </div>
+        </Card>
       )}
 
       {/* My Submitted Reviews History */}

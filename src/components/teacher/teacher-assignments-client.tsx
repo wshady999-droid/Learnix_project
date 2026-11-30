@@ -5,9 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
-  AlertCircle,
   Check,
-  CheckCircle2,
   Download,
   Edit3,
   Eye,
@@ -16,12 +14,10 @@ import {
   Loader2,
   MessageSquare,
   Paperclip,
-  Play,
   Plus,
   Sparkles,
   Trash2,
   Upload,
-  XCircle,
 } from "lucide-react";
 
 import { EmptyState } from "@/components/feedback/empty-state";
@@ -57,14 +53,13 @@ import {
 import { getNowDateTimeLocalString, isoToDateTimeLocalString } from "@/lib/date-validation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
+import { useGlobalLoading } from "@/components/feedback/global-loading-provider";
 import type { TableRow as DbTableRow } from "@/services/db/utils";
 import {
   teacherDeleteAssignmentAction,
   teacherDeleteAssignmentMaterialAction,
   teacherGetAssignmentFileSignedUrlAction,
   teacherGradeAssignmentSubmissionAction,
-  teacherReviewPausedExamAttemptAction,
-  teacherReviewPhoneDetectionAction,
   teacherSaveAssignmentAction,
 } from "@/services/teacher/actions";
 import type { TeacherGradingData } from "@/services/teacher/queries";
@@ -84,9 +79,10 @@ interface PendingMaterialUpload {
 export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const { run } = useGlobalLoading();
 
   const [activeTab, setActiveTab] = useState<
-    "overview" | "submissions" | "attempts" | "violations"
+    "overview" | "submissions"
   >("overview");
   const [courseFilter, setCourseFilter] = useState<string>("all");
 
@@ -130,19 +126,6 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
   const [gradingSubmission, setGradingSubmission] = useState<
     TeacherGradingData["assignmentSubmissions"][number] | undefined
   >(undefined);
-
-  // Exam resume review state
-  const [reviewingAttemptId, setReviewingAttemptId] = useState<string | null>(null);
-
-  // Phone-detection review dialog state
-  const [phoneReviewOpen, setPhoneReviewOpen] = useState(false);
-  const [phoneReviewViolationId, setPhoneReviewViolationId] = useState<string | null>(null);
-  const [phoneReviewDecision, setPhoneReviewDecision] = useState<"CONFIRMED" | "DISMISSED">(
-    "DISMISSED",
-  );
-  const [phoneReviewNotes, setPhoneReviewNotes] = useState("");
-  const [phoneReviewPending, setPhoneReviewPending] = useState(false);
-  const [phoneStatusFilter, setPhoneStatusFilter] = useState<string>("PENDING_REVIEW");
 
   // -------------------------------------------------------------------------
   // Derived data
@@ -249,8 +232,6 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
     courseTitleMap,
   ]);
 
-  const pausedAttempts = useMemo(() => data.attempts.filter((a) => a.is_paused), [data.attempts]);
-
   // Summary metrics
   const totalSubmissions = data.assignmentSubmissions.length;
   const gradedSubmissions = data.assignmentSubmissions.filter((s) => s.is_grade_published).length;
@@ -312,51 +293,56 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
     const files = Array.from(e.target.files ?? []);
     if (files.length === 0 || !assignCourseId) return;
 
-    setUploadingMaterial(true);
-    try {
-      const supabase = createSupabaseBrowserClient();
-      const uploadedBatch: PendingMaterialUpload[] = [];
+    const safeNames = files.map((f) => f.name.replace(/[^a-zA-Z0-9._-]/g, "_"));
 
-      for (const file of files) {
-        if (file.size > 100 * 1024 * 1024) {
-          toast.error(`"${file.name}" exceeds the 100 MB limit.`);
-          continue;
-        }
-        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-        // Unique path preserves original files without overwriting
-        const storagePath = `${assignCourseId}/materials/${Date.now()}_${Math.random()
-          .toString(36)
-          .slice(2, 7)}_${safeName}`;
+    await run(
+      {
+        operation: "Uploading material files",
+        successTitle: "Material files uploaded",
+        errorTitle: "Upload failed",
+      },
+      async () => {
+        const supabase = createSupabaseBrowserClient();
+        const uploadedBatch: PendingMaterialUpload[] = [];
 
-        const { error } = await supabase.storage
-          .from("assignment-attachments")
-          .upload(storagePath, file, {
-            upsert: false,
-            contentType: file.type || "application/octet-stream",
+        for (let i = 0; i < files.length; i++) {
+          const file = files[i];
+          if (!file) continue;
+          if (file.size > 100 * 1024 * 1024) {
+            throw new Error(`"${file.name}" exceeds the 100 MB limit.`);
+          }
+          const storagePath = `${assignCourseId}/materials/${Date.now()}_${Math.random()
+            .toString(36)
+            .slice(2, 7)}_${safeNames[i]}`;
+
+          const { error } = await supabase.storage
+            .from("assignment-attachments")
+            .upload(storagePath, file, {
+              upsert: false,
+              contentType: file.type || "application/octet-stream",
+            });
+
+          if (error) {
+            throw new Error(`Failed to upload "${file.name}": ${error.message}`);
+          }
+
+          uploadedBatch.push({
+            storageBucket: "assignment-attachments",
+            storagePath,
+            fileName: file.name,
+            fileSizeBytes: file.size,
+            mimeType: file.type || "application/octet-stream",
           });
-
-        if (error) {
-          toast.error(`Failed to upload "${file.name}": ${error.message}`);
-          continue;
         }
 
-        uploadedBatch.push({
-          storageBucket: "assignment-attachments",
-          storagePath,
-          fileName: file.name,
-          fileSizeBytes: file.size,
-          mimeType: file.type || "application/octet-stream",
-        });
-      }
+        if (uploadedBatch.length > 0) {
+          setPendingMaterials((prev) => [...prev, ...uploadedBatch]);
+          toast.success(`${uploadedBatch.length} material file(s) uploaded.`);
+        }
+      },
+    );
 
-      if (uploadedBatch.length > 0) {
-        setPendingMaterials((prev) => [...prev, ...uploadedBatch]);
-        toast.success(`${uploadedBatch.length} material file(s) uploaded.`);
-      }
-    } finally {
-      setUploadingMaterial(false);
-      e.target.value = "";
-    }
+    e.target.value = "";
   }
 
   async function handleSaveAssignment() {
@@ -380,37 +366,40 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
       }
     }
 
-    setCreatingAssignment(true);
-    try {
-      const res = await teacherSaveAssignmentAction({
-        id: editingAssignmentId,
-        courseId: assignCourseId,
-        lessonId: null,
-        title: assignTitle,
-        description: assignDescription,
-        instructions: assignInstructions || undefined,
-        rubric: assignRubric || undefined,
-        maxPoints: Number(assignMaxPoints) || 100,
-        dueAt: assignDueAt ? new Date(assignDueAt).toISOString() : null,
-        allowLateSubmissions: assignAllowLate,
-        submissionTypes: ["text", "file"],
-        newMaterials: pendingMaterials,
-        isPublished: assignIsPublished,
-      });
+    await run(
+      {
+        operation: "Saving assignment",
+        successTitle: editingAssignmentId ? "Assignment updated" : "Assignment saved",
+        errorTitle: "Save failed",
+      },
+      async () => {
+        const res = await teacherSaveAssignmentAction({
+          id: editingAssignmentId,
+          courseId: assignCourseId,
+          lessonId: null,
+          title: assignTitle,
+          description: assignDescription,
+          instructions: assignInstructions || undefined,
+          rubric: assignRubric || undefined,
+          maxPoints: Number(assignMaxPoints) || 100,
+          dueAt: assignDueAt ? new Date(assignDueAt).toISOString() : null,
+          allowLateSubmissions: assignAllowLate,
+          submissionTypes: ["text", "file"],
+          newMaterials: pendingMaterials,
+          isPublished: assignIsPublished,
+        });
 
-      if (!res.ok) {
-        toast.error(res.error);
-        return;
-      }
+        if (!res.ok) throw new Error(res.error);
 
-      toast.success(
-        editingAssignmentId ? "Assignment updated." : `Assignment "${assignTitle}" saved.`,
-      );
-      setAssignmentModalOpen(false);
-      router.refresh();
-    } finally {
-      setCreatingAssignment(false);
-    }
+        toast.success(
+          editingAssignmentId
+            ? "Assignment updated."
+            : `Assignment "${assignTitle}" saved.`,
+        );
+        setAssignmentModalOpen(false);
+        router.refresh();
+      },
+    );
   }
 
   async function handleDeleteMaterial(materialId: string, courseId: string) {
@@ -537,77 +526,6 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
     });
   }
 
-  function handleReviewPausedAttempt(attemptId: string, decision: "approved" | "rejected") {
-    setReviewingAttemptId(attemptId);
-    startTransition(async () => {
-      const res = await teacherReviewPausedExamAttemptAction({
-        attemptId,
-        decision,
-      });
-      setReviewingAttemptId(null);
-      if (!res.ok) {
-        toast.error(res.error);
-        return;
-      }
-      toast.success(
-        decision === "approved"
-          ? "Exam resume approved — student can continue."
-          : "Paused exam attempt closed.",
-      );
-      router.refresh();
-    });
-  }
-
-  function openPhoneReview(violationId: string) {
-    setPhoneReviewViolationId(violationId);
-    setPhoneReviewDecision("DISMISSED");
-    setPhoneReviewNotes("");
-    setPhoneReviewOpen(true);
-  }
-
-  function submitPhoneReview() {
-    if (!phoneReviewViolationId) return;
-    setPhoneReviewPending(true);
-    startTransition(async () => {
-      const res = await teacherReviewPhoneDetectionAction({
-        violationId: phoneReviewViolationId,
-        decision: phoneReviewDecision,
-        notes: phoneReviewNotes.trim() || undefined,
-      });
-      setPhoneReviewPending(false);
-      if (!res.ok) {
-        toast.error(res.error);
-        return;
-      }
-      toast.success(
-        phoneReviewDecision === "CONFIRMED"
-          ? "Phone detection confirmed."
-          : "Phone detection dismissed.",
-      );
-      setPhoneReviewOpen(false);
-      setPhoneReviewViolationId(null);
-      router.refresh();
-    });
-  }
-
-  const phoneDetectionEvents = useMemo(
-    () => data.violations.filter((v) => v.violation_type === "PHONE_DETECTED"),
-    [data.violations],
-  );
-
-  const filteredPhoneEvents = useMemo(() => {
-    const list =
-      phoneStatusFilter === "ALL"
-        ? phoneDetectionEvents
-        : phoneDetectionEvents.filter((v) => v.review_status === phoneStatusFilter);
-    return [...list].sort((a, b) => {
-      const pa = a.review_status === "PENDING_REVIEW" ? 0 : 1;
-      const pb = b.review_status === "PENDING_REVIEW" ? 0 : 1;
-      if (pa !== pb) return pa - pb;
-      return new Date(b.occurred_at).getTime() - new Date(a.occurred_at).getTime();
-    });
-  }, [phoneDetectionEvents, phoneStatusFilter]);
-
   const existingMaterialsForEditing = useMemo(
     () =>
       editingAssignmentId
@@ -674,25 +592,6 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
         >
           <FileText className="mr-1 size-3.5" />
           <span>Assignments & Submissions ({data.assignments.length})</span>
-        </Button>
-        <Button
-          variant={activeTab === "attempts" ? "gold" : "outline"}
-          size="sm"
-          onClick={() => setActiveTab("attempts")}
-        >
-          <CheckCircle2 className="mr-1 size-3.5" />
-          <span>Exam Attempts ({data.attempts.length})</span>
-        </Button>
-        <Button
-          variant={activeTab === "violations" ? "gold" : "outline"}
-          size="sm"
-          onClick={() => setActiveTab("violations")}
-        >
-          <AlertCircle className="mr-1 size-3.5" />
-          <span>
-            Exam Monitoring ({data.violations.length}
-            {pausedAttempts.length > 0 ? ` • ${pausedAttempts.length} Paused` : ""})
-          </span>
         </Button>
       </div>
 
@@ -1123,383 +1022,6 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
         </div>
       )}
 
-      {/* TAB 3: EXAM ATTEMPTS */}
-      {activeTab === "attempts" && (
-        <Card>
-          <CardContent className="pt-6">
-            {data.attempts.length === 0 ? (
-              <EmptyState
-                icon={CheckCircle2}
-                title="No Exam Attempts"
-                description="Students have not attempted any exams yet."
-              />
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Student</TableHead>
-                    <TableHead>Exam</TableHead>
-                    <TableHead>Course</TableHead>
-                    <TableHead>Score</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Submitted</TableHead>
-                    <TableHead className="text-end">Message</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {data.attempts.map((att) => (
-                    <TableRow key={att.id}>
-                      <TableCell className="text-sm font-medium">{att.studentName}</TableCell>
-                      <TableCell className="text-sm">{att.examTitle}</TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
-                        {att.courseTitle}
-                      </TableCell>
-                      <TableCell className="font-mono text-sm">
-                        {att.scorePercent.toFixed(1)}%
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          variant={
-                            att.is_paused
-                              ? "destructive"
-                              : att.status === "graded"
-                                ? "gold"
-                                : "outline"
-                          }
-                          className="text-[10px]"
-                        >
-                          {att.is_paused ? "paused" : att.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="font-mono text-xs text-muted-foreground">
-                        {att.submitted_at ? att.submitted_at.slice(0, 16).replace("T", " ") : "—"}
-                      </TableCell>
-                      <TableCell className="text-end">
-                        <Button asChild variant="ghost" size="sm">
-                          <Link href={`/messages?userId=${att.student_id}`}>
-                            <MessageSquare className="size-3.5" />
-                          </Link>
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
-          </CardContent>
-        </Card>
-      )}
-
-      {/* TAB 4: EXAM MONITORING & PAUSE/RESUME APPROVAL */}
-      {activeTab === "violations" && (
-        <div className="space-y-6">
-          {pausedAttempts.length > 0 && (
-            <Card className="border-destructive/50 bg-destructive/5">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <AlertCircle className="size-4 text-destructive" />
-                  <span>Paused Exams Awaiting Your Approval ({pausedAttempts.length})</span>
-                </CardTitle>
-                <CardDescription>
-                  These students triggered an exam security event. Their progress is saved and their
-                  exam is locked until you approve resuming or close the attempt.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Student</TableHead>
-                      <TableHead>Exam</TableHead>
-                      <TableHead>Reason</TableHead>
-                      <TableHead>Paused At</TableHead>
-                      <TableHead>Remaining Time</TableHead>
-                      <TableHead className="text-end">Decision</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {pausedAttempts.map((att) => (
-                      <TableRow key={att.id}>
-                        <TableCell className="font-semibold">{att.studentName}</TableCell>
-                        <TableCell>{att.examTitle}</TableCell>
-                        <TableCell>
-                          <Badge variant="destructive">
-                            {(att.paused_reason || "security_event").replace(/_/g, " ")}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="font-mono text-xs">
-                          {att.paused_at ? att.paused_at.slice(0, 19).replace("T", " ") : "—"}
-                        </TableCell>
-                        <TableCell className="font-mono text-xs">
-                          {att.remaining_seconds !== null
-                            ? `${Math.ceil(att.remaining_seconds / 60)} min`
-                            : "—"}
-                        </TableCell>
-                        <TableCell className="text-end">
-                          <div className="flex items-center justify-end gap-2">
-                            <Button
-                              size="sm"
-                              variant="gold"
-                              disabled={reviewingAttemptId === att.id}
-                              onClick={() => handleReviewPausedAttempt(att.id, "approved")}
-                            >
-                              <Play className="size-3.5" />
-                              <span>Approve Resume</span>
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="destructive"
-                              disabled={reviewingAttemptId === att.id}
-                              onClick={() => handleReviewPausedAttempt(att.id, "rejected")}
-                            >
-                              <XCircle className="size-3.5" />
-                              <span>Close Attempt</span>
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* AI PHONE-DETECTION REVIEW */}
-          <Card className="border-gold-primary/40">
-            <CardHeader>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <CardTitle className="text-base">AI Phone-Detection Review</CardTitle>
-                  <CardDescription>
-                    Possible phone detections are flagged locally on the student&apos;s device and
-                    are never treated as confirmed cheating. Review each event and confirm or
-                    dismiss it.
-                  </CardDescription>
-                </div>
-                <select
-                  className="h-9 rounded-md border border-border bg-background px-3 text-xs"
-                  value={phoneStatusFilter}
-                  onChange={(e) => setPhoneStatusFilter(e.target.value)}
-                >
-                  <option value="PENDING_REVIEW">Pending review</option>
-                  <option value="CONFIRMED">Confirmed</option>
-                  <option value="DISMISSED">Dismissed</option>
-                  <option value="ALL">All statuses</option>
-                </select>
-              </div>
-            </CardHeader>
-            <CardContent>
-              {filteredPhoneEvents.length === 0 ? (
-                <EmptyState
-                  icon={AlertCircle}
-                  title="No Phone Detections"
-                  description="No AI phone-detection events match this filter."
-                />
-              ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Student</TableHead>
-                      <TableHead>Exam</TableHead>
-                      <TableHead>Confidence</TableHead>
-                      <TableHead>Source</TableHead>
-                      <TableHead>Detected</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Reviewed By</TableHead>
-                      <TableHead className="text-end">Action</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredPhoneEvents.map((v) => (
-                      <TableRow key={v.id}>
-                        <TableCell className="font-medium">{v.studentName}</TableCell>
-                        <TableCell>{v.examTitle}</TableCell>
-                        <TableCell className="font-mono text-xs">
-                          {v.detection_confidence !== null
-                            ? `${Math.round(Number(v.detection_confidence) * 100)}%`
-                            : "—"}
-                        </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
-                          {v.detection_source || "—"}
-                        </TableCell>
-                        <TableCell className="font-mono text-xs text-muted-foreground">
-                          {v.occurred_at.slice(0, 19).replace("T", " ")}
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant={
-                              v.review_status === "CONFIRMED"
-                                ? "destructive"
-                                : v.review_status === "DISMISSED"
-                                  ? "outline"
-                                  : "gold"
-                            }
-                            className="text-[10px]"
-                          >
-                            {v.review_status.replace(/_/g, " ")}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
-                          {v.reviewed_at
-                            ? `${v.reviewerName || "Reviewer"} · ${v.reviewed_at
-                                .slice(0, 19)
-                                .replace("T", " ")}`
-                            : "—"}
-                        </TableCell>
-                        <TableCell className="text-end">
-                          <Button size="sm" variant="outline" onClick={() => openPhoneReview(v.id)}>
-                            Review
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Recorded Exam Monitoring Events</CardTitle>
-              <CardDescription>
-                Timestamped browser visibility, focus, clipboard, and camera events recorded during
-                active exams.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {data.violations.length === 0 ? (
-                <EmptyState
-                  icon={AlertCircle}
-                  title="No Security Events"
-                  description="No exam integrity events have been logged."
-                />
-              ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Student</TableHead>
-                      <TableHead>Exam</TableHead>
-                      <TableHead>Event</TableHead>
-                      <TableHead>Severity</TableHead>
-                      <TableHead>Timestamp</TableHead>
-                      <TableHead>Attempt State</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {data.violations.map((v) => (
-                      <TableRow key={v.id}>
-                        <TableCell className="font-medium">{v.studentName}</TableCell>
-                        <TableCell>{v.examTitle}</TableCell>
-                        <TableCell className="text-xs">
-                          {v.violation_type.replace(/_/g, " ")}
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant={
-                              v.severity === "high" || v.severity === "critical"
-                                ? "destructive"
-                                : "outline"
-                            }
-                            className="text-[10px]"
-                          >
-                            {v.severity}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="font-mono text-xs text-muted-foreground">
-                          {v.occurred_at.slice(0, 19).replace("T", " ")}
-                        </TableCell>
-                        <TableCell>
-                          {v.isAttemptPaused ? (
-                            <Button
-                              size="sm"
-                              variant="gold"
-                              onClick={() => handleReviewPausedAttempt(v.attempt_id, "approved")}
-                            >
-                              Approve Resume
-                            </Button>
-                          ) : (
-                            <Badge variant="outline" className="text-[10px]">
-                              {v.attemptResumeStatus === "none" ? "logged" : v.attemptResumeStatus}
-                            </Badge>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
-      {/* Phone-Detection Review Confirmation Dialog */}
-      <Dialog open={phoneReviewOpen} onOpenChange={setPhoneReviewOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Review Phone Detection</DialogTitle>
-            <DialogDescription>
-              Confirm that a phone was used, or dismiss this as a false detection. Your decision is
-              recorded in the audit trail.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3">
-            <div className="space-y-1.5">
-              <Label>Decision</Label>
-              <div className="flex gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={phoneReviewDecision === "CONFIRMED" ? "destructive" : "outline"}
-                  onClick={() => setPhoneReviewDecision("CONFIRMED")}
-                >
-                  Confirm
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={phoneReviewDecision === "DISMISSED" ? "gold" : "outline"}
-                  onClick={() => setPhoneReviewDecision("DISMISSED")}
-                >
-                  Dismiss
-                </Button>
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <Label>Review Note (optional)</Label>
-              <Textarea
-                rows={3}
-                value={phoneReviewNotes}
-                onChange={(e) => setPhoneReviewNotes(e.target.value)}
-                placeholder="Add context for the audit trail..."
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setPhoneReviewOpen(false)}
-              disabled={phoneReviewPending}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant={phoneReviewDecision === "CONFIRMED" ? "destructive" : "gold"}
-              onClick={submitPhoneReview}
-              disabled={phoneReviewPending}
-            >
-              {phoneReviewPending
-                ? "Saving..."
-                : phoneReviewDecision === "CONFIRMED"
-                  ? "Confirm Detection"
-                  : "Dismiss Detection"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
       {/* Assignment Authoring & Materials Modal */}
       <Dialog open={assignmentModalOpen} onOpenChange={setAssignmentModalOpen}>
         <DialogContent className="max-h-[88dvh] overflow-y-auto sm:max-w-2xl">
@@ -1559,15 +1081,6 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
                   onChange={(e) => setAssignInstructions(e.target.value)}
                   rows={2}
                   placeholder="Formatting or submission instructions..."
-                />
-              </div>
-              <div className="space-y-2 sm:col-span-2">
-                <Label>Grading Rubric (Used by AI & Teacher)</Label>
-                <Textarea
-                  value={assignRubric}
-                  onChange={(e) => setAssignRubric(e.target.value)}
-                  rows={2}
-                  placeholder="Criteria for AI grading suggestions..."
                 />
               </div>
               <div className="space-y-2">

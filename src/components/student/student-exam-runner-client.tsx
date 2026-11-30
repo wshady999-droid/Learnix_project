@@ -263,10 +263,8 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
     ) {
       void requestCameraStream();
     }
-    return () => {
-      stopCameraStream();
-    };
-  }, [activeAttempt, data.exam.camera_monitoring_enabled, requestCameraStream, stopCameraStream]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeAttempt, data.exam.camera_monitoring_enabled]);
 
   const recordViolation = useCallback(
     async (
@@ -596,6 +594,12 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
 
   function handleStartExam() {
     if (data.exam.camera_monitoring_enabled) {
+      if (!cameraVerified) {
+        toast.error(
+          "Please verify your camera before starting the examination.",
+        );
+        return;
+      }
       if (!cameraConsent || !guardianConsent) {
         toast.error(
           "Please confirm both camera monitoring and student/guardian privacy consent checkboxes.",
@@ -1412,7 +1416,8 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
               size="lg"
               disabled={
                 isPending ||
-                (data.exam.camera_monitoring_enabled && (!cameraConsent || !guardianConsent))
+                (data.exam.camera_monitoring_enabled &&
+                  (!cameraVerified || !cameraConsent || !guardianConsent))
               }
               onClick={handleStartExam}
             >

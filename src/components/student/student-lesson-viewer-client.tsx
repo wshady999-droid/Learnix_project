@@ -346,6 +346,23 @@ export function StudentLessonViewerClient({
                     </div>
                   )}
                 </div>
+              ) : data.lesson.attachment_storage_path ? (
+                <div className="bg-muted/20 p-2 sm:p-4">
+                  <LearnixFilePreview
+                    bucketId={
+                      data.lesson.content_type === "presentation"
+                        ? "course-presentations"
+                        : data.lesson.content_type === "pdf"
+                          ? "course-pdfs"
+                          : "course-materials"
+                    }
+                    storagePath={data.lesson.attachment_storage_path}
+                    fileName={
+                      data.lesson.attachment_storage_path.split("/").pop() ||
+                      `${data.lesson.title}`
+                    }
+                  />
+                </div>
               ) : (
                 <div className="flex aspect-video flex-col items-center justify-center gap-3 bg-gradient-to-br from-charcoal to-black p-6 text-center text-white">
                   <Film className="size-10 text-gold-highlight" />

@@ -406,6 +406,23 @@ export async function POST(request: Request) {
         }
       }
     }
+
+    // For exam generation we must ground questions in real extracted content.
+    // If nothing readable could be extracted from the selected files, fail
+    // clearly instead of silently generating unrelated questions.
+    if (
+      parsed.data.mode === "exam_generator" &&
+      selectedMaterialChunks.length === 0
+    ) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            "Could not extract readable educational content from the selected file(s). They may be scanned images or an unsupported format. Please upload text-based materials and retry.",
+        },
+        { status: 422 },
+      );
+    }
   }
 
   const results = resultsRes.data ?? [];

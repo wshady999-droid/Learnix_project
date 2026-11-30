@@ -124,7 +124,7 @@ export function AppSidebar({
       <aside
         aria-label="Primary sidebar"
         className={cn(
-          "sticky top-0 hidden h-dvh shrink-0 flex-col border-e border-sidebar-border bg-white/90 backdrop-blur-md text-sidebar-foreground dark:bg-[#0a1f1d] dark:backdrop-blur-none md:flex",
+          "sticky top-0 hidden h-dvh shrink-0 flex-col border-e border-sidebar-border bg-background/90 backdrop-blur-md text-sidebar-foreground dark:bg-[#0a1f1d] dark:backdrop-blur-none md:flex",
           "w-64 transition-[width] duration-200 ease-standard compact:w-17",
         )}
       >
@@ -231,13 +231,13 @@ export function MobileNavDrawer({
         <Button
           variant="outline"
           size="icon-sm"
-          className="md:hidden bg-white/90 dark:bg-[#0a1f1d]"
+          className="md:hidden bg-background/90 dark:bg-[#0a1f1d]"
           aria-label="Open navigation menu"
         >
           <Menu className="size-4" aria-hidden="true" />
         </Button>
       </SheetTrigger>
-      <SheetContent side="left" className="w-72 p-0 bg-white/95 backdrop-blur-xl dark:bg-[#0a1f1d] dark:backdrop-blur-none">
+        <SheetContent side="left" className="w-72 p-0 bg-background/95 backdrop-blur-xl dark:bg-[#0a1f1d] dark:backdrop-blur-none">
         <SheetHeader className="border-b border-border px-4 py-3.5 text-start">
           <SheetTitle asChild>
             <Link
@@ -304,7 +304,7 @@ export function MobileBottomNav({
   return (
     <nav
       aria-label="Quick mobile navigation"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white/90 backdrop-blur-md dark:bg-[#0a1f1d] dark:backdrop-blur-none md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/90 backdrop-blur-md dark:bg-[#0a1f1d] dark:backdrop-blur-none md:hidden"
     >
       <ul className="grid h-16 grid-cols-4 items-center px-2" role="list">
         {primaryItems.map((item) => {
@@ -359,7 +359,7 @@ export function AppTopbar({
   actions,
 }: AppTopbarProps) {
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-border bg-white/90 backdrop-blur-md px-4 dark:bg-[#0a1f1d] dark:backdrop-blur-none sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-border bg-background/90 backdrop-blur-md px-4 dark:bg-[#0a1f1d] dark:backdrop-blur-none sm:px-6 lg:px-8">
       <div className="flex min-w-0 items-center gap-3">
         <MobileNavDrawer
           sections={sections}

@@ -86,6 +86,32 @@ interface TeacherCoursesClientProps {
   data: TeacherCoursesData;
 }
 
+type LessonType = "video" | "pdf" | "presentation" | "article" | "quiz";
+
+const LESSON_FILE_ACCEPT: Record<LessonType, string> = {
+  video: ".mp4,.webm,.mov,.m4v",
+  pdf: ".pdf",
+  presentation: ".ppt,.pptx",
+  article: ".txt,.md,.pdf,.doc,.docx",
+  quiz: "",
+};
+
+const LESSON_FILE_ACCEPT_LABELS: Record<LessonType, string> = {
+  video: "MP4, WebM, MOV",
+  pdf: "PDF only",
+  presentation: "PPT, PPTX",
+  article: "TXT, Markdown, PDF, DOC, DOCX",
+  quiz: "",
+};
+
+const LESSON_FILE_EXTENSIONS: Record<LessonType, string[]> = {
+  video: ["mp4", "webm", "mov", "m4v"],
+  pdf: ["pdf"],
+  presentation: ["ppt", "pptx"],
+  article: ["txt", "md", "pdf", "doc", "docx"],
+  quiz: [],
+};
+
 export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -169,6 +195,8 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
   const [isPreview, setIsPreview] = useState(false);
   const [isPublished, setIsPublished] = useState(true);
   const [uploadingLessonMedia, setUploadingLessonMedia] = useState(false);
+  const [lessonFileError, setLessonFileError] = useState<string | null>(null);
+  const [lessonTitleError, setLessonTitleError] = useState<string | null>(null);
 
   // Lesson preview modal state
   const [previewLessonMedia, setPreviewLessonMedia] = useState<{
@@ -499,6 +527,8 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
     setScheduledPublishAt("");
     setIsPreview(false);
     setIsPublished(true);
+    setLessonFileError(null);
+    setLessonTitleError(null);
     setLessonDialogOpen(true);
   }
 
@@ -532,6 +562,19 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
     if (!file || !activeCourseId) return;
 
     const extension = (file.name.split(".").pop() ?? "").toLowerCase();
+
+    // Validate the selected file against the formats allowed for the chosen
+    // content type before uploading anything.
+    const allowedExts = LESSON_FILE_EXTENSIONS[lessonType];
+    if (allowedExts.length > 0 && !allowedExts.includes(extension)) {
+      setLessonFileError(
+        `Invalid file format for ${lessonType}. Allowed: ${LESSON_FILE_ACCEPT_LABELS[lessonType]}.`,
+      );
+      e.target.value = "";
+      return;
+    }
+    setLessonFileError(null);
+
     const isVideoFile =
       lessonType === "video" ||
       file.type.startsWith("video/") ||
@@ -621,6 +664,11 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
 
   function handleSaveLesson() {
     if (!activeCourseId || !lessonChapterId) return;
+    if (!lessonTitle.trim()) {
+      setLessonTitleError("Lesson Title is required.");
+      return;
+    }
+    setLessonTitleError(null);
     startTransition(async () => {
       const res = await teacherSaveLessonAction({
         id: editingLessonId,
@@ -1616,9 +1664,19 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
               <Label>{t.courses.lessonTitleLabel}</Label>
               <Input
                 value={lessonTitle}
-                onChange={(e) => setLessonTitle(e.target.value)}
+                onChange={(e) => {
+                  setLessonTitle(e.target.value);
+                  if (lessonTitleError && e.target.value.trim()) {
+                    setLessonTitleError(null);
+                  }
+                }}
                 placeholder="Lesson 1.1: Architecture Walkthrough"
               />
+              {lessonTitleError && (
+                <p className="text-[11px] font-medium text-destructive">
+                  {lessonTitleError}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -1631,37 +1689,6 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
             </div>
 
             <div className="space-y-1.5">
-              <Label>{t.courses.chapterOrderLabel}</Label>
-              <Input
-                type="number"
-                value={lessonOrder}
-                onChange={(e) => setLessonOrder(e.target.value)}
-              />
-            </div>
-
-            {lessonType !== "quiz" && (
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label className="flex items-center gap-2">
-                  <Upload className="size-3.5 text-emerald-500" />
-                  <span>
-                    Upload Lesson File (PDF, Word, PowerPoint, Excel, Video, or Image)
-                  </span>
-                </Label>
-                <Input
-                  type="file"
-                  accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.mp4,.webm,.png,.jpg,.jpeg,.webp"
-                  disabled={uploadingLessonMedia}
-                  onChange={handleLessonMediaUpload}
-                />
-                {(videoStoragePath || attachmentStoragePath) && (
-                  <p className="font-mono text-[11px] text-emerald-600 dark:text-emerald-400">
-                    Stored path: {videoStoragePath || attachmentStoragePath}
-                  </p>
-                )}
-              </div>
-            )}
-
-            <div className="space-y-1.5">
               <Label>{t.courses.scheduledPublishAtLabel}</Label>
               <Input
                 type="datetime-local"
@@ -1670,6 +1697,33 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                 onChange={(e) => setScheduledPublishAt(e.target.value)}
               />
             </div>
+
+            {lessonType !== "quiz" && (
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label className="flex items-center gap-2">
+                  <Upload className="size-3.5 text-emerald-500" />
+                  <span>
+                    Upload Lesson File ({LESSON_FILE_ACCEPT_LABELS[lessonType]})
+                  </span>
+                </Label>
+                <Input
+                  type="file"
+                  accept={LESSON_FILE_ACCEPT[lessonType]}
+                  disabled={uploadingLessonMedia}
+                  onChange={handleLessonMediaUpload}
+                />
+                {lessonFileError && (
+                  <p className="text-[11px] font-medium text-destructive">
+                    {lessonFileError}
+                  </p>
+                )}
+                {(videoStoragePath || attachmentStoragePath) && (
+                  <p className="font-mono text-[11px] text-emerald-600 dark:text-emerald-400">
+                    Stored path: {videoStoragePath || attachmentStoragePath}
+                  </p>
+                )}
+              </div>
+            )}
 
             <div className="space-y-1.5 sm:col-span-2">
               <Label>{t.courses.lessonSummaryLabel}</Label>
@@ -1689,16 +1743,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
               />
             </div>
 
-            <label className="flex cursor-pointer items-center justify-between rounded-lg border border-border p-3 text-xs font-medium">
-              <span>{t.courses.isPreviewLabel}</span>
-              <input
-                type="checkbox"
-                checked={isPreview}
-                onChange={(e) => setIsPreview(e.target.checked)}
-              />
-            </label>
-
-            <label className="flex cursor-pointer items-center justify-between rounded-lg border border-border p-3 text-xs font-medium">
+            <label className="flex cursor-pointer items-center justify-between rounded-lg border border-border p-3 text-xs font-medium sm:col-span-2">
               <span>{t.courses.isPublishedLabel}</span>
               <input
                 type="checkbox"

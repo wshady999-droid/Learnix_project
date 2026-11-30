@@ -455,7 +455,18 @@ export async function getMessagingData(): Promise<
   );
 
   const neededProfileIds = Array.from(new Set([userId, ...contactIds]));
-  const messages = msgsRes.data ?? [];
+  // Messages hidden ("deleted for me") by the current user are excluded from view.
+  const { data: hiddenRows } = await supabase
+    .from("message_hidden_for")
+    .select("message_id")
+    .eq("user_id", userId);
+  const hiddenMessageIds = new Set(
+    (hiddenRows ?? []).map((r) => r.message_id),
+  );
+
+  const messages = (msgsRes.data ?? []).filter(
+    (m) => !hiddenMessageIds.has(m.id),
+  );
   const msgIds = messages.map((m) => m.id);
 
   const [profilesRes, extraCoursesRes, attachmentsRes] = await Promise.all([

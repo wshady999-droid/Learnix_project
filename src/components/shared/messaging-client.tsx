@@ -34,11 +34,20 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input, Textarea } from "@/components/ui/input";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import {
   sharedCreateGroupConversationAction,
+  sharedDeleteConversationAction,
+  sharedDeleteMessageAction,
   sharedDeleteNotificationAction,
+  sharedHideMessageAction,
   sharedMarkConversationReadAction,
   sharedMarkNotificationReadAction,
   sharedSendMessageAction,
@@ -102,6 +111,9 @@ export function MessagingClient({ data }: MessagingClientProps) {
   const [selectedAnnouncementId, setSelectedAnnouncementId] = useState<string>(
     data.announcements[0]?.id || "",
   );
+
+  const [deletingConvId, setDeletingConvId] = useState<string | null>(null);
+  const [deletingMsgId, setDeletingMsgId] = useState<string | null>(null);
 
   const [replyBody, setReplyBody] = useState("");
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
@@ -607,6 +619,68 @@ export function MessagingClient({ data }: MessagingClientProps) {
     });
   }
 
+  async function handleDeleteConversation(
+    e: React.MouseEvent,
+    convId: string,
+  ) {
+    e.stopPropagation();
+    if (!window.confirm("Delete this conversation? This removes it from your chat list.")) {
+      return;
+    }
+    setDeletingConvId(convId);
+    try {
+      const res = await sharedDeleteConversationAction({ conversationId: convId });
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success("Conversation deleted.");
+      if (activeConv?.id === convId) {
+        setSelectedConvId(data.conversations[0]?.id || "");
+      }
+      router.refresh();
+    } finally {
+      setDeletingConvId(null);
+    }
+  }
+
+  async function handleDeleteMessageForMe(msgId: string) {
+    setDeletingMsgId(msgId);
+    try {
+      const res = await sharedHideMessageAction({ messageId: msgId });
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success("Message deleted only for you.");
+      router.refresh();
+    } finally {
+      setDeletingMsgId(null);
+    }
+  }
+
+  async function handleDeleteMessageForEveryone(msgId: string) {
+    if (
+      !window.confirm(
+        "Delete this message for everyone? This removes it from the conversation for both participants.",
+      )
+    ) {
+      return;
+    }
+    setDeletingMsgId(msgId);
+    try {
+      const res = await sharedDeleteMessageAction({ messageId: msgId });
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success("Message deleted for everyone.");
+      router.refresh();
+    } finally {
+      setDeletingMsgId(null);
+    }
+  }
+
   const totalUnreadChats = data.conversations.reduce(
     (sum, c) => sum + c.unreadCount,
     0,
@@ -733,75 +807,95 @@ export function MessagingClient({ data }: MessagingClientProps) {
                   filteredConversations.map((conv) => {
                     const isSelected = activeConv?.id === conv.id;
                     return (
-                      <button
+                      <div
                         key={conv.id}
-                        type="button"
-                        onClick={() => {
-                          setSelectedConvId(conv.id);
-                          if (conv.unreadCount > 0) {
-                            void sharedMarkConversationReadAction(conv.id).then(
-                              () => router.refresh(),
-                            );
-                          }
-                        }}
-                        className={cn(
-                          "flex w-full items-start gap-3 rounded-xl border p-3 text-left transition-colors",
-                          isSelected
-                            ? "border-emerald-500/45 bg-card"
-                            : "border-transparent hover:border-border hover:bg-muted",
-                        )}
+                        className="relative group"
                       >
-                        {conv.isGroup ? (
-                          <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-emerald-500/40 bg-emerald-500/15 text-emerald-400">
-                            <Users className="size-4" />
-                          </span>
-                        ) : conv.peerAvatarUrl ? (
-                          <img
-                            src={conv.peerAvatarUrl}
-                            alt={conv.peerName}
-                            className="size-10 shrink-0 rounded-full border border-emerald-500/30 object-cover"
-                          />
-                        ) : (
-                          <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-emerald-500/30 bg-emerald-500/10 font-bold text-emerald-400">
-                            {conv.peerName.charAt(0).toUpperCase()}
-                          </span>
-                        )}
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex min-w-0 items-center gap-1.5">
-                              <p className="truncate font-semibold text-foreground">
-                                {conv.peerName}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedConvId(conv.id);
+                            if (conv.unreadCount > 0) {
+                              void sharedMarkConversationReadAction(conv.id).then(
+                                () => router.refresh(),
+                              );
+                            }
+                          }}
+                          className={cn(
+                            "flex w-full items-start gap-3 rounded-xl border p-3 text-left transition-colors",
+                            isSelected
+                              ? "border-emerald-500/45 bg-card"
+                              : "border-transparent hover:border-border hover:bg-muted",
+                          )}
+                        >
+                          {conv.isGroup ? (
+                            <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-emerald-500/40 bg-emerald-500/15 text-emerald-400">
+                              <Users className="size-4" />
+                            </span>
+                          ) : conv.peerAvatarUrl ? (
+                            <img
+                              src={conv.peerAvatarUrl}
+                              alt={conv.peerName}
+                              className="size-10 shrink-0 rounded-full border border-emerald-500/30 object-cover"
+                            />
+                          ) : (
+                            <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-emerald-500/30 bg-emerald-500/10 font-bold text-emerald-400">
+                              {conv.peerName.charAt(0).toUpperCase()}
+                            </span>
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex min-w-0 items-center gap-1.5">
+                                <p className="truncate font-semibold text-foreground">
+                                  {conv.peerName}
+                                </p>
+                                {conv.isGroup && (
+                                  <Badge
+                                    variant="outline"
+                                    className="shrink-0 border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0 text-[9px] text-emerald-400"
+                                  >
+                                    Group
+                                  </Badge>
+                                )}
+                              </div>
+                              <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+                                {conv.lastMessageAt.slice(11, 16)}
+                              </span>
+                            </div>
+                            {conv.courseTitle && (
+                              <p className="truncate text-[10px] font-medium text-emerald-400">
+                                {conv.courseTitle}
                               </p>
-                              {conv.isGroup && (
-                                <Badge
-                                  variant="outline"
-                                  className="shrink-0 border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0 text-[9px] text-emerald-400"
-                                >
-                                  Group
-                                </Badge>
+                            )}
+                            <div className="mt-1 flex items-center justify-between gap-2">
+                              <p className="truncate text-[11px] text-muted-foreground">
+                                {conv.lastMessagePreview}
+                              </p>
+                              {conv.unreadCount > 0 && (
+                                <span className="inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+                                  {conv.unreadCount}
+                                </span>
                               )}
                             </div>
-                            <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
-                              {conv.lastMessageAt.slice(11, 16)}
-                            </span>
                           </div>
-                          {conv.courseTitle && (
-                            <p className="truncate text-[10px] font-medium text-emerald-400">
-                              {conv.courseTitle}
-                            </p>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={deletingConvId === conv.id}
+                          onClick={(e) => handleDeleteConversation(e, conv.id)}
+                          className={cn(
+                            "absolute top-2 right-2 rounded-md p-1 text-muted-foreground opacity-0 transition-all hover:bg-destructive/15 hover:text-destructive group-hover:opacity-100 disabled:opacity-50",
+                            deletingConvId === conv.id && "opacity-100",
                           )}
-                          <div className="mt-1 flex items-center justify-between gap-2">
-                            <p className="truncate text-[11px] text-muted-foreground">
-                              {conv.lastMessagePreview}
-                            </p>
-                            {conv.unreadCount > 0 && (
-                              <span className="inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
-                                {conv.unreadCount}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </button>
+                          title="Delete Conversation"
+                        >
+                          {deletingConvId === conv.id ? (
+                            <Loader2 className="size-3.5 animate-spin" />
+                          ) : (
+                            <Trash2 className="size-3.5" />
+                          )}
+                        </button>
+                      </div>
                     );
                   })
                 )}
@@ -1040,15 +1134,15 @@ export function MessagingClient({ data }: MessagingClientProps) {
                           msg.body.trim().length > 0);
 
                       return (
-                        <div
-                          key={msg.id}
-                          className={cn(
-                            "max-w-[82%] rounded-2xl p-3 shadow-2xs",
-                            isMine
-                              ? "ml-auto bg-emerald-600/90 text-white"
-                              : "mr-auto border border-border bg-card text-foreground backdrop-blur-md",
-                          )}
-                        >
+                        <div key={msg.id} className="relative group">
+                          <div
+                            className={cn(
+                              "max-w-[82%] rounded-2xl p-3 shadow-2xs",
+                              isMine
+                                ? "ml-auto bg-emerald-600/90 text-white"
+                                : "mr-auto border border-border bg-card text-foreground backdrop-blur-md",
+                            )}
+                          >
                           {!isMine && (
                             <p className="mb-0.5 text-[10px] font-semibold text-emerald-400">
                               {msg.senderName}
@@ -1170,8 +1264,47 @@ export function MessagingClient({ data }: MessagingClientProps) {
                               ))}
                           </div>
                         </div>
-                      );
-                    })
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <button
+                              type="button"
+                              disabled={deletingMsgId === msg.id}
+                              className={cn(
+                                "absolute top-1 right-1 rounded-md p-1 text-muted-foreground opacity-0 transition-all hover:bg-destructive/15 hover:text-destructive group-hover:opacity-100 data-[state=open]:opacity-100 disabled:opacity-50",
+                                deletingMsgId === msg.id && "opacity-100",
+                              )}
+                              title="Delete Message"
+                            >
+                              {deletingMsgId === msg.id ? (
+                                <Loader2 className="size-3.5 animate-spin" />
+                              ) : (
+                                <Trash2 className="size-3.5" />
+                              )}
+                            </button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-44">
+                            <DropdownMenuItem
+                              onSelect={() => handleDeleteMessageForMe(msg.id)}
+                            >
+                              <Trash2 className="size-3.5" />
+                              Delete for me
+                            </DropdownMenuItem>
+                            {isMine && (
+                              <DropdownMenuItem
+                                className="text-destructive focus:text-destructive"
+                                onSelect={() =>
+                                  handleDeleteMessageForEveryone(msg.id)
+                                }
+                              >
+                                <Trash2 className="size-3.5" />
+                                Delete for everyone
+                              </DropdownMenuItem>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
+                    );
+                  })
                   )}
                   <div ref={messagesEndRef} />
                 </div>

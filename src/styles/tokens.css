@@ -39,7 +39,7 @@
 
   /* ---------- Layer 2: Semantic tokens (light) ---------- */
   /* Soft warm cream page, warm off-white cards — no pure white glare. */
-  --background: #f4f1e7; /* خلفية كريمية دافئة */
+  --background: #F6F6F6; /* خلفية فاتحة محايدة */
   --foreground: var(--brand-charcoal);
 
   --card: rgb(253 252 247 / 0.72); /* أبيض دافئ ناعم (زجاجي) */

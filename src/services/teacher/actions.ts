@@ -1394,6 +1394,45 @@ export async function teacherDeleteQuestionAction(params: {
   return { ok: true, data: { deleted: true } };
 }
 
+export async function teacherDeleteExamAction(params: {
+  examId: string;
+  courseId: string;
+}): Promise<ServiceResult<{ deleted: boolean }>> {
+  const auth = await requireRole(["teacher", "admin"]);
+  if (!auth.ok) return auth;
+
+  const allowed = await verifyTeacherOwnsCourse({
+    courseId: params.courseId,
+    userId: auth.data.userId,
+    role: auth.data.role,
+  });
+  if (!allowed) {
+    return { ok: false, error: "You do not own this course." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+
+  // Verify the exam belongs to the supplied course before deleting.
+  const { data: exam } = await supabase
+    .from("exams")
+    .select("id, course_id")
+    .eq("id", params.examId)
+    .maybeSingle();
+  if (!exam || exam.course_id !== params.courseId) {
+    return { ok: false, error: "Quiz not found for this course." };
+  }
+
+  // Deleting the exam cascades to questions, exam_sessions, exam_attempts,
+  // student_answers, results and exam_violations via existing FK ON DELETE
+  // CASCADE constraints, so associated student attempts/results are removed
+  // safely without touching unrelated course data.
+  const { error } = await supabase.from("exams").delete().eq("id", params.examId);
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath("/teacher/exams");
+  return { ok: true, data: { deleted: true } };
+}
+
 export async function teacherImportBankQuestionToExamAction(params: {
   sourceQuestionId: string;
   targetExamId: string;

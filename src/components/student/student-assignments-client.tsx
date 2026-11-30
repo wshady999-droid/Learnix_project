@@ -41,6 +41,7 @@ import { Textarea, fieldBase } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
+import { useGlobalLoading } from "@/components/feedback/global-loading-provider";
 import { studentSaveAssignmentSubmissionAction } from "@/services/student/actions";
 import type {
   StudentAssignmentItem,
@@ -62,6 +63,7 @@ export function StudentAssignmentsClient({
   const router = useRouter();
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
+  const { run } = useGlobalLoading();
 
   const [courseFilter, setCourseFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -138,56 +140,67 @@ export function StudentAssignmentsClient({
       return;
     }
 
-    setUploading(true);
-    try {
-      const supabase = createSupabaseBrowserClient();
-      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-      // Unique path preserves previous versions in Storage (never overwrites original)
-      const storagePath = `${activeAssignment.courseId}/${data.studentId}/${Date.now()}_${safeName}`;
-      const { error } = await supabase.storage
-        .from("assignment-attachments")
-        .upload(storagePath, file, {
-          upsert: false,
-          contentType: file.type || "application/octet-stream",
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const storagePath = `${activeAssignment.courseId}/${data.studentId}/${Date.now()}_${safeName}`;
+
+    await run(
+      {
+        operation: "Uploading solution file",
+        successTitle: "File uploaded",
+        successMessage: file.name,
+        errorTitle: "Upload failed",
+      },
+      async () => {
+        const supabase = createSupabaseBrowserClient();
+        const { error } = await supabase.storage
+          .from("assignment-attachments")
+          .upload(storagePath, file, {
+            upsert: false,
+            contentType: file.type || "application/octet-stream",
+          });
+
+        if (error) throw new Error(error.message);
+
+        setUploadedFile({
+          path: storagePath,
+          fileName: file.name,
+          mimeType: file.type || "application/octet-stream",
+          sizeBytes: file.size,
         });
+        toast.success(
+          "Solution file uploaded (previous version preserved if replacing).",
+        );
+      },
+    );
 
-      if (error) {
-        toast.error(error.message);
-        return;
-      }
-
-      setUploadedFile({
-        path: storagePath,
-        fileName: file.name,
-        mimeType: file.type || "application/octet-stream",
-        sizeBytes: file.size,
-      });
-      toast.success(
-        "Solution file uploaded (previous version preserved if replacing).",
-      );
-    } finally {
-      setUploading(false);
-      e.target.value = "";
-    }
+    e.target.value = "";
   }
 
   function handleSaveOrSubmit(isDraft: boolean) {
     if (!activeAssignment) return;
     startTransition(async () => {
-      const res = await studentSaveAssignmentSubmissionAction({
-        assignmentId: activeAssignment.id,
-        submissionText: answerText,
-        attachmentStoragePath: uploadedFile?.path ?? null,
-        attachmentFileName: uploadedFile?.fileName ?? null,
-        attachmentMimeType: uploadedFile?.mimeType ?? null,
-        attachmentFileSizeBytes: uploadedFile?.sizeBytes ?? null,
-        isDraft,
-      });
+      const res = await run(
+        {
+          operation: isDraft ? "Saving draft" : "Submitting assignment",
+          successTitle: isDraft ? "Draft saved" : "Assignment submitted",
+          errorTitle: isDraft ? "Save failed" : "Submit failed",
+        },
+        async () => {
+          const result = await studentSaveAssignmentSubmissionAction({
+            assignmentId: activeAssignment.id,
+            submissionText: answerText,
+            attachmentStoragePath: uploadedFile?.path ?? null,
+            attachmentFileName: uploadedFile?.fileName ?? null,
+            attachmentMimeType: uploadedFile?.mimeType ?? null,
+            attachmentFileSizeBytes: uploadedFile?.sizeBytes ?? null,
+            isDraft,
+          });
+          if (!result.ok) throw new Error(result.error);
+          return result;
+        },
+      );
 
-      if (!res.ok) {
-        toast.error(res.error);
-        return;
-      }
+      if (!res) return;
 
       toast.success(
         isDraft

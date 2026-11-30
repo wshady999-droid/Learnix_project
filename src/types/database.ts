@@ -2531,6 +2531,39 @@ export type Database = {
           },
         ];
       };
+      message_hidden_for: {
+        Row: {
+          hidden_at: string;
+          message_id: string;
+          user_id: string;
+        };
+        Insert: {
+          hidden_at?: string;
+          message_id: string;
+          user_id: string;
+        };
+        Update: {
+          hidden_at?: string;
+          message_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "message_hidden_for_message_id_fkey";
+            columns: ["message_id"];
+            isOneToOne: false;
+            referencedRelation: "messages";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "message_hidden_for_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       notification_recipients: {
         Row: {
           archived_at: string | null;
@@ -2716,6 +2749,7 @@ export type Database = {
           role: Database["public"]["Enums"]["user_role"];
           specialization: string | null;
           status: Database["public"]["Enums"]["account_status"];
+          deletion_state: string;
           suspended_at: string | null;
           suspended_by: string | null;
           suspension_reason: string | null;
@@ -2738,6 +2772,7 @@ export type Database = {
           role?: Database["public"]["Enums"]["user_role"];
           specialization?: string | null;
           status?: Database["public"]["Enums"]["account_status"];
+          deletion_state?: string;
           suspended_at?: string | null;
           suspended_by?: string | null;
           suspension_reason?: string | null;
@@ -2760,6 +2795,7 @@ export type Database = {
           role?: Database["public"]["Enums"]["user_role"];
           specialization?: string | null;
           status?: Database["public"]["Enums"]["account_status"];
+          deletion_state?: string;
           suspended_at?: string | null;
           suspended_by?: string | null;
           suspension_reason?: string | null;
@@ -3397,6 +3433,60 @@ export type Database = {
           },
         ];
       };
+      account_deletion_requests: {
+        Row: {
+          actor_id: string;
+          completed_at: string | null;
+          created_at: string;
+          error_message: string | null;
+          id: string;
+          reason: string | null;
+          state: string;
+          target_role: Database["public"]["Enums"]["user_role"];
+          target_user_id: string;
+          updated_at: string;
+        };
+        Insert: {
+          actor_id: string;
+          completed_at?: string | null;
+          created_at?: string;
+          error_message?: string | null;
+          id?: string;
+          reason?: string | null;
+          state: string;
+          target_role: Database["public"]["Enums"]["user_role"];
+          target_user_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          actor_id?: string;
+          completed_at?: string | null;
+          created_at?: string;
+          error_message?: string | null;
+          id?: string;
+          reason?: string | null;
+          state?: string;
+          target_role?: Database["public"]["Enums"]["user_role"];
+          target_user_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "account_deletion_requests_actor_id_fkey";
+            columns: ["actor_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "account_deletion_requests_target_user_id_fkey";
+            columns: ["target_user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       teacher_reviews: {
         Row: {
           comment: string | null;
@@ -3680,6 +3770,83 @@ export type Database = {
           issued_at: string;
           student_name: string;
           verification_hash: string;
+        }[];
+      };
+      check_teacher_deletion_safety: {
+        Args: { target_user_id: string };
+        Returns: {
+          safe: boolean;
+          reason: string;
+          course_count: number;
+          enrolled_student_count: number;
+          blocked_courses: Array<{
+            course_id: string;
+            course_code: string;
+            course_title: string;
+            enrolled_students: number;
+          }>;
+          dependent_count: number;
+        }[];
+      };
+      delete_student_account: {
+        Args: { target_user_id: string; actor_id: string };
+        Returns: {
+          ok: boolean;
+          deleted: boolean;
+          email: string;
+          enrollments_removed: number;
+          submissions_removed: number;
+          progress_records_removed: number;
+          exam_attempts_removed: number;
+          reviews_removed: number;
+          study_sessions_removed: number;
+          lesson_notes_removed: number;
+          favorites_removed: number;
+          devices_removed: number;
+          messages_removed: number;
+        }[];
+      };
+      delete_teacher_account: {
+        Args: { target_user_id: string; actor_id: string };
+        Returns: {
+          ok: boolean;
+          deleted: boolean;
+          email: string;
+          full_name: string | null;
+        }[];
+      };
+      deactivate_teacher_account: {
+        Args: { target_user_id: string; actor_id: string; reason: string };
+        Returns: {
+          ok: boolean;
+          deactivated: boolean;
+          email: string;
+          full_name: string | null;
+        }[];
+      };
+      check_and_reserve_teacher_deletion: {
+        Args: { target_user_id: string; actor_id: string };
+        Returns: {
+          ok: boolean;
+          reserved: boolean;
+          reason: string;
+          course_count: number;
+          enrolled_student_count: number;
+          blocked_courses: Array<{
+            course_id: string;
+            course_code: string;
+            course_title: string;
+            enrolled_students: number;
+          }>;
+        }[];
+      };
+      finalize_teacher_deletion: {
+        Args: { target_user_id: string; actor_id: string };
+        Returns: {
+          ok: boolean;
+          deleted: boolean;
+          email: string;
+          full_name: string | null;
         }[];
       };
     };

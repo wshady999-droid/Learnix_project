@@ -984,7 +984,6 @@ export function StudentAiAssistantClient({
         method: "POST",
         body: formData,
       });
-
       const json = (await res.json()) as {
         ok: boolean;
         error?: string;
@@ -996,25 +995,22 @@ export function StudentAiAssistantClient({
           citations: AiCitation[];
         };
       };
-
       if (!res.ok || !json.ok || !json.data) {
-        const msg = json.error ?? "AI request failed.";
-        setErrorBanner(msg);
-        toast.error(msg);
-        return;
+        throw new Error(json.error ?? "AI request failed.");
       }
+      const result = json.data;
 
-      if (json.data.conversationId) {
-        setActiveConversationId(json.data.conversationId);
+      if (result.conversationId) {
+        setActiveConversationId(result.conversationId);
       }
 
       setLocalTurns((prev) => [
         ...prev,
         {
-          id: json.data!.messageId ?? `ai-${Date.now()}`,
+          id: result.messageId ?? `ai-${Date.now()}`,
           sender: "assistant",
-          content: json.data!.content,
-          citations: json.data!.citations ?? [],
+          content: result.content,
+          citations: result.citations ?? [],
           feedbackRating: null,
         },
       ]);

@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+
+import { useGlobalLoading } from "@/components/feedback/global-loading-provider";
 import {
   CheckCircle2,
   Download,
@@ -63,8 +65,11 @@ import { cn } from "@/lib/utils";
 import {
   adminBulkImportUsersAction,
   adminChangeUserStatusAction,
+  adminCheckTeacherDeletionSafetyAction,
   adminCreateUserAccountAction,
+  adminDeactivateTeacherAccountAction,
   adminDeleteUserAccountAction,
+  adminGetStudentDeletionPreviewAction,
   adminReviewTeacherRequestAction,
   adminSendPasswordResetEmailAction,
   adminSetUserCustomPermissionAction,
@@ -84,6 +89,7 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
   const { locale, t } = useLocale();
   const adminT = getAdminDictionary(locale);
   const authT = getAuthDictionary(locale);
+  const { run } = useGlobalLoading();
 
   const [activeTab, setActiveTab] = useState<"users" | "requests" | "bulk">(
     "users",
@@ -113,6 +119,46 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
 
   // Delete User Confirmation Dialog
   const [deletingUser, setDeletingUser] = useState<ProfileRow | null>(null);
+
+  // Student deletion preview counts (shown in confirmation dialog)
+  const [studentDeletePreview, setStudentDeletePreview] = useState<{
+    enrollments: number;
+    submissions: number;
+    lessonProgress: number;
+    examAttempts: number;
+    courseReviews: number;
+    teacherReviews: number;
+    studySessions: number;
+    lessonNotes: number;
+    favorites: number;
+    userDevices: number;
+    messages: number;
+    notificationRecipients: number;
+    conversationParticipants: number;
+    certificates: number;
+    attendanceRecords: number;
+    storageObjects: number;
+  } | null>(null);
+
+  // Teacher deactivation dialog
+  const [deactivatingTeacher, setDeactivatingTeacher] = useState<
+    ProfileRow | null
+  >(null);
+  const [deactivationReason, setDeactivationReason] = useState("");
+
+  // Teacher deletion block warning info
+  const [teacherBlockInfo, setTeacherBlockInfo] = useState<{
+    teacher: ProfileRow;
+    courseCount: number;
+    enrolledStudentCount: number;
+    blockedCourses: Array<{
+      courseId: string;
+      courseCode: string;
+      courseTitle: string;
+      enrolledStudents: number;
+    }>;
+    dependentCount: number;
+  } | null>(null);
 
   // Bulk Import state
   const [rawBulkText, setRawBulkText] = useState("");
@@ -220,19 +266,104 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
     router.refresh();
   }
 
+  async function handleDeleteUserClick(user: ProfileRow) {
+    if (user.role === "teacher") {
+      // Proactively check safety before showing confirmation
+      const safety = await adminCheckTeacherDeletionSafetyAction({
+        targetUserId: user.id,
+      });
+      if (!safety.ok) {
+        toast.error(safety.error);
+        return;
+      }
+      if (!safety.data.safe) {
+        // Blocked: show warning dialog with deactivation option
+        setTeacherBlockInfo({
+          teacher: user,
+          courseCount: safety.data.courseCount,
+          enrolledStudentCount: safety.data.enrolledStudentCount,
+          blockedCourses: safety.data.blockedCourses,
+          dependentCount: safety.data.dependentCount,
+        });
+        return;
+      }
+      // Safe to delete
+      setDeletingUser(user);
+      return;
+    }
+
+    if (user.role === "student") {
+      // Fetch preview counts for confirmation dialog
+      const preview = await adminGetStudentDeletionPreviewAction({
+        targetUserId: user.id,
+      });
+      if (!preview.ok) {
+        toast.error(preview.error);
+        return;
+      }
+      setStudentDeletePreview(preview.data);
+      setDeletingUser(user);
+      return;
+    }
+
+    // Admin or unknown role
+    setDeletingUser(user);
+  }
+
   async function handleConfirmDeleteUser() {
     if (!deletingUser) return;
-    setBusyUserId(deletingUser.id);
-    const res = await adminDeleteUserAccountAction({
-      targetUserId: deletingUser.id,
+    const result = await run(
+      {
+        operation:
+          deletingUser.role === "student"
+            ? "Deleting student account and records"
+            : "Deleting user account",
+        successTitle:
+          deletingUser.role === "student"
+            ? "Student account deleted"
+            : "User account deleted",
+        successMessage:
+          deletingUser.role === "student"
+            ? `${deletingUser.full_name || deletingUser.email} and all their student records have been permanently removed.`
+            : `${deletingUser.full_name || deletingUser.email} has been permanently deleted.`,
+        errorTitle: "Deletion failed",
+        retry: () => void handleConfirmDeleteUser(),
+      },
+      async () => {
+        const res = await adminDeleteUserAccountAction({
+          targetUserId: deletingUser.id,
+        });
+        if (!res.ok) {
+          throw new Error(res.error);
+        }
+        return res;
+      },
+    );
+    if (!result) return;
+    setDeletingUser(null);
+    setStudentDeletePreview(null);
+    router.refresh();
+  }
+
+  async function handleConfirmDeactivateTeacher() {
+    if (!deactivatingTeacher) return;
+    if (deactivationReason.trim().length < 3) {
+      toast.error("Please enter a deactivation reason (at least 3 characters).");
+      return;
+    }
+    const res = await adminDeactivateTeacherAccountAction({
+      targetUserId: deactivatingTeacher.id,
+      reason: deactivationReason,
     });
-    setBusyUserId(null);
     if (!res.ok) {
       toast.error(res.error);
       return;
     }
-    toast.success("User account deleted.");
-    setDeletingUser(null);
+    toast.success(
+      `${deactivatingTeacher.full_name || deactivatingTeacher.email} has been deactivated.`,
+    );
+    setDeactivatingTeacher(null);
+    setDeactivationReason("");
     router.refresh();
   }
 
@@ -645,6 +776,18 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
                               >
                                 Reactivate
                               </Button>
+                            ) : user.role === "teacher" ? (
+                              <Button
+                                variant="destructive"
+                                size="sm"
+                                disabled={busyUserId === user.id || isSelf}
+                                onClick={() => {
+                                  setDeactivatingTeacher(user);
+                                  setDeactivationReason("");
+                                }}
+                              >
+                                Deactivate Teacher
+                              </Button>
                             ) : (
                               <Button
                                 variant="destructive"
@@ -663,7 +806,7 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
                               size="sm"
                               title="Delete account"
                               disabled={busyUserId === user.id || isSelf}
-                              onClick={() => setDeletingUser(user)}
+                              onClick={() => void handleDeleteUserClick(user)}
                             >
                               <Trash2 className="size-3.5 text-destructive" />
                             </Button>
@@ -991,7 +1134,7 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
         </DialogContent>
       </Dialog>
 
-      {/* Dialog: Delete User Confirmation */}
+      {/* Dialog: Delete User Confirmation (role-aware) */}
       <Dialog
         open={Boolean(deletingUser)}
         onOpenChange={(open) => {
@@ -1000,14 +1143,72 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Delete User Account Permanently</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to permanently delete{" "}
-              <strong>{deletingUser?.full_name || deletingUser?.email}</strong>?
-              If you want to preserve academic history while revoking access, use{" "}
-              <strong>Suspend</strong> instead.
-            </DialogDescription>
+            {deletingUser?.role === "student" ? (
+              <>
+                <DialogTitle>Delete Student Account Permanently</DialogTitle>
+                <DialogDescription>
+                  Permanently delete the student account and all student-owned
+                  records. This action cannot be undone.
+                </DialogDescription>
+              </>
+            ) : deletingUser?.role === "teacher" ? (
+              <>
+                <DialogTitle>Delete Teacher Account Permanently</DialogTitle>
+                <DialogDescription>
+                  Permanently delete the teacher account. All courses, exams,
+                  assignments, and grades owned by this teacher will be removed.
+                  This action cannot be undone.
+                </DialogDescription>
+              </>
+            ) : (
+              <>
+                <DialogTitle>Delete User Account Permanently</DialogTitle>
+                <DialogDescription>
+                  Are you sure you want to permanently delete{" "}
+                  <strong>{deletingUser?.full_name || deletingUser?.email}</strong>?
+                  If you want to preserve academic history while revoking access,
+                  use <strong>Suspend</strong> instead.
+                </DialogDescription>
+              </>
+            )}
           </DialogHeader>
+          {deletingUser?.role === "student" && studentDeletePreview && (
+            <div className="space-y-2 p-4 bg-muted rounded-lg border border-border/50">
+              <div className="text-xs font-medium text-foreground mb-2">
+                Records to be removed:
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Course enrollments</span>
+                  <span className="font-mono">{studentDeletePreview.enrollments}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Assignment submissions</span>
+                  <span className="font-mono">{studentDeletePreview.submissions}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Lesson progress records</span>
+                  <span className="font-mono">{studentDeletePreview.lessonProgress}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Exam attempts</span>
+                  <span className="font-mono">{studentDeletePreview.examAttempts}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Messages</span>
+                  <span className="font-mono">{studentDeletePreview.messages}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Study sessions</span>
+                  <span className="font-mono">{studentDeletePreview.studySessions}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Storage objects</span>
+                  <span className="font-mono">{studentDeletePreview.storageObjects}</span>
+                </div>
+              </div>
+            </div>
+          )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setDeletingUser(null)}>
               Cancel
@@ -1017,7 +1218,96 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
               disabled={busyUserId === deletingUser?.id}
               onClick={() => void handleConfirmDeleteUser()}
             >
-              Delete User Account
+              {deletingUser?.role === "student"
+                ? "Delete Student Account"
+                : deletingUser?.role === "teacher"
+                  ? "Delete Teacher Account"
+                  : "Delete User Account"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog: Teacher Deletion Block Warning */}
+      {teacherBlockInfo ? (
+        <Dialog open={true} onOpenChange={(open) => { if (!open) setTeacherBlockInfo(null); }}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Deletion Blocked — Enrolled Students</DialogTitle>
+              <DialogDescription>
+                Cannot permanently delete{" "}
+                <strong>{teacherBlockInfo.teacher.full_name || teacherBlockInfo.teacher.email}</strong>
+                because enrolled students exist in their courses.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-3 p-4 bg-muted rounded-lg border border-border/50">
+              <div className="text-xs font-medium text-foreground">
+                {teacherBlockInfo.courseCount} course(s),{" "}
+                {teacherBlockInfo.enrolledStudentCount} total enrolled student(s)
+              </div>
+              <ul className="text-xs space-y-1 list-disc list-inside text-muted-foreground">
+                {teacherBlockInfo.blockedCourses.map((c) => (
+                  <li key={c.courseId}>
+                    {c.courseTitle} ({c.courseCode}) — {c.enrolledStudents} enrolled student(s)
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setTeacherBlockInfo(null)}>
+                Cancel
+              </Button>
+              <Button
+                variant="destructive"
+                onClick={() => {
+                  setTeacherBlockInfo(null);
+                  setDeactivatingTeacher(teacherBlockInfo.teacher);
+                  setDeactivationReason("");
+                }}
+              >
+                Deactivate Teacher Account
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      ) : null}
+
+      {/* Dialog: Teacher Deactivation Confirmation */}
+      <Dialog
+        open={Boolean(deactivatingTeacher)}
+        onOpenChange={(open) => {
+          if (!open) setDeactivatingTeacher(null);
+        }}
+      >
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Deactivate Teacher Account</DialogTitle>
+              <DialogDescription>
+                Deactivating will revoke the teacher&apos;s access while preserving all
+                courses, students, assignments, exams, grades, and historical
+                records. The account can be reactivated later by an admin.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 p-4">
+              <Label>Deactivation reason</Label>
+              <Textarea
+                value={deactivationReason}
+                onChange={(e) => setDeactivationReason(e.target.value)}
+                placeholder="Explain why this teacher account is being deactivated..."
+                minLength={3}
+                required
+              />
+            </div>
+            <DialogFooter>
+            <Button variant="outline" onClick={() => setDeactivatingTeacher(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={deactivationReason.trim().length < 3}
+              onClick={() => void handleConfirmDeactivateTeacher()}
+            >
+              Confirm Deactivation
             </Button>
           </DialogFooter>
         </DialogContent>
