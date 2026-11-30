@@ -389,7 +389,6 @@ async function cleanupUserOwnedRecordsBeforeDelete(
   serviceClient: NonNullable<ReturnType<typeof createSupabaseServiceRoleClient>>,
   targetUserId: string,
 ): Promise<void> {
-  // 1. Remove conversations created by the user along with participants & messages
   const { data: convRows } = await serviceClient
     .from("conversations")
     .select("id")
@@ -411,7 +410,6 @@ async function cleanupUserOwnedRecordsBeforeDelete(
       .eq("created_by", targetUserId);
   }
 
-  // 2. Clean up courses owned by the user and their dependent records
   const { data: ownedCourses } = await serviceClient
     .from("courses")
     .select("id")
@@ -467,7 +465,6 @@ async function cleanupUserOwnedRecordsBeforeDelete(
     await serviceClient.from("courses").delete().in("id", courseIds);
   }
 
-  // 3. Clean up any remaining records referencing this user directly across tables
   await Promise.allSettled([
     serviceClient.from("exam_sessions").delete().eq("created_by", targetUserId),
     serviceClient.from("exams").delete().eq("created_by", targetUserId),
@@ -561,7 +558,7 @@ export async function adminDeleteUserAccountAction(params: {
   const authOutcome = await withTimeout(
     serviceClient.auth.admin.deleteUser(params.targetUserId),
     8000,
-    { error: null },
+    { data: { user: null as never }, error: null },
   );
 
   if (
