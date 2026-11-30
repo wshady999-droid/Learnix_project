@@ -318,7 +318,6 @@ export async function adminChangeUserStatusAction(params: {
       suspension_reason: params.status === "suspended" ? trimmedReason : null,
       suspended_at: params.status === "suspended" ? nowIso : null,
       suspended_by: params.status === "suspended" ? adminCheck.data.userId : null,
-      deletion_state: params.status === "active" ? "none" : undefined,
     })
     .eq("id", params.targetUserId);
 
@@ -506,7 +505,7 @@ export async function adminDeleteUserAccountAction(params: {
 
   const { data: queriedProfile } = await serviceClient
     .from("profiles")
-    .select("email, full_name, role, status, deletion_state")
+    .select("email, full_name, role, status")
     .eq("id", params.targetUserId)
     .maybeSingle();
 
@@ -515,7 +514,6 @@ export async function adminDeleteUserAccountAction(params: {
     full_name: null,
     role: "student",
     status: "active",
-    deletion_state: "none",
   };
 
   // Clean up storage objects if present
@@ -1464,7 +1462,6 @@ export async function adminCancelAccountDeletionAction(params: {
     .from("profiles")
     .update({
       status: "active",
-      deletion_state: "none",
     })
     .eq("id", params.targetUserId);
 
