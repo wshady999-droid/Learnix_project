@@ -83,6 +83,9 @@ interface AdminUsersClientProps {
 
 const PAGE_SIZE = 10;
 
+const glassCardClass =
+  "border border-border bg-card backdrop-blur-md shadow-sm";
+
 export function AdminUsersClient({ data }: AdminUsersClientProps) {
   const router = useRouter();
   const { locale, t } = useLocale();
@@ -552,7 +555,7 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
       </div>
 
       {/* Tabs: Users | Teacher Approvals | Bulk Import */}
-      <div className="inline-flex rounded-lg border border-border bg-muted p-1">
+      <div className="inline-flex rounded-lg border border-border bg-card p-1 backdrop-blur-md">
         {(
           [
             {
@@ -561,9 +564,10 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
             },
             {
               id: "requests",
-              label: `${adminT.users.tabTeacherRequests} (${data.teacherRequests.filter((r) => r.status === "pending")
-                .length
-                })`,
+              label: `${adminT.users.tabTeacherRequests} (${
+                data.teacherRequests.filter((r) => r.status === "pending")
+                  .length
+              })`,
             },
             { id: "bulk", label: adminT.users.tabBulkImport },
           ] as const
@@ -572,10 +576,11 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
             key={tab.id}
             type="button"
             onClick={() => setActiveTab(tab.id)}
-            className={`rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors ${activeTab === tab.id
-              ? "bg-emerald-600 font-semibold text-white shadow-xs"
-              : "text-muted-foreground hover:text-foreground"
-              }`}
+            className={`rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors ${
+              activeTab === tab.id
+                ? "bg-[#C99A22] font-semibold text-neutral-950 shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
           >
             {tab.label}
           </button>
@@ -584,7 +589,7 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
 
       {/* TAB 1: ALL USERS */}
       {activeTab === "users" ? (
-        <Card>
+        <Card className={glassCardClass}>
           <CardHeader className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap gap-1.5">
@@ -631,7 +636,7 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
                     setPage(1);
                   }}
                   placeholder="Search by name or email..."
-                  className="ps-9"
+                  className="bg-background/60 ps-9"
                 />
               </div>
             </div>
@@ -646,8 +651,8 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
               />
             ) : (
               <Table>
-                <TableHeader>
-                  <TableRow>
+                <TableHeader className="bg-[#065f46]/15 dark:bg-transparent">
+                  <TableRow className="border-border">
                     <TableHead>{adminT.users.fullNameLabel}</TableHead>
                     <TableHead>{adminT.users.emailLabel}</TableHead>
                     <TableHead>{adminT.users.roleLabel}</TableHead>
@@ -662,7 +667,10 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
                     const isSelf = user.id === data.currentAdminId;
                     const isProtectedAdmin = user.role === "admin";
                     return (
-                      <TableRow key={user.id}>
+                      <TableRow
+                        key={user.id}
+                        className="border-border hover:bg-muted/40"
+                      >
                         <TableCell>
                           <p className="font-medium text-foreground">
                             {user.full_name || "—"}
@@ -814,7 +822,7 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
 
       {/* TAB 2: TEACHER REQUESTS */}
       {activeTab === "requests" ? (
-        <Card>
+        <Card className={glassCardClass}>
           <CardHeader>
             <CardTitle className="text-base">
               {adminT.users.tabTeacherRequests}
@@ -923,12 +931,12 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
 
       {/* TAB 3: BULK EXCEL / CSV IMPORT */}
       {activeTab === "bulk" ? (
-        <Card variant="premium">
+        <Card className={glassCardClass}>
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle className="flex items-center gap-2 text-base">
                 <FileSpreadsheet
-                  className="size-5 text-emerald-500"
+                  className="size-5 text-[#C99A22]"
                   aria-hidden="true"
                 />
                 <span>{adminT.users.bulkImportTitle}</span>
@@ -1118,7 +1126,7 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
             </DialogDescription>
           </DialogHeader>
           {deletingUser?.role === "student" && studentDeletePreview && (
-            <div className="space-y-2 rounded-lg border border-border/50 bg-muted p-4">
+            <div className="space-y-2 rounded-lg border border-border bg-card p-4">
               <div className="mb-2 text-xs font-medium text-foreground">
                 Records to be removed:
               </div>
@@ -1265,7 +1273,7 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
                       return (
                         <div
                           key={perm.id}
-                          className="flex items-center justify-between rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs"
+                          className="flex items-center justify-between rounded-lg border border-border bg-card/70 px-3 py-2 text-xs"
                         >
                           <div>
                             <p className="font-mono font-semibold text-foreground">

@@ -3,18 +3,15 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const cardVariants = cva(
-  "flex flex-col gap-6 rounded-xl py-6 text-card-foreground backdrop-blur-md transition-shadow duration-200",
+  "flex flex-col gap-6 rounded-xl py-6 text-card-foreground transition-shadow duration-200",
   {
     variants: {
       variant: {
-        default:
-          "border border-slate-300/70 bg-white/80 shadow-xs dark:border-white/10 dark:bg-[#222222]/80",
-        /** Featured content – subtle champagne/mustard gold hairline border. */
-        premium:
-          "border border-[#C99A22]/40 bg-slate-50/85 shadow-sm dark:border-[#D6B56A]/35 dark:bg-[#171717]/85",
-        muted:
-          "border border-transparent bg-slate-200/65 dark:bg-[#222222]/60",
-        ghost: "bg-transparent backdrop-blur-none",
+        default: "border bg-card shadow-xs",
+        /** Featured content – metallic gold hairline border. */
+        premium: "border-gold-metallic shadow-sm",
+        muted: "border border-transparent bg-muted",
+        ghost: "bg-transparent",
       },
       interactive: {
         true: "cursor-pointer hover:shadow-md focus-within:shadow-md",
