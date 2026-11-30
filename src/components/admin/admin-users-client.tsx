@@ -81,8 +81,6 @@ interface AdminUsersClientProps {
   data: AdminUsersManagementData;
 }
 
-const PAGE_SIZE = 10;
-
 const glassCardClass =
   "border border-border bg-card backdrop-blur-md shadow-sm";
 
@@ -100,7 +98,6 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
   const [quickPreset, setQuickPreset] = useState<
     "all" | "students" | "teachers" | "suspended"
   >("all");
-  const [page, setPage] = useState(1);
 
   // Add User Dialog state
   const [addOpen, setAddOpen] = useState(false);
@@ -168,16 +165,6 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
       );
     });
   }, [data.profiles, searchQuery, quickPreset]);
-
-  const totalPages = Math.max(
-    1,
-    Math.ceil(filteredProfiles.length / PAGE_SIZE),
-  );
-  const currentPage = Math.min(page, totalPages);
-  const paginatedProfiles = filteredProfiles.slice(
-    (currentPage - 1) * PAGE_SIZE,
-    currentPage * PAGE_SIZE,
-  );
 
   const profilesById = useMemo(
     () => new Map(data.profiles.map((p) => [p.id, p])),
@@ -616,7 +603,6 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
                     variant={quickPreset === key ? "gold" : "outline"}
                     onClick={() => {
                       setQuickPreset(key);
-                      setPage(1);
                     }}
                   >
                     {label}
@@ -633,7 +619,6 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
                   value={searchQuery}
                   onChange={(e) => {
                     setSearchQuery(e.target.value);
-                    setPage(1);
                   }}
                   placeholder="Search by name or email..."
                   className="bg-background/60 ps-9"
@@ -643,179 +628,155 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
           </CardHeader>
 
           <CardContent className="space-y-4">
-            {paginatedProfiles.length === 0 ? (
+            {filteredProfiles.length === 0 ? (
               <EmptyState
                 icon={Users}
                 title={adminT.common.noRecordsTitle}
                 description={adminT.common.noRecordsDescription}
               />
             ) : (
-              <Table>
-                <TableHeader className="bg-[#065f46]/15 dark:bg-transparent">
-                  <TableRow className="border-border">
-                    <TableHead>{adminT.users.fullNameLabel}</TableHead>
-                    <TableHead>{adminT.users.emailLabel}</TableHead>
-                    <TableHead>{adminT.users.roleLabel}</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-end">
-                      {adminT.common.actions}
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {paginatedProfiles.map((user) => {
-                    const isSelf = user.id === data.currentAdminId;
-                    const isProtectedAdmin = user.role === "admin";
-                    return (
-                      <TableRow
-                        key={user.id}
-                        className="border-border hover:bg-muted/40"
-                      >
-                        <TableCell>
-                          <p className="font-medium text-foreground">
-                            {user.full_name || "—"}
-                          </p>
-                          {user.status === "suspended" &&
-                            user.suspension_reason && (
-                              <p className="mt-0.5 text-[11px] text-destructive">
-                                Reason: {user.suspension_reason}
-                              </p>
-                            )}
-                        </TableCell>
-                        <TableCell className="font-mono text-xs text-muted-foreground">
-                          {user.email}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="outline" className="capitalize">
-                            {t.roles[user.role]}
-                          </Badge>
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant={
-                              user.status === "active"
-                                ? "success"
-                                : user.status === "suspended"
-                                  ? "destructive"
-                                  : "warning"
-                            }
-                          >
-                            {user.status === "active"
-                              ? adminT.common.active
-                              : adminT.common.suspended}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-end">
-                          <div className="flex flex-wrap items-center justify-end gap-1.5">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => setInspectedUser(user)}
+              <div className="rounded-md border border-border">
+                <Table>
+                  <TableHeader className="bg-[#065f46]/15 dark:bg-transparent">
+                    <TableRow className="border-border">
+                      <TableHead>{adminT.users.fullNameLabel}</TableHead>
+                      <TableHead>{adminT.users.emailLabel}</TableHead>
+                      <TableHead>{adminT.users.roleLabel}</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-end">
+                        {adminT.common.actions}
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredProfiles.map((user) => {
+                      const isSelf = user.id === data.currentAdminId;
+                      const isProtectedAdmin = user.role === "admin";
+                      return (
+                        <TableRow
+                          key={user.id}
+                          className="border-border hover:bg-muted/40"
+                        >
+                          <TableCell>
+                            <p className="font-medium text-foreground">
+                              {user.full_name || "—"}
+                            </p>
+                            {user.status === "suspended" &&
+                              user.suspension_reason && (
+                                <p className="mt-0.5 text-[11px] text-destructive">
+                                  Reason: {user.suspension_reason}
+                                </p>
+                              )}
+                          </TableCell>
+                          <TableCell className="font-mono text-xs text-muted-foreground">
+                            {user.email}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className="capitalize">
+                              {t.roles[user.role]}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            <Badge
+                              variant={
+                                user.status === "active"
+                                  ? "success"
+                                  : user.status === "suspended"
+                                    ? "destructive"
+                                    : "warning"
+                              }
                             >
-                              <ShieldCheck
-                                className="size-3.5"
-                                aria-hidden="true"
-                              />
-                              <span>View</span>
-                            </Button>
-                            {!isProtectedAdmin && (
-                              <>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() =>
-                                    handleSendPasswordReset(user.email)
-                                  }
-                                >
-                                  <KeyRound
-                                    className="size-3.5"
-                                    aria-hidden="true"
-                                  />
-                                  <span>Reset Password</span>
-                                </Button>
-                                {user.status === "suspended" ? (
+                              {user.status === "active"
+                                ? adminT.common.active
+                                : adminT.common.suspended}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-end">
+                            <div className="flex flex-wrap items-center justify-end gap-1.5">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setInspectedUser(user)}
+                              >
+                                <ShieldCheck
+                                  className="size-3.5"
+                                  aria-hidden="true"
+                                />
+                                <span>View</span>
+                              </Button>
+                              {!isProtectedAdmin && (
+                                <>
                                   <Button
-                                    variant="gold"
+                                    variant="ghost"
                                     size="sm"
-                                    disabled={busyUserId === user.id}
                                     onClick={() =>
-                                      void handleReactivateUser(user)
+                                      handleSendPasswordReset(user.email)
                                     }
                                   >
-                                    Reactivate
+                                    <KeyRound
+                                      className="size-3.5"
+                                      aria-hidden="true"
+                                    />
+                                    <span>Reset Password</span>
                                   </Button>
-                                ) : user.role === "teacher" ? (
+                                  {user.status === "suspended" ? (
+                                    <Button
+                                      variant="gold"
+                                      size="sm"
+                                      disabled={busyUserId === user.id}
+                                      onClick={() =>
+                                        void handleReactivateUser(user)
+                                      }
+                                    >
+                                      Reactivate
+                                    </Button>
+                                  ) : user.role === "teacher" ? (
+                                    <Button
+                                      variant="destructive"
+                                      size="sm"
+                                      disabled={busyUserId === user.id || isSelf}
+                                      onClick={() => {
+                                        setDeactivatingTeacher(user);
+                                        setDeactivationReason("");
+                                      }}
+                                    >
+                                      Suspend
+                                    </Button>
+                                  ) : (
+                                    <Button
+                                      variant="destructive"
+                                      size="sm"
+                                      disabled={busyUserId === user.id || isSelf}
+                                      onClick={() => {
+                                        setSuspendingUser(user);
+                                        setSuspensionReason("");
+                                      }}
+                                    >
+                                      Suspend
+                                    </Button>
+                                  )}
                                   <Button
-                                    variant="destructive"
+                                    variant="ghost"
                                     size="sm"
+                                    title="Delete account permanently"
                                     disabled={busyUserId === user.id || isSelf}
-                                    onClick={() => {
-                                      setDeactivatingTeacher(user);
-                                      setDeactivationReason("");
-                                    }}
+                                    onClick={() =>
+                                      void handleDeleteUserClick(user)
+                                    }
                                   >
-                                    Suspend
+                                    <Trash2 className="size-3.5 text-destructive" />
                                   </Button>
-                                ) : (
-                                  <Button
-                                    variant="destructive"
-                                    size="sm"
-                                    disabled={busyUserId === user.id || isSelf}
-                                    onClick={() => {
-                                      setSuspendingUser(user);
-                                      setSuspensionReason("");
-                                    }}
-                                  >
-                                    Suspend
-                                  </Button>
-                                )}
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  title="Delete account permanently"
-                                  disabled={busyUserId === user.id || isSelf}
-                                  onClick={() =>
-                                    void handleDeleteUserClick(user)
-                                  }
-                                >
-                                  <Trash2 className="size-3.5 text-destructive" />
-                                </Button>
-                              </>
-                            )}
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            )}
-
-            {/* Pagination */}
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>
-                {adminT.common.pageOf} {currentPage} / {totalPages} (
-                {filteredProfiles.length})
-              </span>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={currentPage <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                >
-                  {adminT.common.previous}
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={currentPage >= totalPages}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                >
-                  {adminT.common.next}
-                </Button>
+                                </>
+                              )}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
               </div>
-            </div>
+            )}
           </CardContent>
         </Card>
       ) : null}
