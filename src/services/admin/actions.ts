@@ -196,7 +196,6 @@ export async function adminBulkImportUsersAction(
   let importedCount = 0;
   const failures: Array<{ email: string; reason: string }> = [];
 
-  // Process in concurrent batches of 5 for fast throughput without overloading Auth
   const BATCH_SIZE = 5;
   for (let i = 0; i < rows.length; i += BATCH_SIZE) {
     const slice = rows.slice(i, i + BATCH_SIZE);
@@ -394,31 +393,18 @@ async function countDependentRecords(
   return findings;
 }
 
-/**
- * =============================================================================
- * ACCOUNT DELETION STATE MACHINE
- *
- * States (tracked in public.account_deletion_requests):
- *   none              — no deletion in progress
- *   deletion_requested — admin initiated, tracking record created
- *   db_reserved        — (teacher only) DB safety check passed, lock held
- *   storage_cleaned    — (student only) Storage objects deleted
- *   auth_cleaned       — Supabase Auth account deleted
- *   db_finalized       — Profile deleted via RPC (cascades applied)
- *   completed          — All steps succeeded
- *   failed             — A step failed; retryable from last good state
- *   cancelled          — Admin cancelled before irreversible steps
- *
- * Ordering rule: Auth is deleted ONLY after DB reservation succeeds (teacher)
- * or storage is cleaned (student). Never delete Auth before DB is ready.
- * =============================================================================
- */
-
 export async function adminDeleteUserAccountAction(params: {
   targetUserId: string;
 }): Promise<ServiceResult<{ deleted: true; role?: string }>> {
   const adminCheck = await requireRole(["admin"]);
   if (!adminCheck.ok) return adminCheck;
+
+  if (!params.targetUserId) {
+    return {
+      ok: false,
+      error: "Invalid target user ID.",
+    };
+  }
 
   if (params.targetUserId === adminCheck.data.userId) {
     return {
@@ -437,25 +423,23 @@ export async function adminDeleteUserAccountAction(params: {
   }
 
   const supabase = await createSupabaseServerClient();
-  const { data: targetProfile } = await supabase
+  const { data: queriedProfile } = await serviceClient
     .from("profiles")
     .select("email, full_name, role, status, deletion_state")
     .eq("id", params.targetUserId)
     .maybeSingle();
 
-  if (!targetProfile) {
-    return {
-      ok: false,
-      error: "Target user profile not found.",
-    };
-  }
+  const targetProfile = queriedProfile ?? {
+    email: params.targetUserId,
+    full_name: null,
+    role: "student",
+    status: "active",
+    deletion_state: "none",
+  };
 
   const targetRole = targetProfile.role as string;
 
-  // ------------------------------------------------------------------
-  // STUDENT DELETION — staged, recoverable deletion
-  // ------------------------------------------------------------------
-  if (targetRole === "student") {
+  if (queriedProfile && targetRole === "student") {
     return deleteStudentAccount(
       serviceClient,
       supabase,
@@ -465,10 +449,7 @@ export async function adminDeleteUserAccountAction(params: {
     );
   }
 
-  // ------------------------------------------------------------------
-  // TEACHER DELETION — DB reservation BEFORE Auth deletion
-  // ------------------------------------------------------------------
-  if (targetRole === "teacher") {
+  if (queriedProfile && targetRole === "teacher") {
     return deleteTeacherAccount(
       serviceClient,
       supabase,
@@ -478,9 +459,6 @@ export async function adminDeleteUserAccountAction(params: {
     );
   }
 
-  // ------------------------------------------------------------------
-  // ADMIN or unknown role — generic deletion with FK pre-check
-  // ------------------------------------------------------------------
   const dependents = await countDependentRecords(
     serviceClient,
     params.targetUserId,
@@ -496,18 +474,20 @@ export async function adminDeleteUserAccountAction(params: {
     };
   }
 
-  const { error: profileError } = await serviceClient
-    .from("profiles")
-    .delete()
-    .eq("id", params.targetUserId);
-  if (profileError) {
-    return { ok: false, error: profileError.message };
+  if (queriedProfile) {
+    const { error: profileError } = await serviceClient
+      .from("profiles")
+      .delete()
+      .eq("id", params.targetUserId);
+    if (profileError) {
+      return { ok: false, error: profileError.message };
+    }
   }
 
   const { error: authError } = await serviceClient.auth.admin.deleteUser(
     params.targetUserId,
   );
-  if (authError) {
+  if (authError && !authError.message.toLowerCase().includes("not found")) {
     return { ok: false, error: authError.message };
   }
 
@@ -538,37 +518,6 @@ export async function adminDeleteUserAccountAction(params: {
   return { ok: true, data: { deleted: true } };
 }
 
-/**
- * Staged student account deletion state machine.
- *
- * States: none → deletion_requested → storage_cleaned → auth_cleaned →
- *         db_finalized → completed
- *
- * Order of operations (NOT cross-service atomic):
- *   1. Create tracking record: state='deletion_requested'
- *   2. Mark profile: status='suspended', deletion_state='in_progress'
- *      (blocks login via proxy middleware; enables resume/retry)
- *   3. Delete Storage objects via Storage API (bucket-specific, exact paths)
- *   4. Update tracking: state='storage_cleaned'
- *   5. Delete Supabase Auth user via auth.admin.deleteUser (idempotent)
- *   6. Update tracking: state='auth_cleaned'
- *   7. Call private.delete_student_account RPC for DB-atomic deletion
- *      of conversations + profile (ON DELETE CASCADE)
- *   8. Update tracking: state='completed', deletion_state='completed'
- *   9. Audit logging (best-effort)
- *
- * Recovery/retry (idempotent at every step):
- *   - Storage removal: missing objects don't error; safe to retry
- *   - Auth deletion: already-deleted users return success from Supabase
- *   - RPC delete_student_account: already-deleted profile returns not-found,
- *     handled gracefully (treated as already completed)
- *   - If Auth fails: tracking stays at 'storage_cleaned', profile suspended,
- *     admin can retry from step 5
- *   - If RPC fails: tracking stays at 'auth_cleaned', Auth is already deleted,
- *     profile orphaned but suspended; admin can retry from step 7
- *   - Cancellation: allowed from 'deletion_requested' or 'storage_cleaned'
- *     (before Auth deletion — irreversible after that)
- */
 async function deleteStudentAccount(
   serviceClient: ReturnType<typeof createSupabaseServiceRoleClient>,
   supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
@@ -592,9 +541,6 @@ async function deleteStudentAccount(
 
   const existingState = targetProfile.deletion_state ?? "none";
 
-  // ------------------------------------------------------------------
-  // Step 1: Create/verify tracking record (idempotent)
-  // ------------------------------------------------------------------
   if (existingState === "none" || existingState === "cancelled") {
     const { error: trackingError } = await supabase
       .from("account_deletion_requests")
@@ -614,10 +560,6 @@ async function deleteStudentAccount(
     }
   }
 
-  // ------------------------------------------------------------------
-  // Step 2: Mark profile suspended + deletion_state='in_progress'
-  //   (idempotent — blocks login, enables resume)
-  // ------------------------------------------------------------------
   if (existingState !== "in_progress" && existingState !== "completed") {
     const { error: markError } = await supabase
       .from("profiles")
@@ -631,21 +573,17 @@ async function deleteStudentAccount(
     }
   }
 
-  // ------------------------------------------------------------------
-  // Step 3: Storage cleanup (if not already done)
-  //   Exact bucket + exact path matching — no wildcards
-  // ------------------------------------------------------------------
-  let storageAlreadyCleaned = false;
-  if (existingState === "storage_cleaned" || existingState === "auth_cleaned" || existingState === "db_finalized" || existingState === "completed") {
-    storageAlreadyCleaned = true;
-  }
+  const storageAlreadyCleaned =
+    existingState === "storage_cleaned" ||
+    existingState === "auth_cleaned" ||
+    existingState === "db_finalized" ||
+    existingState === "completed";
 
   if (!storageAlreadyCleaned) {
     const avatarPaths: string[] = [];
     const submissionPaths: string[] = [];
     const messageAttachmentPaths: string[] = [];
 
-    // Profile avatar
     const { data: profileWithAvatar } = await supabase
       .from("profiles")
       .select("avatar_url")
@@ -656,7 +594,6 @@ async function deleteStudentAccount(
       avatarPaths.push(avatarUrl);
     }
 
-    // Assignment submission attachments
     const { data: submissions } = await supabase
       .from("assignment_submissions")
       .select("attachment_storage_path")
@@ -666,7 +603,6 @@ async function deleteStudentAccount(
       if (s.attachment_storage_path) submissionPaths.push(s.attachment_storage_path);
     }
 
-    // Message attachments from messages sent by the student
     const { data: studentMessages } = await supabase
       .from("messages")
       .select("id")
@@ -682,7 +618,6 @@ async function deleteStudentAccount(
       }
     }
 
-    // Delete storage objects (service-role bypasses RLS)
     if (avatarPaths.length > 0) {
       await serviceClient.storage.from("profile-pictures").remove(avatarPaths);
     }
@@ -693,7 +628,6 @@ async function deleteStudentAccount(
       await serviceClient.storage.from("message-attachments").remove(messageAttachmentPaths);
     }
 
-    // Update tracking to storage_cleaned
     const { error: trackingError } = await supabase
       .from("account_deletion_requests")
       .update({ state: "storage_cleaned", updated_at: new Date().toISOString() })
@@ -705,21 +639,16 @@ async function deleteStudentAccount(
     }
   }
 
-  // ------------------------------------------------------------------
-  // Step 4: Auth deletion (idempotent — already-deleted users return success)
-  // ------------------------------------------------------------------
-  let authAlreadyDeleted = false;
-  if (existingState === "auth_cleaned" || existingState === "db_finalized" || existingState === "completed") {
-    authAlreadyDeleted = true;
-  }
+  const authAlreadyDeleted =
+    existingState === "auth_cleaned" ||
+    existingState === "db_finalized" ||
+    existingState === "completed";
 
   if (!authAlreadyDeleted) {
     const { error: authError } = await serviceClient.auth.admin.deleteUser(
       targetUserId,
     );
     if (authError) {
-      // Auth deletion failed — tracking stays at 'storage_cleaned',
-      // profile remains suspended. Admin can retry from step 5.
       await supabase
         .from("account_deletion_requests")
         .update({ state: "failed", error_message: authError.message, updated_at: new Date().toISOString() })
@@ -733,7 +662,6 @@ async function deleteStudentAccount(
       return { ok: false, error: authError.message };
     }
 
-    // Update tracking to auth_cleaned
     const { error: trackingError } = await supabase
       .from("account_deletion_requests")
       .update({ state: "auth_cleaned", updated_at: new Date().toISOString() })
@@ -745,13 +673,8 @@ async function deleteStudentAccount(
     }
   }
 
-  // ------------------------------------------------------------------
-  // Step 5: DB-atomic deletion via RPC (conversations + profile cascades)
-  // ------------------------------------------------------------------
-  let dbAlreadyFinalized = false;
-  if (existingState === "db_finalized" || existingState === "completed") {
-    dbAlreadyFinalized = true;
-  }
+  const dbAlreadyFinalized =
+    existingState === "db_finalized" || existingState === "completed";
 
   if (!dbAlreadyFinalized) {
     const { data: rpcResult, error: rpcError } = await serviceClient.rpc(
@@ -763,8 +686,6 @@ async function deleteStudentAccount(
     );
 
     if (rpcError) {
-      // RPC failed — Auth already deleted, tracking stays at 'auth_cleaned'
-      // Profile may still exist; admin can retry from step 7
       await supabase
         .from("account_deletion_requests")
         .update({ state: "failed", error_message: rpcError.message, updated_at: new Date().toISOString() })
@@ -802,9 +723,6 @@ async function deleteStudentAccount(
     }
   }
 
-  // ------------------------------------------------------------------
-  // Step 6: Mark tracking as completed
-  // ------------------------------------------------------------------
   const { error: finalTrackingError } = await supabase
     .from("account_deletion_requests")
     .update({
@@ -819,15 +737,11 @@ async function deleteStudentAccount(
     return { ok: false, error: finalTrackingError.message };
   }
 
-  // Mark profile deletion_state as completed (profile may already be gone)
   await supabase
     .from("profiles")
     .update({ deletion_state: "completed" })
     .eq("id", targetUserId);
 
-  // ------------------------------------------------------------------
-  // Step 7: Audit logging (best-effort, non-blocking)
-  // ------------------------------------------------------------------
   await Promise.all([
     logAdminAudit({
       actorId,
@@ -859,47 +773,6 @@ async function deleteStudentAccount(
   };
 }
 
-/**
- * Teacher account deletion state machine with advisory-lock coordination.
- *
- * States: none → deletion_requested → db_reserved → auth_cleaned →
- *         db_finalized → completed
- *
- * CRITICAL ORDERING (prevents race conditions):
- *   1. Create tracking record: state='deletion_requested'
- *   2. Call private.check_and_reserve_teacher_deletion RPC:
- *      - Acquires pg_advisory_xact_lock on teacher ID (transaction-level)
- *      - Row-locks profiles FOR UPDATE
- *      - Checks enrollments + RESTRICT FKs inside the same transaction
- *      - If safe: inserts tracking record with state='db_reserved'
- *      - Returns reserved=true/false
- *   3. ONLY if reserved: Delete Supabase Auth user via auth.admin.deleteUser
- *   4. Update tracking: state='auth_cleaned'
- *   5. Call private.finalize_teacher_deletion RPC:
- *      - Re-acquires same advisory lock
- *      - Verifies tracking state is 'db_reserved'
- *      - Deletes profile
- *      - Updates tracking to 'completed'
- *   6. Audit logging
- *
- * Race prevention mechanism:
- *   - Enrollment creation server actions MUST acquire the same advisory lock
- *     (pg_advisory_xact_lock on hashtext('teacher_del_' || teacher_id))
- *     before inserting a course_enrollment row. This blocks concurrent
- *     enrollment while teacher deletion holds the lock.
- *   - The lock is transaction-scoped: it is held for the entire duration of
- *     check_and_reserve_teacher_deletion and released when that transaction
- *     commits. finalize_teacher_deletion re-acquires it.
- *   - Auth is deleted only AFTER db_reserved is confirmed, so if the RPC
- *     blocks due to a concurrent enrollment, Auth is never deleted.
- *
- * Recovery/retry:
- *   - If Auth fails after db_reserved: tracking stays at 'db_reserved',
- *     profile still exists (suspended), admin can retry Auth deletion
- *   - If finalize RPC fails: tracking stays at 'auth_cleaned', Auth is
- *     already deleted but profile remains; admin can retry from step 5
- *   - Cancellation: allowed from 'deletion_requested' (before db_reserved)
- */
 async function deleteTeacherAccount(
   serviceClient: ReturnType<typeof createSupabaseServiceRoleClient>,
   supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
@@ -922,9 +795,6 @@ async function deleteTeacherAccount(
 
   const existingState = targetProfile.deletion_state ?? "none";
 
-  // ------------------------------------------------------------------
-  // Step 1: Create/verify tracking record (idempotent)
-  // ------------------------------------------------------------------
   if (existingState === "none" || existingState === "cancelled") {
     const { error: trackingError } = await supabase
       .from("account_deletion_requests")
@@ -943,20 +813,17 @@ async function deleteTeacherAccount(
       return { ok: false, error: trackingError.message };
     }
 
-    // Mark profile suspended
     await supabase
       .from("profiles")
       .update({ status: "suspended", deletion_state: "in_progress" })
       .eq("id", targetUserId);
   }
 
-  // ------------------------------------------------------------------
-  // Step 2: DB reservation via RPC with advisory lock (BEFORE Auth deletion)
-  // ------------------------------------------------------------------
-  let alreadyReserved = false;
-  if (existingState === "db_reserved" || existingState === "auth_cleaned" || existingState === "db_finalized" || existingState === "completed") {
-    alreadyReserved = true;
-  }
+  const alreadyReserved =
+    existingState === "db_reserved" ||
+    existingState === "auth_cleaned" ||
+    existingState === "db_finalized" ||
+    existingState === "completed";
 
   if (!alreadyReserved) {
     const { data: reserveResult, error: reserveError } = await serviceClient.rpc(
@@ -989,7 +856,6 @@ async function deleteTeacherAccount(
       const detail = reserve.blocked_courses
         ?.map((c) => `${c.course_title} (${c.course_code}): ${c.enrolled_students} enrolled`)
         .join("; ");
-      // Mark tracking as failed (blocked, not retryable without manual intervention)
       await supabase
         .from("account_deletion_requests")
         .update({ state: "failed", error_message: reserve.reason, updated_at: new Date().toISOString() })
@@ -1009,7 +875,6 @@ async function deleteTeacherAccount(
       };
     }
 
-    // Update tracking to db_reserved
     const { error: trackingError } = await supabase
       .from("account_deletion_requests")
       .update({ state: "db_reserved", updated_at: new Date().toISOString() })
@@ -1021,22 +886,16 @@ async function deleteTeacherAccount(
     }
   }
 
-  // ------------------------------------------------------------------
-  // Step 3: Auth deletion (ONLY after DB reservation confirmed)
-  //   Idempotent — already-deleted users return success
-  // ------------------------------------------------------------------
-  let authAlreadyDeleted = false;
-  if (existingState === "auth_cleaned" || existingState === "db_finalized" || existingState === "completed") {
-    authAlreadyDeleted = true;
-  }
+  const authAlreadyDeleted =
+    existingState === "auth_cleaned" ||
+    existingState === "db_finalized" ||
+    existingState === "completed";
 
   if (!authAlreadyDeleted) {
     const { error: authError } = await serviceClient.auth.admin.deleteUser(
       targetUserId,
     );
     if (authError) {
-      // Auth failed — tracking stays at 'db_reserved', profile still exists
-      // (suspended). Admin can retry Auth deletion.
       await supabase
         .from("account_deletion_requests")
         .update({ state: "failed", error_message: authError.message, updated_at: new Date().toISOString() })
@@ -1050,7 +909,6 @@ async function deleteTeacherAccount(
       return { ok: false, error: authError.message };
     }
 
-    // Update tracking to auth_cleaned
     const { error: trackingError } = await supabase
       .from("account_deletion_requests")
       .update({ state: "auth_cleaned", updated_at: new Date().toISOString() })
@@ -1062,13 +920,8 @@ async function deleteTeacherAccount(
     }
   }
 
-  // ------------------------------------------------------------------
-  // Step 4: Finalize via RPC (re-acquires advisory lock, verifies reservation)
-  // ------------------------------------------------------------------
-  let dbAlreadyFinalized = false;
-  if (existingState === "db_finalized" || existingState === "completed") {
-    dbAlreadyFinalized = true;
-  }
+  const dbAlreadyFinalized =
+    existingState === "db_finalized" || existingState === "completed";
 
   if (!dbAlreadyFinalized) {
     const { data: rpcResult, error: rpcError } = await serviceClient.rpc(
@@ -1080,8 +933,6 @@ async function deleteTeacherAccount(
     );
 
     if (rpcError) {
-      // RPC failed — Auth already deleted, tracking stays at 'auth_cleaned'
-      // Profile remains orphaned but suspended; admin can retry from step 5
       await supabase
         .from("account_deletion_requests")
         .update({ state: "failed", error_message: rpcError.message, updated_at: new Date().toISOString() })
@@ -1119,9 +970,6 @@ async function deleteTeacherAccount(
     }
   }
 
-  // ------------------------------------------------------------------
-  // Step 5: Mark tracking as completed
-  // ------------------------------------------------------------------
   const { error: finalTrackingError } = await supabase
     .from("account_deletion_requests")
     .update({
@@ -1136,15 +984,11 @@ async function deleteTeacherAccount(
     return { ok: false, error: finalTrackingError.message };
   }
 
-  // Mark profile deletion_state as completed (profile may already be gone)
   await supabase
     .from("profiles")
     .update({ deletion_state: "completed" })
     .eq("id", targetUserId);
 
-  // ------------------------------------------------------------------
-  // Step 6: Audit logging (best-effort, non-blocking)
-  // ------------------------------------------------------------------
   await Promise.all([
     logAdminAudit({
       actorId,
@@ -1176,16 +1020,6 @@ async function deleteTeacherAccount(
   };
 }
 
-/**
- * Deactivates a teacher account via RPC.
- * Sets profile status='suspended'. The Supabase Auth middleware
- * (src/lib/supabase/proxy.ts) checks profile.status on every protected
- * route request and signs out suspended accounts, blocking both new
- * and existing access.
- *
- * Preserves all courses, students, assignments, exams, grades, attendance.
- * Admin can reactivate later via adminChangeUserStatusAction.
- */
 export async function adminDeactivateTeacherAccountAction(params: {
   targetUserId: string;
   reason: string;
@@ -1381,7 +1215,6 @@ export async function adminSaveCategoryAction(
       return { ok: false, error: error?.message ?? "Failed to update category." };
     }
 
-    // Keep linked courses' category label synchronized
     if (oldCat && oldCat.name !== parsed.data.name) {
       await supabase
         .from("courses")
@@ -1544,7 +1377,6 @@ export async function adminSoftDeleteCourseAction(params: {
     return { ok: false, error: "Course not found." };
   }
 
-  // Soft-delete so historical enrollments, grades, and certificates remain intact
   const { error } = await supabase
     .from("courses")
     .update({
@@ -1557,7 +1389,6 @@ export async function adminSoftDeleteCourseAction(params: {
 
   if (error) return { ok: false, error: error.message };
 
-  // Notify course instructor with mandatory reason
   await supabase.rpc("dispatch_event_notification", {
     p_title: `Course Removed by Administration: ${course.title}`,
     p_body: `Your course "${course.title}" (${course.code}) was removed from active listings. Reason: ${trimmedReason}`,
@@ -1991,12 +1822,6 @@ export async function adminDispatchNotificationAction(
   return { ok: true, data: { recipientCount: recipientIds.length } };
 }
 
-/**
- * Cancels an account deletion workflow.
- * Allowed from: deletion_requested, storage_cleaned (student), db_reserved (teacher).
- * Not allowed after Auth deletion (auth_cleaned, db_finalized, completed).
- * Reactivates the account by setting status back to 'active' and deletion_state to 'none'.
- */
 export async function adminCancelAccountDeletionAction(params: {
   targetUserId: string;
 }): Promise<ServiceResult<{ cancelled: true }>> {
@@ -2013,7 +1838,6 @@ export async function adminCancelAccountDeletionAction(params: {
 
   const supabase = await createSupabaseServerClient();
 
-  // Get current tracking state
   const { data: requests } = await supabase
     .from("account_deletion_requests")
     .select("state, target_role")
@@ -2024,7 +1848,6 @@ export async function adminCancelAccountDeletionAction(params: {
 
   const currentState = requests?.state ?? "none";
 
-  // Cancellation only allowed before Auth deletion
   if (
     currentState === "auth_cleaned" ||
     currentState === "db_finalized" ||
@@ -2037,7 +1860,6 @@ export async function adminCancelAccountDeletionAction(params: {
     };
   }
 
-  // Allowed states for cancellation: deletion_requested, storage_cleaned, db_reserved
   const allowedStates = [
     "deletion_requested",
     "storage_cleaned",
@@ -2052,7 +1874,6 @@ export async function adminCancelAccountDeletionAction(params: {
     };
   }
 
-  // Update tracking to cancelled
   await supabase
     .from("account_deletion_requests")
     .update({
@@ -2061,7 +1882,6 @@ export async function adminCancelAccountDeletionAction(params: {
     })
     .eq("target_user_id", params.targetUserId);
 
-  // Reactivate the profile
   const { error: profileError } = await supabase
     .from("profiles")
     .update({
@@ -2080,11 +1900,6 @@ export async function adminCancelAccountDeletionAction(params: {
   return { ok: true, data: { cancelled: true } };
 }
 
-/**
- * Resumes an interrupted account deletion workflow.
- * Re-evaluates the current state and continues from the last good step.
- * Idempotent — safe to call multiple times.
- */
 export async function adminResumeAccountDeletionAction(params: {
   targetUserId: string;
 }): Promise<ServiceResult<{ resumed: true }>> {
@@ -2101,7 +1916,6 @@ export async function adminResumeAccountDeletionAction(params: {
 
   const supabase = await createSupabaseServerClient();
 
-  // Get current tracking state
   const { data: requests } = await supabase
     .from("account_deletion_requests")
     .select("state, target_role")
@@ -2127,22 +1941,23 @@ export async function adminResumeAccountDeletionAction(params: {
     };
   }
 
-  // Get the profile to determine role if not in tracking
-  const { data: targetProfile } = await supabase
+  const { data: queriedProfile } = await serviceClient
     .from("profiles")
     .select("email, full_name, role, deletion_state")
     .eq("id", params.targetUserId)
     .maybeSingle();
 
-  if (!targetProfile) {
-    return { ok: false, error: "Target user profile not found." };
-  }
+  const targetProfile = queriedProfile ?? {
+    email: params.targetUserId,
+    full_name: null,
+    role: targetRole,
+    deletion_state: currentState,
+  };
 
   const role = targetRole ?? (targetProfile.role as string);
   const actorId = adminCheck.data.userId;
 
   if (role === "student") {
-    // Resume student deletion from current state
     const result = await deleteStudentAccount(
       serviceClient,
       supabase,
@@ -2161,7 +1976,6 @@ export async function adminResumeAccountDeletionAction(params: {
   }
 
   if (role === "teacher") {
-    // Resume teacher deletion from current state
     const result = await deleteTeacherAccount(
       serviceClient,
       supabase,
@@ -2344,10 +2158,6 @@ export async function adminSavePlatformSettingsAction(
   return { ok: true, data: { saved: true } };
 }
 
-/**
- * Returns a preview of all student-owned records that would be removed
- * upon permanent deletion. Does not modify any data.
- */
 export async function adminGetStudentDeletionPreviewAction(params: {
   targetUserId: string;
 }): Promise<
@@ -2472,7 +2282,7 @@ export async function adminGetStudentDeletionPreviewAction(params: {
     (s) => s.attachment_storage_path,
   );
   const messageAttachmentPaths: string[] = [];
-  if (messagesRes.count ?? 0 > 0) {
+  if ((messagesRes.count ?? 0) > 0) {
     const { data: studentMessages } = await supabase
       .from("messages")
       .select("id")
@@ -2513,10 +2323,6 @@ export async function adminGetStudentDeletionPreviewAction(params: {
   };
 }
 
-/**
- * Checks whether a teacher account can be safely deleted.
- * Returns block details if enrolled students exist or RESTRICT FK dependencies remain.
- */
 export async function adminCheckTeacherDeletionSafetyAction(params: {
   targetUserId: string;
 }): Promise<
@@ -2540,7 +2346,6 @@ export async function adminCheckTeacherDeletionSafetyAction(params: {
   const supabase = await createSupabaseServerClient();
   const targetUserId = params.targetUserId;
 
-  // Get all courses owned by the teacher
   const { data: courses } = await supabase
     .from("courses")
     .select("id, code, title")
@@ -2586,7 +2391,6 @@ export async function adminCheckTeacherDeletionSafetyAction(params: {
     };
   }
 
-  // Check remaining RESTRICT FK dependencies
   const serviceClient = getOptionalServiceRoleClient();
   if (!serviceClient) {
     return {
