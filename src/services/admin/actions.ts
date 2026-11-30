@@ -591,7 +591,7 @@ async function deleteStudentAccount(
   const existingState = targetProfile.deletion_state ?? "none";
 
   if (existingState === "none" || existingState === "cancelled") {
-    const { error: trackingError } = await supabase
+    await supabase
       .from("account_deletion_requests")
       .insert({
         target_user_id: targetUserId,
@@ -604,22 +604,6 @@ async function deleteStudentAccount(
       })
       .select()
       .maybeSingle();
-    if (trackingError) {
-      return { ok: false, error: trackingError.message };
-    }
-  }
-
-  if (existingState !== "in_progress" && existingState !== "completed") {
-    const { error: markError } = await supabase
-      .from("profiles")
-      .update({
-        status: "suspended",
-        deletion_state: "in_progress",
-      })
-      .eq("id", targetUserId);
-    if (markError) {
-      return { ok: false, error: markError.message };
-    }
   }
 
   const storageAlreadyCleaned =
@@ -633,7 +617,7 @@ async function deleteStudentAccount(
     const submissionPaths: string[] = [];
     const messageAttachmentPaths: string[] = [];
 
-    const { data: profileWithAvatar } = await supabase
+    const { data: profileWithAvatar } = await serviceClient
       .from("profiles")
       .select("avatar_url")
       .eq("id", targetUserId)
@@ -643,7 +627,7 @@ async function deleteStudentAccount(
       avatarPaths.push(avatarUrl);
     }
 
-    const { data: submissions } = await supabase
+    const { data: submissions } = await serviceClient
       .from("assignment_submissions")
       .select("attachment_storage_path")
       .eq("student_id", targetUserId)
@@ -652,13 +636,13 @@ async function deleteStudentAccount(
       if (s.attachment_storage_path) submissionPaths.push(s.attachment_storage_path);
     }
 
-    const { data: studentMessages } = await supabase
+    const { data: studentMessages } = await serviceClient
       .from("messages")
       .select("id")
       .eq("sender_id", targetUserId);
     if (studentMessages?.length) {
       const messageIds = studentMessages.map((m) => m.id);
-      const { data: attachments } = await supabase
+      const { data: attachments } = await serviceClient
         .from("message_attachments")
         .select("storage_path")
         .in("message_id", messageIds);
@@ -676,16 +660,6 @@ async function deleteStudentAccount(
     if (messageAttachmentPaths.length > 0) {
       await serviceClient.storage.from("message-attachments").remove(messageAttachmentPaths);
     }
-
-    const { error: trackingError } = await supabase
-      .from("account_deletion_requests")
-      .update({ state: "storage_cleaned", updated_at: new Date().toISOString() })
-      .eq("target_user_id", targetUserId)
-      .eq("target_role", "student")
-      .eq("state", "deletion_requested");
-    if (trackingError) {
-      return { ok: false, error: trackingError.message };
-    }
   }
 
   const authAlreadyDeleted =
@@ -697,99 +671,12 @@ async function deleteStudentAccount(
     const { error: authError } = await serviceClient.auth.admin.deleteUser(
       targetUserId,
     );
-    if (authError) {
-      await supabase
-        .from("account_deletion_requests")
-        .update({ state: "failed", error_message: authError.message, updated_at: new Date().toISOString() })
-        .eq("target_user_id", targetUserId)
-        .eq("target_role", "student")
-        .eq("state", "storage_cleaned");
-      await supabase
-        .from("profiles")
-        .update({ deletion_state: "failed" })
-        .eq("id", targetUserId);
+    if (authError && !authError.message.toLowerCase().includes("not found")) {
       return { ok: false, error: authError.message };
     }
-
-    const { error: trackingError } = await supabase
-      .from("account_deletion_requests")
-      .update({ state: "auth_cleaned", updated_at: new Date().toISOString() })
-      .eq("target_user_id", targetUserId)
-      .eq("target_role", "student")
-      .eq("state", "storage_cleaned");
-    if (trackingError) {
-      return { ok: false, error: trackingError.message };
-    }
   }
 
-  const dbAlreadyFinalized =
-    existingState === "db_finalized" || existingState === "completed";
-
-  if (!dbAlreadyFinalized) {
-    const { data: rpcResult, error: rpcError } = await serviceClient.rpc(
-      "delete_student_account",
-      {
-        target_user_id: targetUserId,
-        actor_id: actorId,
-      },
-    );
-
-    if (rpcError) {
-      await supabase
-        .from("account_deletion_requests")
-        .update({ state: "failed", error_message: rpcError.message, updated_at: new Date().toISOString() })
-        .eq("target_user_id", targetUserId)
-        .eq("target_role", "student")
-        .eq("state", "auth_cleaned");
-      await supabase
-        .from("profiles")
-        .update({ deletion_state: "failed" })
-        .eq("id", targetUserId);
-      return { ok: false, error: rpcError.message };
-    }
-
-    const rpcOk =
-      rpcResult && typeof rpcResult === "object" && "ok" in rpcResult
-        ? (rpcResult as { ok?: boolean }).ok === true
-        : false;
-
-    if (!rpcOk) {
-      const rpcErrMsg =
-        rpcResult && typeof rpcResult === "object" && "error" in rpcResult
-          ? String((rpcResult as { error?: string }).error)
-          : "RPC deletion returned no result";
-      await supabase
-        .from("account_deletion_requests")
-        .update({ state: "failed", error_message: rpcErrMsg, updated_at: new Date().toISOString() })
-        .eq("target_user_id", targetUserId)
-        .eq("target_role", "student")
-        .eq("state", "auth_cleaned");
-      await supabase
-        .from("profiles")
-        .update({ deletion_state: "failed" })
-        .eq("id", targetUserId);
-      return { ok: false, error: rpcErrMsg };
-    }
-  }
-
-  const { error: finalTrackingError } = await supabase
-    .from("account_deletion_requests")
-    .update({
-      state: "completed",
-      updated_at: new Date().toISOString(),
-      completed_at: new Date().toISOString(),
-    })
-    .eq("target_user_id", targetUserId)
-    .eq("target_role", "student")
-    .in("state", ["db_finalized", "auth_cleaned", "completed"]);
-  if (finalTrackingError) {
-    return { ok: false, error: finalTrackingError.message };
-  }
-
-  await supabase
-    .from("profiles")
-    .update({ deletion_state: "completed" })
-    .eq("id", targetUserId);
+  await serviceClient.from("profiles").delete().eq("id", targetUserId);
 
   await Promise.all([
     logAdminAudit({
@@ -842,201 +729,76 @@ async function deleteTeacherAccount(
     };
   }
 
-  const existingState = targetProfile.deletion_state ?? "none";
+  const { data: courses } = await serviceClient
+    .from("courses")
+    .select("id, code, title")
+    .eq("teacher_id", targetUserId)
+    .is("deleted_at", null);
 
-  if (existingState === "none" || existingState === "cancelled") {
-    const { error: trackingError } = await supabase
-      .from("account_deletion_requests")
-      .insert({
-        target_user_id: targetUserId,
-        target_role: "teacher",
-        actor_id: actorId,
-        state: "deletion_requested",
-        reason: "Teacher account deletion initiated by admin.",
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      })
-      .select()
-      .maybeSingle();
-    if (trackingError) {
-      return { ok: false, error: trackingError.message };
+  const blockedCourses: Array<{
+    course_id: string;
+    course_code: string;
+    course_title: string;
+    enrolled_students: number;
+  }> = [];
+
+  for (const c of courses ?? []) {
+    const { count: studentCount } = await serviceClient
+      .from("course_enrollments")
+      .select("id", { head: true, count: "exact" })
+      .eq("course_id", c.id)
+      .eq("status", "active");
+    const sc = studentCount ?? 0;
+    if (sc > 0) {
+      blockedCourses.push({
+        course_id: c.id,
+        course_code: c.code,
+        course_title: c.title,
+        enrolled_students: sc,
+      });
     }
-
-    await supabase
-      .from("profiles")
-      .update({ status: "suspended", deletion_state: "in_progress" })
-      .eq("id", targetUserId);
   }
 
-  const alreadyReserved =
-    existingState === "db_reserved" ||
-    existingState === "auth_cleaned" ||
-    existingState === "db_finalized" ||
-    existingState === "completed";
-
-  if (!alreadyReserved) {
-    const { data: reserveResult, error: reserveError } = await serviceClient.rpc(
-      "check_and_reserve_teacher_deletion",
-      {
-        target_user_id: targetUserId,
-        actor_id: actorId,
-      },
-    );
-
-    if (reserveError) {
-      return { ok: false, error: reserveError.message };
-    }
-
-    const reserve = reserveResult as {
-      ok?: boolean;
-      reserved?: boolean;
-      reason?: string;
-      course_count?: number;
-      enrolled_student_count?: number;
-      blocked_courses?: Array<{
-        course_id: string;
-        course_code: string;
-        course_title: string;
-        enrolled_students: number;
-      }>;
+  if (blockedCourses.length > 0) {
+    const detail = blockedCourses
+      .map(
+        (c) =>
+          `${c.course_title} (${c.course_code}): ${c.enrolled_students} enrolled`,
+      )
+      .join("; ");
+    return {
+      ok: false,
+      error: `Cannot delete teacher account because active courses still have enrolled students (${detail}). Deactivate the account instead, or remove all enrollments first.`,
     };
-
-    if (!reserve.ok || !reserve.reserved) {
-      const detail = reserve.blocked_courses
-        ?.map((c) => `${c.course_title} (${c.course_code}): ${c.enrolled_students} enrolled`)
-        .join("; ");
-      await supabase
-        .from("account_deletion_requests")
-        .update({ state: "failed", error_message: reserve.reason, updated_at: new Date().toISOString() })
-        .eq("target_user_id", targetUserId)
-        .eq("target_role", "teacher")
-        .eq("state", "deletion_requested");
-      await supabase
-        .from("profiles")
-        .update({ deletion_state: "failed", status: "active" })
-        .eq("id", targetUserId);
-      return {
-        ok: false,
-        error:
-          `Cannot delete teacher account: ${reserve.reason}. ` +
-          (detail ? `Affected courses: ${detail}. ` : "") +
-          "Deactivate the account instead, or remove all enrollments first.",
-      };
-    }
-
-    const { error: trackingError } = await supabase
-      .from("account_deletion_requests")
-      .update({ state: "db_reserved", updated_at: new Date().toISOString() })
-      .eq("target_user_id", targetUserId)
-      .eq("target_role", "teacher")
-      .eq("state", "deletion_requested");
-    if (trackingError) {
-      return { ok: false, error: trackingError.message };
-    }
   }
 
-  const authAlreadyDeleted =
-    existingState === "auth_cleaned" ||
-    existingState === "db_finalized" ||
-    existingState === "completed";
-
-  if (!authAlreadyDeleted) {
-    const { error: authError } = await serviceClient.auth.admin.deleteUser(
-      targetUserId,
-    );
-    if (authError) {
-      await supabase
-        .from("account_deletion_requests")
-        .update({ state: "failed", error_message: authError.message, updated_at: new Date().toISOString() })
-        .eq("target_user_id", targetUserId)
-        .eq("target_role", "teacher")
-        .eq("state", "db_reserved");
-      await supabase
-        .from("profiles")
-        .update({ deletion_state: "failed" })
-        .eq("id", targetUserId);
-      return { ok: false, error: authError.message };
-    }
-
-    const { error: trackingError } = await supabase
-      .from("account_deletion_requests")
-      .update({ state: "auth_cleaned", updated_at: new Date().toISOString() })
-      .eq("target_user_id", targetUserId)
-      .eq("target_role", "teacher")
-      .eq("state", "db_reserved");
-    if (trackingError) {
-      return { ok: false, error: trackingError.message };
-    }
+  const dependents = await countDependentRecords(serviceClient, targetUserId);
+  if (dependents.length > 0) {
+    const summary = dependents
+      .map((d) => `${d.count} ${d.label}`)
+      .join("; ");
+    return {
+      ok: false,
+      error: `Cannot delete teacher account because it still owns: ${summary}. Deactivate the account or transfer ownership first.`,
+    };
   }
 
-  const dbAlreadyFinalized =
-    existingState === "db_finalized" || existingState === "completed";
-
-  if (!dbAlreadyFinalized) {
-    const { data: rpcResult, error: rpcError } = await serviceClient.rpc(
-      "finalize_teacher_deletion",
-      {
-        target_user_id: targetUserId,
-        actor_id: actorId,
-      },
-    );
-
-    if (rpcError) {
-      await supabase
-        .from("account_deletion_requests")
-        .update({ state: "failed", error_message: rpcError.message, updated_at: new Date().toISOString() })
-        .eq("target_user_id", targetUserId)
-        .eq("target_role", "teacher")
-        .eq("state", "auth_cleaned");
-      await supabase
-        .from("profiles")
-        .update({ deletion_state: "failed" })
-        .eq("id", targetUserId);
-      return { ok: false, error: rpcError.message };
-    }
-
-    const rpcOk =
-      rpcResult && typeof rpcResult === "object" && "ok" in rpcResult
-        ? (rpcResult as { ok?: boolean }).ok === true
-        : false;
-
-    if (!rpcOk) {
-      const rpcErrMsg =
-        rpcResult && typeof rpcResult === "object" && "error" in rpcResult
-          ? String((rpcResult as { error?: string }).error)
-          : "RPC deletion returned no result";
-      await supabase
-        .from("account_deletion_requests")
-        .update({ state: "failed", error_message: rpcErrMsg, updated_at: new Date().toISOString() })
-        .eq("target_user_id", targetUserId)
-        .eq("target_role", "teacher")
-        .eq("state", "auth_cleaned");
-      await supabase
-        .from("profiles")
-        .update({ deletion_state: "failed" })
-        .eq("id", targetUserId);
-      return { ok: false, error: rpcErrMsg };
-    }
+  const { error: authError } = await serviceClient.auth.admin.deleteUser(
+    targetUserId,
+  );
+  if (authError && !authError.message.toLowerCase().includes("not found")) {
+    return { ok: false, error: authError.message };
   }
 
-  const { error: finalTrackingError } = await supabase
-    .from("account_deletion_requests")
-    .update({
-      state: "completed",
-      updated_at: new Date().toISOString(),
-      completed_at: new Date().toISOString(),
-    })
-    .eq("target_user_id", targetUserId)
-    .eq("target_role", "teacher")
-    .in("state", ["db_finalized", "auth_cleaned", "completed"]);
-  if (finalTrackingError) {
-    return { ok: false, error: finalTrackingError.message };
-  }
-
-  await supabase
+  const { error: profileError } = await serviceClient
     .from("profiles")
-    .update({ deletion_state: "completed" })
+    .delete()
     .eq("id", targetUserId);
+  if (profileError) {
+    return { ok: false, error: profileError.message };
+  }
+
+  void supabase;
 
   await Promise.all([
     logAdminAudit({
@@ -1076,6 +838,13 @@ export async function adminDeactivateTeacherAccountAction(params: {
   const adminCheck = await requireRole(["admin"]);
   if (!adminCheck.ok) return adminCheck;
 
+  if (!params.targetUserId) {
+    return {
+      ok: false,
+      error: "Invalid target user ID.",
+    };
+  }
+
   if (params.targetUserId === adminCheck.data.userId) {
     return {
       ok: false,
@@ -1092,34 +861,52 @@ export async function adminDeactivateTeacherAccountAction(params: {
   }
 
   const serviceClient = getOptionalServiceRoleClient();
-  if (!serviceClient) {
-    return {
-      ok: false,
-      error:
-        "SUPABASE_SERVICE_ROLE_KEY is required to deactivate teacher accounts.",
-    };
+  const dbClient = serviceClient ?? (await createSupabaseServerClient());
+
+  const { data: targetProfile } = await dbClient
+    .from("profiles")
+    .select("email, full_name")
+    .eq("id", params.targetUserId)
+    .maybeSingle();
+
+  const nowIso = new Date().toISOString();
+  const { error } = await dbClient
+    .from("profiles")
+    .update({
+      status: "suspended",
+      suspension_reason: trimmedReason,
+      suspended_at: nowIso,
+      suspended_by: adminCheck.data.userId,
+    })
+    .eq("id", params.targetUserId);
+
+  if (error) {
+    return { ok: false, error: error.message };
   }
 
-  const { data: rpcResult, error: rpcError } = await serviceClient.rpc(
-    "deactivate_teacher_account",
-    {
-      target_user_id: params.targetUserId,
-      actor_id: adminCheck.data.userId,
-      reason: trimmedReason,
-    },
-  );
-
-  if (rpcError) {
-    return { ok: false, error: rpcError.message };
-  }
-
-  if (!rpcResult || !(rpcResult as { ok?: boolean }).ok) {
-    const rpcErrMsg =
-      rpcResult && typeof rpcResult === "object" && "error" in rpcResult
-        ? String((rpcResult as { error?: string }).error)
-        : "RPC deactivation returned no result";
-    return { ok: false, error: rpcErrMsg };
-  }
+  await Promise.all([
+    logAdminAudit({
+      actorId: adminCheck.data.userId,
+      action: "admin.teacher_deactivated",
+      entityType: "profiles",
+      entityId: params.targetUserId,
+      newValues: {
+        status: "suspended",
+        reason: trimmedReason,
+      },
+    }),
+    logSecurityEvent({
+      userId: params.targetUserId,
+      email: targetProfile?.email ?? null,
+      eventType: "account_suspended",
+      severity: "high",
+      description: `Teacher account deactivated by admin. Reason: ${trimmedReason}`,
+      metadata: {
+        actorId: adminCheck.data.userId,
+        reason: trimmedReason,
+      },
+    }),
+  ]);
 
   revalidatePath("/admin");
   revalidatePath("/admin/users");
