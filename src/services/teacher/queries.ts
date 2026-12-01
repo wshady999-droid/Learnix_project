@@ -473,13 +473,44 @@ export interface TeacherExamBuilderData {
   examAttemptsSummary: Array<{
     examId: string;
     studentId: string;
+    attemptId: string;
     status: string;
+    isPaused: boolean;
+    pausedReason: string | null;
+    resumeStatus: string | null;
+    violationsCount: number;
     submittedAt: string | null;
     scorePercent: number | null;
+  }>;
+  /** Phone-detection events still awaiting teacher review. */
+  phoneDetectionEvents: Array<{
+    violationId: string;
+    attemptId: string;
+    examId: string | null;
+    examTitle: string;
+    studentId: string;
+    studentName: string;
+    studentEmail: string;
+    confidence: number | null;
+    source: string | null;
+    occurredAt: string;
+    attemptStatus: string;
+    reviewStatus: string;
   }>;
   learningResources: Array<TableRow<"learning_resources">>;
   lessons: Array<TableRow<"lessons">>;
   assignmentMaterials: Array<TableRow<"assignment_materials">>;
+  examQuestionMaterials: Array<TableRow<"exam_question_materials">>;
+  ingestedDocuments: Array<{
+    materialKey: string;
+    courseId: string;
+    lessonId: string | null;
+    sourceTitle: string;
+    sourceType: string;
+    chunkCount: number;
+  }>;
+  /** Exams whose bulk expiration RPC failed on the last load (surfaced in UI). */
+  expirationFailures: Array<{ examId: string; examTitle: string }>;
 }
 
 export async function getTeacherExamBuilderData(): Promise<ServiceResult<TeacherExamBuilderData>> {
@@ -504,55 +535,112 @@ export async function getTeacherExamBuilderData(): Promise<ServiceResult<Teacher
   const courses = coursesRes.data ?? [];
   const courseIds = courses.map((c) => c.id);
 
-  const [chaptersRes, enrollmentsRes, examsRes, resourcesRes, lessonsRes, assignmentMatsRes] =
-    await Promise.all([
-      courseIds.length > 0
-        ? supabase
-            .from("chapters")
-            .select("*")
-            .in("course_id", courseIds)
-            .order("position", { ascending: true })
-        : Promise.resolve({ data: [] as Array<TableRow<"chapters">>, error: null }),
-      courseIds.length > 0
-        ? supabase.from("course_enrollments").select("*").in("course_id", courseIds)
-        : Promise.resolve({ data: [] as Array<TableRow<"course_enrollments">>, error: null }),
-      courseIds.length > 0
-        ? supabase
-            .from("exams")
-            .select("*")
-            .in("course_id", courseIds)
-            .order("created_at", { ascending: false })
-        : Promise.resolve({ data: [] as Array<TableRow<"exams">>, error: null }),
-      courseIds.length > 0
-        ? supabase
-            .from("learning_resources")
-            .select("*")
-            .in("course_id", courseIds)
-            .eq("is_published", true)
-            .order("position", { ascending: true })
-        : Promise.resolve({ data: [] as Array<TableRow<"learning_resources">>, error: null }),
-      courseIds.length > 0
-        ? supabase
-            .from("lessons")
-            .select("*")
-            .in("course_id", courseIds)
-            .order("position", { ascending: true })
-        : Promise.resolve({ data: [] as Array<TableRow<"lessons">>, error: null }),
-      courseIds.length > 0
-        ? supabase
-            .from("assignment_materials")
-            .select("*")
-            .in("course_id", courseIds)
-            .order("created_at", { ascending: false })
-        : Promise.resolve({ data: [] as Array<TableRow<"assignment_materials">>, error: null }),
-    ]);
+  const [
+    chaptersRes,
+    enrollmentsRes,
+    examsRes,
+    resourcesRes,
+    lessonsRes,
+    assignmentMatsRes,
+    docChunksRes,
+  ] = await Promise.all([
+    courseIds.length > 0
+      ? supabase
+          .from("chapters")
+          .select("*")
+          .in("course_id", courseIds)
+          .order("position", { ascending: true })
+      : Promise.resolve({ data: [] as Array<TableRow<"chapters">>, error: null }),
+    courseIds.length > 0
+      ? supabase.from("course_enrollments").select("*").in("course_id", courseIds)
+      : Promise.resolve({ data: [] as Array<TableRow<"course_enrollments">>, error: null }),
+    courseIds.length > 0
+      ? supabase
+          .from("exams")
+          .select("*")
+          .in("course_id", courseIds)
+          .order("created_at", { ascending: false })
+      : Promise.resolve({ data: [] as Array<TableRow<"exams">>, error: null }),
+    courseIds.length > 0
+      ? supabase
+          .from("learning_resources")
+          .select("*")
+          .in("course_id", courseIds)
+          .order("position", { ascending: true })
+      : Promise.resolve({ data: [] as Array<TableRow<"learning_resources">>, error: null }),
+    courseIds.length > 0
+      ? supabase
+          .from("lessons")
+          .select("*")
+          .in("course_id", courseIds)
+          .order("position", { ascending: true })
+      : Promise.resolve({ data: [] as Array<TableRow<"lessons">>, error: null }),
+    courseIds.length > 0
+      ? supabase
+          .from("assignment_materials")
+          .select("*")
+          .in("course_id", courseIds)
+          .order("created_at", { ascending: false })
+      : Promise.resolve({ data: [] as Array<TableRow<"assignment_materials">>, error: null }),
+    courseIds.length > 0
+      ? supabase
+          .from("ai_document_chunks")
+          .select("course_id, lesson_id, source_title, source_type")
+          .in("course_id", courseIds)
+          .order("created_at", { ascending: false })
+          .limit(300)
+      : Promise.resolve({
+          data: [] as Array<{
+            course_id: string;
+            lesson_id: string | null;
+            source_title: string;
+            source_type: string;
+          }>,
+          error: null,
+        }),
+  ]);
 
   if (examsRes.error) return { ok: false, error: examsRes.error.message };
   if (resourcesRes.error) return { ok: false, error: resourcesRes.error.message };
   const exams = examsRes.data ?? [];
   const examIds = exams.map((e) => e.id);
 
-  const [questionsRes, attemptsRes, resultsRes] = await Promise.all([
+  // Finalize expired exams for every enrolled/assigned student (idempotent,
+  // server-authoritative) so teachers see expired results even if a student
+  // never re-visits the exam page. Each RPC is checked independently so one
+  // failed exam never blocks the dashboard; failures are surfaced to the UI.
+  const teacherNowMs = Date.now();
+  const expiredExamIds = exams
+    .filter(
+      (e) =>
+        e.status === "published" &&
+        e.available_until &&
+        new Date(e.available_until).getTime() < teacherNowMs,
+    )
+    .map((e) => e.id);
+  const expirationFailures: Array<{ examId: string; examTitle: string }> = [];
+  if (expiredExamIds.length > 0) {
+    const examTitleMap = new Map(exams.map((e) => [e.id, e.title]));
+    const expirationResults = await Promise.all(
+      expiredExamIds.map((id) => supabase.rpc("expire_exam_for_students", { p_exam_id: id })),
+    );
+    expirationResults.forEach((res, i) => {
+      if (res.error) {
+        const failedId = expiredExamIds[i]!;
+        console.error(
+          `[teacher-exams] expire_exam_for_students failed for exam ${failedId}: ${res.error.message}`,
+        );
+        expirationFailures.push({
+          examId: failedId,
+          examTitle: examTitleMap.get(failedId) ?? "Untitled examination",
+        });
+      }
+    });
+  }
+
+  // Pull attempts including invalidated ones so the teacher can see
+  // phone-detection-terminated attempts (status = "invalidated").
+  const [questionsRes, attemptsRes, resultsRes, qMaterialsRes] = await Promise.all([
     examIds.length > 0
       ? supabase
           .from("questions")
@@ -563,7 +651,9 @@ export async function getTeacherExamBuilderData(): Promise<ServiceResult<Teacher
     examIds.length > 0
       ? supabase
           .from("exam_attempts")
-          .select("id, exam_id, student_id, status, submitted_at, started_at")
+          .select(
+            "id, exam_id, student_id, status, is_paused, paused_reason, violations_count, submitted_at, started_at, resume_status",
+          )
           .in("exam_id", examIds)
           .order("started_at", { ascending: false })
       : Promise.resolve({
@@ -572,8 +662,12 @@ export async function getTeacherExamBuilderData(): Promise<ServiceResult<Teacher
             exam_id: string;
             student_id: string;
             status: string;
+            is_paused: boolean;
+            paused_reason: string | null;
+            violations_count: number;
             submitted_at: string | null;
             started_at: string;
+            resume_status: string | null;
           }>,
           error: null,
         }),
@@ -581,6 +675,15 @@ export async function getTeacherExamBuilderData(): Promise<ServiceResult<Teacher
       ? supabase.from("results").select("attempt_id, score_percent").in("exam_id", examIds)
       : Promise.resolve({
           data: [] as Array<{ attempt_id: string; score_percent: number }>,
+          error: null,
+        }),
+    examIds.length > 0
+      ? supabase
+          .from("exam_question_materials")
+          .select("*")
+          .in("exam_id", examIds)
+      : Promise.resolve({
+          data: [] as Array<TableRow<"exam_question_materials">>,
           error: null,
         }),
   ]);
@@ -600,11 +703,48 @@ export async function getTeacherExamBuilderData(): Promise<ServiceResult<Teacher
 
   if (optionsRes.error) return { ok: false, error: optionsRes.error.message };
 
+  if (attemptsRes.error) return { ok: false, error: attemptsRes.error.message };
+  const attempts = attemptsRes.data ?? [];
+  const attemptIds = attempts.map((a) => a.id);
+
+  // Pending phone-detection events (needs the attempt IDs fetched above).
+  const phoneDetectionsRes =
+    attemptIds.length > 0
+      ? await supabase
+          .from("exam_violations")
+          .select(
+            "id, attempt_id, student_id, violation_type, severity, review_status, detection_confidence, detection_source, occurred_at, reviewed_by, reviewed_at, review_notes",
+          )
+          .in("attempt_id", attemptIds)
+          .eq("violation_type", "PHONE_DETECTED")
+          .eq("review_status", "PENDING_REVIEW")
+          .order("occurred_at", { ascending: false })
+      : {
+          data: [] as Array<{
+            id: string;
+            attempt_id: string;
+            student_id: string;
+            violation_type: string;
+            severity: string;
+            review_status: string;
+            detection_confidence: number | null;
+            detection_source: string | null;
+            occurred_at: string;
+            reviewed_by: string | null;
+            reviewed_at: string | null;
+            review_notes: string | null;
+          }>,
+          error: null,
+        };
+
+  if (phoneDetectionsRes.error) return { ok: false, error: phoneDetectionsRes.error.message };
+
   const assignedStudentIds = Array.from(
     new Set<string>([
       ...(enrollmentsRes.data ?? []).map((e) => e.student_id),
       ...(assignmentsRes.data ?? []).map((a) => a.student_id),
-      ...(attemptsRes.data ?? []).map((att) => att.student_id),
+      ...attempts.map((att) => att.student_id),
+      ...(phoneDetectionsRes.data ?? []).map((v) => v.student_id),
     ]),
   );
 
@@ -640,13 +780,68 @@ export async function getTeacherExamBuilderData(): Promise<ServiceResult<Teacher
     (resultsRes.data ?? []).map((r) => [r.attempt_id, Number(r.score_percent ?? 0)]),
   );
 
-  const examAttemptsSummary = (attemptsRes.data ?? []).map((att) => ({
+  const examAttemptsSummary = attempts.map((att) => ({
     examId: att.exam_id,
     studentId: att.student_id,
+    attemptId: att.id,
     status: att.status,
+    isPaused: att.is_paused,
+    pausedReason: att.paused_reason ?? null,
+    resumeStatus: att.resume_status ?? null,
+    violationsCount: att.violations_count ?? 0,
     submittedAt: att.submitted_at ?? att.started_at,
     scorePercent: scoreByAttempt.has(att.id) ? scoreByAttempt.get(att.id)! : null,
   }));
+
+  // Build a student-name map for the phone detection queue.
+  const phoneDetectionEvents = (phoneDetectionsRes.data ?? []).map((v) => {
+    const attempt = attempts.find((a) => a.id === v.attempt_id);
+    const exam = attempt ? exams.find((e) => e.id === attempt.exam_id) : undefined;
+    const prof = profileMap.get(v.student_id);
+    return {
+      violationId: v.id,
+      attemptId: v.attempt_id,
+      examId: exam?.id ?? null,
+      examTitle: exam?.title ?? "Examination",
+      studentId: v.student_id,
+      studentName: prof?.fullName ?? "Student",
+      studentEmail: prof?.email ?? "",
+      confidence: v.detection_confidence,
+      source: v.detection_source,
+      occurredAt: v.occurred_at,
+      attemptStatus: attempt?.status ?? "unknown",
+      reviewStatus: v.review_status,
+    };
+  });
+
+  // Group ingested AI documents (uploaded via /api/ai/ingest) per course + source_title
+  const ingestedMap = new Map<
+    string,
+    {
+      materialKey: string;
+      courseId: string;
+      lessonId: string | null;
+      sourceTitle: string;
+      sourceType: string;
+      chunkCount: number;
+    }
+  >();
+  for (const ch of docChunksRes.data ?? []) {
+    const key = `ingest:${ch.course_id}:${ch.source_title}`;
+    const existing = ingestedMap.get(key);
+    if (existing) {
+      existing.chunkCount += 1;
+    } else {
+      ingestedMap.set(key, {
+        materialKey: key,
+        courseId: ch.course_id,
+        lessonId: ch.lesson_id ?? null,
+        sourceTitle: ch.source_title,
+        sourceType: ch.source_type,
+        chunkCount: 1,
+      });
+    }
+  }
 
   return {
     ok: true,
@@ -661,9 +856,13 @@ export async function getTeacherExamBuilderData(): Promise<ServiceResult<Teacher
       questionOptions: optionsRes.data ?? [],
       enrollments,
       examAttemptsSummary,
+      phoneDetectionEvents,
       learningResources: resourcesRes.data ?? [],
       lessons: lessonsRes.data ?? [],
       assignmentMaterials: assignmentMatsRes.data ?? [],
+      examQuestionMaterials: qMaterialsRes.data ?? [],
+      ingestedDocuments: Array.from(ingestedMap.values()),
+      expirationFailures,
     },
   };
 }

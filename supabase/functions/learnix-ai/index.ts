@@ -38,11 +38,11 @@ interface GroqChatMessage {
 }
 
 interface EdgeAiRequest {
-  mode: "generate" | "agent_turn";
+  mode: "generate" | "agent_turn" | "ocr_images";
   task?: string;
   roleContext?: "student" | "teacher" | "admin";
   courseId?: string | null;
-  systemInstruction: string;
+  systemInstruction?: string;
   userPrompt?: string;
   jsonMode?: boolean;
   temperature?: number;
@@ -50,6 +50,7 @@ interface EdgeAiRequest {
   mediaParts?: InlineMediaPart[];
   messages?: GroqChatMessage[];
   tools?: Array<Record<string, unknown>>;
+  pages?: Array<{ pageNumber: number; dataUrl: string }>;
 }
 
 interface GroqCallOutcome {
@@ -611,6 +612,74 @@ Deno.serve(async (req: Request) => {
       }),
       {
         status: 503,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      },
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // MODE 0: OCR IMAGES (Scanned PDF Vision OCR)
+  // ---------------------------------------------------------------------------
+  if (payload.mode === "ocr_images") {
+    const pages = Array.isArray(payload.pages) ? payload.pages.slice(0, 4) : [];
+    const outPages: Array<{ pageNumber: number; text: string }> = [];
+    const visionModels = [
+      "meta-llama/llama-4-scout-17b-16e-instruct",
+      "meta-llama/llama-4-maverick-17b-128e-instruct",
+    ];
+
+    for (const page of pages) {
+      if (!page?.dataUrl || !page.dataUrl.startsWith("data:image/")) continue;
+      for (const visionModel of visionModels) {
+        try {
+          const vRes = await fetch(GROQ_CHAT_COMPLETIONS_URL, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${groqApiKey}`,
+            },
+            body: JSON.stringify({
+              model: visionModel,
+              temperature: 0,
+              max_tokens: 2048,
+              messages: [
+                {
+                  role: "user",
+                  content: [
+                    {
+                      type: "text",
+                      text: "Transcribe ALL readable educational text on this document page verbatim, preserving headings, bullet points, formulas, and original language (including Arabic or English). Do NOT add commentary. If no text is present, output ONLY: EMPTY_PAGE",
+                    },
+                    {
+                      type: "image_url",
+                      image_url: { url: page.dataUrl },
+                    },
+                  ],
+                },
+              ],
+            }),
+            signal: AbortSignal.timeout(25000),
+          });
+          if (vRes.ok) {
+            const vJson = (await vRes.json()) as {
+              choices?: Array<{ message?: { content?: string | null } }>;
+            };
+            const text = (vJson.choices?.[0]?.message?.content ?? "").trim();
+            if (text && !/^EMPTY_PAGE$/i.test(text)) {
+              outPages.push({ pageNumber: Number(page.pageNumber) || 1, text });
+            }
+            break;
+          }
+        } catch {
+          // Try next vision model
+        }
+      }
+    }
+
+    return new Response(
+      JSON.stringify({ ok: true, pages: outPages }),
+      {
+        status: 200,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       },
     );

@@ -26,11 +26,7 @@ import { useLocale } from "@/components/i18n/locale-provider";
 import { useGlobalLoading } from "@/components/feedback/global-loading-provider";
 import { GlobalSearchTrigger } from "@/components/shared/global-search-trigger";
 import { NotificationBell } from "@/components/shared/notification-bell";
-import {
-  AppSidebar,
-  AppTopbar,
-  MobileBottomNav,
-} from "@/components/navigation/app-navigation";
+import { AppSidebar, AppTopbar, MobileBottomNav } from "@/components/navigation/app-navigation";
 import { SidebarProvider } from "@/components/navigation/sidebar-provider";
 import { Button } from "@/components/ui/button";
 import {
@@ -85,6 +81,7 @@ export function StudentShell({
             label: "Explore Courses",
             href: "/student/courses",
             icon: BookOpen,
+            exact: true,
             mobilePrimary: true,
           },
           {
@@ -92,6 +89,7 @@ export function StudentShell({
             label: studentT.nav.courses,
             href: "/student/my-learning",
             icon: Orbit,
+            extraActivePrefixes: ["/student/courses/"],
             mobilePrimary: true,
           },
           {
@@ -180,12 +178,11 @@ export function StudentShell({
     <SidebarProvider>
       {/* الحاوية الرئيسية: شفافة عشان الصورة تبان */}
       <div className="relative flex min-h-dvh w-full bg-transparent text-foreground">
-        
         {/* الباكجراوند الثابت */}
-        <div className="fixed inset-0 z-[-1] bg-[url('/student-light.png')] bg-cover bg-center bg-no-repeat bg-fixed dark:bg-[url('/student-dark.png')]" />
-        
+        <div className="fixed inset-0 z-[-1] bg-[url('/student-light.png')] bg-cover bg-fixed bg-center bg-no-repeat dark:bg-[url('/student-dark.png')]" />
+
         <AppSidebar sections={sections} />
-        
+
         <div className="flex min-w-0 flex-1 flex-col">
           <AppTopbar
             sections={sections}
@@ -197,7 +194,11 @@ export function StudentShell({
                 <LanguageSelector />
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="sm" className="gap-2 bg-white/60 backdrop-blur-md dark:bg-black/40">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="gap-2 bg-white/60 backdrop-blur-md dark:bg-black/40"
+                    >
                       {studentAvatarUrl ? (
                         <img
                           src={studentAvatarUrl}
@@ -210,9 +211,7 @@ export function StudentShell({
                           aria-hidden="true"
                         />
                       )}
-                      <span className="hidden max-w-32 truncate sm:inline">
-                        {studentName}
-                      </span>
+                      <span className="hidden max-w-32 truncate sm:inline">{studentName}</span>
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-56">
@@ -244,11 +243,7 @@ export function StudentShell({
                       onClick={handleSignOut}
                     >
                       <LogOut className="size-4" aria-hidden="true" />
-                      <span>
-                        {signingOut
-                          ? authT.common.signingOut
-                          : authT.common.signOut}
-                      </span>
+                      <span>{signingOut ? authT.common.signingOut : authT.common.signOut}</span>
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>

@@ -65,9 +65,7 @@ export interface StudentOverviewData {
   }>;
 }
 
-export async function getStudentOverviewData(): Promise<
-  ServiceResult<StudentOverviewData>
-> {
+export async function getStudentOverviewData(): Promise<ServiceResult<StudentOverviewData>> {
   const auth = await requireRole(["student", "teacher", "admin"]);
   if (!auth.ok) return auth;
 
@@ -100,20 +98,14 @@ export async function getStudentOverviewData(): Promise<
       .eq("is_published", true)
       .order("published_at", { ascending: false })
       .limit(10),
-    supabase
-      .from("study_sessions")
-      .select("duration_seconds")
-      .eq("student_id", studentId),
+    supabase.from("study_sessions").select("duration_seconds").eq("student_id", studentId),
     supabase
       .from("notification_recipients")
       .select("*")
       .eq("recipient_id", studentId)
       .order("created_at", { ascending: false })
       .limit(15),
-    supabase
-      .from("conversation_participants")
-      .select("conversation_id")
-      .eq("user_id", studentId),
+    supabase.from("conversation_participants").select("conversation_id").eq("user_id", studentId),
   ]);
 
   if (enrollmentsRes.error) return { ok: false, error: enrollmentsRes.error.message };
@@ -129,14 +121,10 @@ export async function getStudentOverviewData(): Promise<
   const courseIds = enrollments.map((e) => e.course_id);
   const notifIds = notifRecipients.map((n) => n.notification_id);
 
-  const [coursesRes, examsRes, assignmentsRes, notificationsRes, recentMsgsRes] =
-    await Promise.all([
+  const [coursesRes, examsRes, assignmentsRes, notificationsRes, recentMsgsRes] = await Promise.all(
+    [
       courseIds.length > 0
-        ? supabase
-            .from("courses")
-            .select("*")
-            .in("id", courseIds)
-            .is("deleted_at", null)
+        ? supabase.from("courses").select("*").in("id", courseIds).is("deleted_at", null)
         : Promise.resolve({ data: [] as Array<TableRow<"courses">>, error: null }),
       courseIds.length > 0
         ? supabase
@@ -176,22 +164,17 @@ export async function getStudentOverviewData(): Promise<
             }>,
             error: null,
           }),
-    ]);
+    ],
+  );
 
   const courses = coursesRes.data ?? [];
   const recentMsgs = recentMsgsRes.data ?? [];
   const teacherIds = Array.from(
-    new Set([
-      ...courses.map((c) => c.teacher_id),
-      ...recentMsgs.map((m) => m.sender_id),
-    ]),
+    new Set([...courses.map((c) => c.teacher_id), ...recentMsgs.map((m) => m.sender_id)]),
   );
   const teacherProfilesRes =
     teacherIds.length > 0
-      ? await supabase
-          .from("profiles")
-          .select("id, full_name, email")
-          .in("id", teacherIds)
+      ? await supabase.from("profiles").select("id, full_name, email").in("id", teacherIds)
       : { data: [] as Array<{ id: string; full_name: string | null; email: string }> };
   const profileNameMap = new Map(
     (teacherProfilesRes.data ?? []).map((p) => [p.id, p.full_name || p.email]),
@@ -212,10 +195,8 @@ export async function getStudentOverviewData(): Promise<
         courseResults.length > 0
           ? Number(
               (
-                courseResults.reduce(
-                  (sum, r) => sum + Number(r.score_percent ?? 0),
-                  0,
-                ) / courseResults.length
+                courseResults.reduce((sum, r) => sum + Number(r.score_percent ?? 0), 0) /
+                courseResults.length
               ).toFixed(1),
             )
           : 0;
@@ -232,17 +213,13 @@ export async function getStudentOverviewData(): Promise<
   const completedCoursesCount = enrolledCourses.filter(
     (c) => c.progressPercent >= 100 || c.enrollmentStatus === "completed",
   ).length;
-  const inProgressCoursesCount = Math.max(
-    0,
-    enrolledCourses.length - completedCoursesCount,
-  );
+  const inProgressCoursesCount = Math.max(0, enrolledCourses.length - completedCoursesCount);
 
   const averageCompletionPercent =
     enrolledCourses.length > 0
       ? Number(
           (
-            enrolledCourses.reduce((sum, c) => sum + c.progressPercent, 0) /
-            enrolledCourses.length
+            enrolledCourses.reduce((sum, c) => sum + c.progressPercent, 0) / enrolledCourses.length
           ).toFixed(1),
         )
       : 0;
@@ -280,8 +257,7 @@ export async function getStudentOverviewData(): Promise<
     }),
   ].sort((a, b) => new Date(b.gradedAt).getTime() - new Date(a.gradedAt).getTime());
 
-  const latestGradePercent =
-    combinedGrades.length > 0 ? combinedGrades[0]!.scorePercent : 0;
+  const latestGradePercent = combinedGrades.length > 0 ? combinedGrades[0]!.scorePercent : 0;
 
   const notificationsList = notifRecipients
     .map((nr) => {
@@ -377,8 +353,7 @@ export interface StudentCoursesData {
       ratingAvg: number;
       reviewCount: number;
       enrollmentCount: number;
-    isEnrolled: boolean;
-
+      isEnrolled: boolean;
     }
   >;
   chapters: Array<TableRow<"chapters">>;
@@ -403,9 +378,7 @@ export interface StudentCoursesData {
   myTeacherReviews: Array<TableRow<"teacher_reviews">>;
 }
 
-export async function getStudentCoursesData(): Promise<
-  ServiceResult<StudentCoursesData>
-> {
+export async function getStudentCoursesData(): Promise<ServiceResult<StudentCoursesData>> {
   const auth = await requireRole(["student", "teacher", "admin"]);
   if (!auth.ok) return auth;
 
@@ -466,9 +439,7 @@ export async function getStudentCoursesData(): Promise<
           .is("deleted_at", null)
       : { data: [] as Array<TableRow<"courses">>, error: null };
 
-  const enrolledCourseMap = new Map(
-    (enrolledCoursesRawRes.data ?? []).map((c) => [c.id, c]),
-  );
+  const enrolledCourseMap = new Map((enrolledCoursesRawRes.data ?? []).map((c) => [c.id, c]));
 
   const teacherIds = Array.from(
     new Set([
@@ -477,104 +448,86 @@ export async function getStudentCoursesData(): Promise<
     ]),
   );
 
-  const [
-    chaptersRes,
-    lessonsRes,
-    resourcesRes,
-    profilesRes,
-    approvedRevsRes,
-    allEnrCountsRes,
-  ] = await Promise.all([
-    enrolledCourseIds.length > 0
-      ? supabase
-          .from("chapters")
-          .select("*")
-          .in("course_id", enrolledCourseIds)
-          .eq("is_published", true)
-          .order("position", { ascending: true })
-      : Promise.resolve({ data: [] as Array<TableRow<"chapters">>, error: null }),
-    enrolledCourseIds.length > 0
-      ? supabase
-          .from("lessons")
-          .select("*")
-          .in("course_id", enrolledCourseIds)
-          .eq("is_published", true)
-          .order("position", { ascending: true })
-      : Promise.resolve({ data: [] as Array<TableRow<"lessons">>, error: null }),
-    enrolledCourseIds.length > 0
-      ? supabase
-          .from("learning_resources")
-          .select("*")
-          .in("course_id", enrolledCourseIds)
-          .eq("is_published", true)
-          .order("position", { ascending: true })
-      : Promise.resolve({
-          data: [] as Array<TableRow<"learning_resources">>,
-          error: null,
-        }),
-    teacherIds.length > 0
-      ? supabase
-          .from("profiles")
-          .select("id, full_name, email, avatar_url")
-          .in("id", teacherIds)
-      : Promise.resolve({
-          data: [] as Array<{
-            id: string;
-            full_name: string | null;
-            email: string;
-            avatar_url: string | null;
-          }>,
-          error: null,
-        }),
-    allCatalogCourseIds.length > 0
-      ? supabase
-          .from("course_reviews")
-          .select("id, course_id, student_id, rating, comment, created_at")
-          .in("course_id", allCatalogCourseIds)
-          .eq("is_published", true)
-          .eq("moderation_status", "approved")
-          .order("created_at", { ascending: false })
-      : Promise.resolve({
-          data: [] as Array<{
-            id: string;
-            course_id: string;
-            student_id: string;
-            rating: number;
-            comment: string | null;
-            created_at: string;
-          }>,
-          error: null,
-        }),
-    allCatalogCourseIds.length > 0
-      ? supabase
-          .from("course_enrollments")
-          .select("course_id")
-          .in("course_id", allCatalogCourseIds)
-      : Promise.resolve({ data: [] as Array<{ course_id: string }>, error: null }),
-  ]);
+  const [chaptersRes, lessonsRes, resourcesRes, profilesRes, approvedRevsRes, allEnrCountsRes] =
+    await Promise.all([
+      enrolledCourseIds.length > 0
+        ? supabase
+            .from("chapters")
+            .select("*")
+            .in("course_id", enrolledCourseIds)
+            .eq("is_published", true)
+            .order("position", { ascending: true })
+        : Promise.resolve({ data: [] as Array<TableRow<"chapters">>, error: null }),
+      enrolledCourseIds.length > 0
+        ? supabase
+            .from("lessons")
+            .select("*")
+            .in("course_id", enrolledCourseIds)
+            .eq("is_published", true)
+            .order("position", { ascending: true })
+        : Promise.resolve({ data: [] as Array<TableRow<"lessons">>, error: null }),
+      enrolledCourseIds.length > 0
+        ? supabase
+            .from("learning_resources")
+            .select("*")
+            .in("course_id", enrolledCourseIds)
+            .eq("is_published", true)
+            .order("position", { ascending: true })
+        : Promise.resolve({
+            data: [] as Array<TableRow<"learning_resources">>,
+            error: null,
+          }),
+      teacherIds.length > 0
+        ? supabase.from("profiles").select("id, full_name, email, avatar_url").in("id", teacherIds)
+        : Promise.resolve({
+            data: [] as Array<{
+              id: string;
+              full_name: string | null;
+              email: string;
+              avatar_url: string | null;
+            }>,
+            error: null,
+          }),
+      allCatalogCourseIds.length > 0
+        ? supabase
+            .from("course_reviews")
+            .select("id, course_id, student_id, rating, comment, created_at")
+            .in("course_id", allCatalogCourseIds)
+            .eq("is_published", true)
+            .eq("moderation_status", "approved")
+            .order("created_at", { ascending: false })
+        : Promise.resolve({
+            data: [] as Array<{
+              id: string;
+              course_id: string;
+              student_id: string;
+              rating: number;
+              comment: string | null;
+              created_at: string;
+            }>,
+            error: null,
+          }),
+      allCatalogCourseIds.length > 0
+        ? supabase
+            .from("course_enrollments")
+            .select("course_id")
+            .in("course_id", allCatalogCourseIds)
+        : Promise.resolve({ data: [] as Array<{ course_id: string }>, error: null }),
+    ]);
 
-  const profileMap = new Map(
-    (profilesRes.data ?? []).map((p) => [p.id, p]),
-  );
+  const profileMap = new Map((profilesRes.data ?? []).map((p) => [p.id, p]));
 
   const approvedRevs = approvedRevsRes.data ?? [];
   const enrollmentCountMap = new Map<string, number>();
   for (const row of allEnrCountsRes.data ?? []) {
-    enrollmentCountMap.set(
-      row.course_id,
-      (enrollmentCountMap.get(row.course_id) ?? 0) + 1,
-    );
+    enrollmentCountMap.set(row.course_id, (enrollmentCountMap.get(row.course_id) ?? 0) + 1);
   }
 
   function computeRatingStats(courseId: string) {
     const revs = approvedRevs.filter((r) => r.course_id === courseId);
     const avg =
       revs.length > 0
-        ? Number(
-            (
-              revs.reduce((s, r) => s + Number(r.rating), 0) / revs.length
-            ).toFixed(1),
-          )
+        ? Number((revs.reduce((s, r) => s + Number(r.rating), 0) / revs.length).toFixed(1))
         : 0;
     return { ratingAvg: avg, reviewCount: revs.length };
   }
@@ -624,20 +577,19 @@ export async function getStudentCoursesData(): Promise<
     })
     .filter((item): item is NonNullable<typeof item> => item !== null);
 
-  const availablePublishedCourses = publishedCourses
-    .map((c) => {
-      const teacher = profileMap.get(c.teacher_id);
-      const stats = computeRatingStats(c.id);
-      return {
-        ...c,
-        teacherName: teacher?.full_name || teacher?.email || "Instructor",
-        teacherAvatarUrl: teacher?.avatar_url ?? null,
-        ratingAvg: stats.ratingAvg,
-        reviewCount: stats.reviewCount,
-        enrollmentCount: enrollmentCountMap.get(c.id) ?? 0,
-                isEnrolled: enrolledIdsSet.has(c.id),
-      };
-    });
+  const availablePublishedCourses = publishedCourses.map((c) => {
+    const teacher = profileMap.get(c.teacher_id);
+    const stats = computeRatingStats(c.id);
+    return {
+      ...c,
+      teacherName: teacher?.full_name || teacher?.email || "Instructor",
+      teacherAvatarUrl: teacher?.avatar_url ?? null,
+      ratingAvg: stats.ratingAvg,
+      reviewCount: stats.reviewCount,
+      enrollmentCount: enrollmentCountMap.get(c.id) ?? 0,
+      isEnrolled: enrolledIdsSet.has(c.id),
+    };
+  });
 
   return {
     ok: true,
@@ -654,8 +606,7 @@ export async function getStudentCoursesData(): Promise<
       approvedReviews: approvedRevs.map((r) => ({
         id: r.id,
         courseId: r.course_id,
-        studentName:
-          r.student_id === studentId ? "You" : "Verified Student",
+        studentName: r.student_id === studentId ? "You" : "Verified Student",
         rating: r.rating,
         comment: r.comment,
         createdAt: r.created_at,
@@ -698,18 +649,12 @@ export async function getStudentLessonViewerData(
   const supabase = await createSupabaseServerClient();
   const studentId = auth.data.userId;
 
-  const lessonRes = await supabase
-    .from("lessons")
-    .select("*")
-    .eq("id", lessonId)
-    .maybeSingle();
+  const lessonRes = await supabase.from("lessons").select("*").eq("id", lessonId).maybeSingle();
 
   if (lessonRes.error || !lessonRes.data) {
     return {
       ok: false,
-      error:
-        lessonRes.error?.message ??
-        "Lesson not found or you are not enrolled in this course.",
+      error: lessonRes.error?.message ?? "Lesson not found or you are not enrolled in this course.",
     };
   }
 
@@ -732,51 +677,44 @@ export async function getStudentLessonViewerData(
     }
   }
 
-  const [
-    courseRes,
-    chaptersRes,
-    allCourseLessonsRes,
-    progressRes,
-    favRes,
-    notesRes,
-    resourcesRes,
-  ] = await Promise.all([
-    supabase.from("courses").select("*").eq("id", lesson.course_id).single(),
-    supabase
-      .from("chapters")
-      .select("*")
-      .eq("course_id", lesson.course_id)
-      .order("position", { ascending: true }),
-    supabase
-      .from("lessons")
-      .select("*")
-      .eq("course_id", lesson.course_id)
-      .eq("is_published", true)
-      .order("position", { ascending: true }),
-    supabase
-      .from("lesson_progress")
-      .select("*")
-      .eq("course_id", lesson.course_id)
-      .eq("student_id", studentId),
-    supabase
-      .from("favorites")
-      .select("id")
-      .eq("student_id", studentId)
-      .eq("lesson_id", lesson.id)
-      .maybeSingle(),
-    supabase
-      .from("lesson_notes")
-      .select("*")
-      .eq("student_id", studentId)
-      .eq("lesson_id", lesson.id)
-      .order("created_at", { ascending: false }),
-    supabase
-      .from("learning_resources")
-      .select("*")
-      .eq("course_id", lesson.course_id)
-      .eq("is_published", true)
-      .order("position", { ascending: true }),
-  ]);
+  const [courseRes, chaptersRes, allCourseLessonsRes, progressRes, favRes, notesRes, resourcesRes] =
+    await Promise.all([
+      supabase.from("courses").select("*").eq("id", lesson.course_id).single(),
+      supabase
+        .from("chapters")
+        .select("*")
+        .eq("course_id", lesson.course_id)
+        .order("position", { ascending: true }),
+      supabase
+        .from("lessons")
+        .select("*")
+        .eq("course_id", lesson.course_id)
+        .eq("is_published", true)
+        .order("position", { ascending: true }),
+      supabase
+        .from("lesson_progress")
+        .select("*")
+        .eq("course_id", lesson.course_id)
+        .eq("student_id", studentId),
+      supabase
+        .from("favorites")
+        .select("id")
+        .eq("student_id", studentId)
+        .eq("lesson_id", lesson.id)
+        .maybeSingle(),
+      supabase
+        .from("lesson_notes")
+        .select("*")
+        .eq("student_id", studentId)
+        .eq("lesson_id", lesson.id)
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("learning_resources")
+        .select("*")
+        .eq("course_id", lesson.course_id)
+        .eq("is_published", true)
+        .order("position", { ascending: true }),
+    ]);
 
   if (courseRes.error || !courseRes.data) {
     return { ok: false, error: "Parent course not found." };
@@ -818,11 +756,10 @@ export async function getStudentLessonViewerData(
   });
 
   const currentIndex = courseLessons.findIndex((l) => l.id === lesson.id);
-  const previousLessonId =
-    currentIndex > 0 ? courseLessons[currentIndex - 1]?.id ?? null : null;
+  const previousLessonId = currentIndex > 0 ? (courseLessons[currentIndex - 1]?.id ?? null) : null;
   const nextLessonId =
     currentIndex >= 0 && currentIndex < courseLessons.length - 1
-      ? courseLessons[currentIndex + 1]?.id ?? null
+      ? (courseLessons[currentIndex + 1]?.id ?? null)
       : null;
 
   const relatedLessons = courseLessons.filter(
@@ -833,8 +770,7 @@ export async function getStudentLessonViewerData(
   );
 
   const courseLessonProgress = progressRes.data ?? [];
-  const currentProgress =
-    courseLessonProgress.find((p) => p.lesson_id === lesson.id) ?? null;
+  const currentProgress = courseLessonProgress.find((p) => p.lesson_id === lesson.id) ?? null;
 
   const filteredLessonResources = (resourcesRes.data ?? []).filter(
     (r) => !r.lesson_id || r.lesson_id === lesson.id,
@@ -868,8 +804,7 @@ export async function getStudentLessonViewerData(
     data: {
       studentId,
       course: courseRes.data,
-      chapter:
-        courseChapters.find((ch) => ch.id === lesson.chapter_id) ?? null,
+      chapter: courseChapters.find((ch) => ch.id === lesson.chapter_id) ?? null,
       lesson,
       signedVideoUrl,
       signedAttachmentUrl,
@@ -1047,15 +982,10 @@ export async function getStudentPerformanceAndGrowthData(): Promise<
         }),
   ]);
 
-  const teacherIds = Array.from(
-    new Set((coursesRes.data ?? []).map((c) => c.teacher_id)),
-  );
+  const teacherIds = Array.from(new Set((coursesRes.data ?? []).map((c) => c.teacher_id)));
   const teacherProfilesRes =
     teacherIds.length > 0
-      ? await supabase
-          .from("profiles")
-          .select("id, full_name, email")
-          .in("id", teacherIds)
+      ? await supabase.from("profiles").select("id, full_name, email").in("id", teacherIds)
       : { data: [] as Array<{ id: string; full_name: string | null; email: string }> };
   const profileNameMap = new Map(
     (teacherProfilesRes.data ?? []).map((p) => [p.id, p.full_name || p.email]),
@@ -1065,15 +995,12 @@ export async function getStudentPerformanceAndGrowthData(): Promise<
   const examTitleMap = new Map((examsRes.data ?? []).map((e) => [e.id, e.title]));
   const asgMap = new Map((assignmentsRes.data ?? []).map((a) => [a.id, a]));
 
-  const assignmentGrades: StudentPerformanceAndGrowthData["assignmentGrades"] =
-    rawAsgGrades.map((g) => {
+  const assignmentGrades: StudentPerformanceAndGrowthData["assignmentGrades"] = rawAsgGrades.map(
+    (g) => {
       const asg = asgMap.get(g.assignment_id);
       const maxPoints = Number(asg?.max_points ?? 100) || 100;
       const earnedPoints = Number(g.teacher_points ?? 0);
-      const scorePercent = Math.min(
-        100,
-        Number(((earnedPoints / maxPoints) * 100).toFixed(1)),
-      );
+      const scorePercent = Math.min(100, Number(((earnedPoints / maxPoints) * 100).toFixed(1)));
       return {
         id: g.id,
         assignmentId: g.assignment_id,
@@ -1086,7 +1013,8 @@ export async function getStudentPerformanceAndGrowthData(): Promise<
         feedback: g.teacher_feedback,
         gradedAt: g.published_at || g.updated_at,
       };
-    });
+    },
+  );
 
   const enrolledCourses = enrollments
     .map((enr) => {
@@ -1097,10 +1025,8 @@ export async function getStudentPerformanceAndGrowthData(): Promise<
         courseResults.length > 0
           ? Number(
               (
-                courseResults.reduce(
-                  (sum, r) => sum + Number(r.score_percent ?? 0),
-                  0,
-                ) / courseResults.length
+                courseResults.reduce((sum, r) => sum + Number(r.score_percent ?? 0), 0) /
+                courseResults.length
               ).toFixed(1),
             )
           : 0;
@@ -1108,10 +1034,7 @@ export async function getStudentPerformanceAndGrowthData(): Promise<
       const avgAsg =
         courseAsg.length > 0
           ? Number(
-              (
-                courseAsg.reduce((sum, a) => sum + a.scorePercent, 0) /
-                courseAsg.length
-              ).toFixed(1),
+              (courseAsg.reduce((sum, a) => sum + a.scorePercent, 0) / courseAsg.length).toFixed(1),
             )
           : 0;
       return {
@@ -1159,6 +1082,28 @@ export async function getStudentPerformanceAndGrowthData(): Promise<
 // -----------------------------------------------------------------------------
 // 5. PART 8 — STUDENT EXAMINATIONS CENTER & SECURE EXAM RUNNER DATA
 // -----------------------------------------------------------------------------
+export type ExamAvailabilityStatus = "upcoming" | "open" | "expired";
+
+/**
+ * Single source of truth for an exam's availability window state. The effective
+ * start is `available_from` when set, otherwise the exam's `created_at`
+ * (creation time is the availability start). The window governs when a student
+ * may START; it is independent of the exam duration. All comparisons are done
+ * on absolute instants (epoch ms) so timezone settings never cause incorrect
+ * expiration.
+ */
+export function getExamAvailabilityStatus(
+  exam: Pick<TableRow<"exams">, "available_from" | "available_until" | "created_at">,
+  nowMs: number = Date.now(),
+): ExamAvailabilityStatus {
+  const startIso = exam.available_from ?? exam.created_at;
+  const fromMs = startIso ? new Date(startIso).getTime() : null;
+  const untilMs = exam.available_until ? new Date(exam.available_until).getTime() : null;
+  if (untilMs !== null && nowMs >= untilMs) return "expired";
+  if (fromMs !== null && nowMs < fromMs) return "upcoming";
+  return "open";
+}
+
 export interface StudentExamsCenterData {
   studentId: string;
   studentName: string;
@@ -1176,6 +1121,7 @@ export interface StudentExamsCenterData {
       activeAttemptId: string | null;
       latestAttemptId: string | null;
       latestResult: TableRow<"results"> | null;
+      availabilityStatus: ExamAvailabilityStatus;
     }
   >;
   attempts: Array<
@@ -1187,9 +1133,7 @@ export interface StudentExamsCenterData {
   >;
 }
 
-export async function getStudentExamsCenterData(): Promise<
-  ServiceResult<StudentExamsCenterData>
-> {
+export async function getStudentExamsCenterData(): Promise<ServiceResult<StudentExamsCenterData>> {
   const auth = await requireRole(["student", "teacher", "admin"]);
   if (!auth.ok) return auth;
 
@@ -1204,15 +1148,10 @@ export async function getStudentExamsCenterData(): Promise<
       .select("*")
       .eq("student_id", studentId)
       .order("started_at", { ascending: false }),
-    supabase
-      .from("results")
-      .select("*")
-      .eq("student_id", studentId)
-      .eq("is_published", true),
+    supabase.from("results").select("*").eq("student_id", studentId).eq("is_published", true),
   ]);
 
-  const studentName =
-    profileRes.data?.full_name || profileRes.data?.email || "Student";
+  const studentName = profileRes.data?.full_name || profileRes.data?.email || "Student";
   const courseIds = (enrollmentsRes.data ?? []).map((e) => e.course_id);
 
   const [coursesRes, examsRes] = await Promise.all([
@@ -1242,6 +1181,33 @@ export async function getStudentExamsCenterData(): Promise<
     return assigned.includes(studentId);
   });
 
+  // Expire any exam whose availability window has already closed. This is
+  // idempotent and server-authoritative: unfinished attempts are graded on
+  // their saved answers, and students who never started get a single 0 result.
+  const nowMs = Date.now();
+  const expiredExamIds = rawExams
+    .filter(
+      (e) =>
+        e.status === "published" &&
+        e.available_until &&
+        new Date(e.available_until).getTime() < nowMs,
+    )
+    .map((e) => e.id);
+  if (expiredExamIds.length > 0) {
+    // Best-effort, per-exam: a single failed expiration must never block the
+    // whole dashboard. Each RPC is checked and logged independently.
+    const expirationResults = await Promise.all(
+      expiredExamIds.map((id) => supabase.rpc("expire_exam_for_student", { p_exam_id: id })),
+    );
+    expirationResults.forEach((res, i) => {
+      if (res.error) {
+        console.error(
+          `[student-exams] expire_exam_for_student failed for exam ${expiredExamIds[i]}: ${res.error.message}`,
+        );
+      }
+    });
+  }
+
   const examIds = rawExams.map((e) => e.id);
   const questionsRes =
     examIds.length > 0
@@ -1249,8 +1215,21 @@ export async function getStudentExamsCenterData(): Promise<
       : { data: [] as Array<{ id: string; exam_id: string }>, error: null };
 
   const questions = questionsRes.data ?? [];
-  const attempts = attemptsRes.data ?? [];
-  const results = resultsRes.data ?? [];
+  // Re-fetch attempts/results so freshly-created expired records are reflected.
+  let attempts = attemptsRes.data ?? [];
+  let results = resultsRes.data ?? [];
+  if (expiredExamIds.length > 0) {
+    const [attemptsRefetch, resultsRefetch] = await Promise.all([
+      supabase
+        .from("exam_attempts")
+        .select("*")
+        .eq("student_id", studentId)
+        .order("started_at", { ascending: false }),
+      supabase.from("results").select("*").eq("student_id", studentId).eq("is_published", true),
+    ]);
+    attempts = attemptsRefetch.data ?? attempts;
+    results = resultsRefetch.data ?? results;
+  }
   const resultByAttemptMap = new Map(results.map((r) => [r.attempt_id, r]));
   const examMap = new Map(rawExams.map((e) => [e.id, e]));
 
@@ -1264,9 +1243,9 @@ export async function getStudentExamsCenterData(): Promise<
     const examAttempts = attempts.filter((a) => a.exam_id === exam.id);
     const activeAttempt = examAttempts.find((a) => a.status === "in_progress");
     const latestAttempt = examAttempts[0] ?? null;
-    const latestResult = latestAttempt
-      ? resultByAttemptMap.get(latestAttempt.id) ?? null
-      : null;
+    const latestResult = latestAttempt ? (resultByAttemptMap.get(latestAttempt.id) ?? null) : null;
+
+    const availabilityStatus = getExamAvailabilityStatus(exam, nowMs);
 
     return {
       ...exam,
@@ -1277,6 +1256,7 @@ export async function getStudentExamsCenterData(): Promise<
       activeAttemptId: activeAttempt?.id ?? null,
       latestAttemptId: latestAttempt?.id ?? null,
       latestResult,
+      availabilityStatus,
     };
   });
 
@@ -1333,6 +1313,7 @@ export interface StudentExamRunnerData {
   questions: Array<StudentExamRunnerQuestion>;
   savedAnswers: Array<TableRow<"student_answers">>;
   violations: Array<TableRow<"exam_violations">>;
+  availabilityStatus: ExamAvailabilityStatus;
 }
 
 export async function getStudentExamRunnerData(
@@ -1345,11 +1326,7 @@ export async function getStudentExamRunnerData(
   const studentId = auth.data.userId;
 
   const [profileRes, examRes] = await Promise.all([
-    supabase
-      .from("profiles")
-      .select("id, full_name, email")
-      .eq("id", studentId)
-      .single(),
+    supabase.from("profiles").select("id, full_name, email").eq("id", studentId).single(),
     supabase.from("exams").select("*").eq("id", examId).maybeSingle(),
   ]);
 
@@ -1357,12 +1334,13 @@ export async function getStudentExamRunnerData(
     return {
       ok: false,
       error:
-        examRes.error?.message ??
-        "Examination not found or you are not authorized to access it.",
+        examRes.error?.message ?? "Examination not found or you are not authorized to access it.",
     };
   }
 
   const exam = examRes.data;
+  const nowMs = Date.now();
+  const availabilityStatus = getExamAvailabilityStatus(exam, nowMs);
 
   // Verify assignment if restricted to specific students
   if (
@@ -1375,6 +1353,26 @@ export async function getStudentExamRunnerData(
       ok: false,
       error: "This examination is not assigned to your student account.",
     };
+  }
+
+  // If the availability window has closed, make sure the student's record is
+  // finalized (idempotent, server-authoritative) before loading the runner.
+  if (availabilityStatus === "expired") {
+    const { error: expireError } = await supabase.rpc("expire_exam_for_student", {
+      p_exam_id: exam.id,
+    });
+    if (expireError) {
+      console.error(
+        `[student-exam-runner] expire_exam_for_student failed for exam ${exam.id}: ${expireError.message}`,
+      );
+      // Surface the failure explicitly instead of showing a misleading
+      // "expired/successful" state with an unfinalized attempt.
+      return {
+        ok: false,
+        error:
+          "We could not finalize your examination record. Please refresh the page and try again.",
+      };
+    }
   }
 
   const [courseRes, attemptsRes, questionsRes] = await Promise.all([
@@ -1397,60 +1395,54 @@ export async function getStudentExamRunnerData(
   }
 
   const attempts = attemptsRes.data ?? [];
-  const activeAttempt =
-    attempts.find((a) => a.status === "in_progress") ?? null;
-  const latestCompletedAttempt =
-    attempts.find((a) => a.status !== "in_progress") ?? null;
+  const activeAttempt = attempts.find((a) => a.status === "in_progress") ?? null;
+  const latestCompletedAttempt = attempts.find((a) => a.status !== "in_progress") ?? null;
 
   const targetAttempt = activeAttempt ?? latestCompletedAttempt;
   const allQuestions = questionsRes.data ?? [];
   const allQuestionIds = allQuestions.map((q) => q.id);
 
-  const [optionsRes, activePayloadRes, answersRes, resultRes, violationsRes] =
-    await Promise.all([
-      !activeAttempt && allQuestionIds.length > 0
-        ? supabase
-            .from("question_options")
-            .select("*")
-            .in("question_id", allQuestionIds)
-            .order("position", { ascending: true })
-        : Promise.resolve({
-            data: [] as Array<TableRow<"question_options">>,
-            error: null,
-          }),
-      activeAttempt
-        ? supabase.rpc("get_student_exam_payload", {
-            p_attempt_id: activeAttempt.id,
-          })
-        : Promise.resolve({ data: null, error: null }),
-      targetAttempt
-        ? supabase
-            .from("student_answers")
-            .select("*")
-            .eq("attempt_id", targetAttempt.id)
-        : Promise.resolve({
-            data: [] as Array<TableRow<"student_answers">>,
-            error: null,
-          }),
-      latestCompletedAttempt
-        ? supabase
-            .from("results")
-            .select("*")
-            .eq("attempt_id", latestCompletedAttempt.id)
-            .eq("is_published", true)
-            .maybeSingle()
-        : Promise.resolve({ data: null, error: null }),
-      targetAttempt
-        ? supabase
-            .from("exam_violations")
-            .select("*")
-            .eq("attempt_id", targetAttempt.id)
-            .order("occurred_at", { ascending: false })
-        : Promise.resolve({
-            data: [] as Array<TableRow<"exam_violations">>,
-            error: null,
-          }),
-    ]);
+  const [optionsRes, activePayloadRes, answersRes, resultRes, violationsRes] = await Promise.all([
+    !activeAttempt && allQuestionIds.length > 0
+      ? supabase
+          .from("question_options")
+          .select("*")
+          .in("question_id", allQuestionIds)
+          .order("position", { ascending: true })
+      : Promise.resolve({
+          data: [] as Array<TableRow<"question_options">>,
+          error: null,
+        }),
+    activeAttempt
+      ? supabase.rpc("get_student_exam_payload", {
+          p_attempt_id: activeAttempt.id,
+        })
+      : Promise.resolve({ data: null, error: null }),
+    targetAttempt
+      ? supabase.from("student_answers").select("*").eq("attempt_id", targetAttempt.id)
+      : Promise.resolve({
+          data: [] as Array<TableRow<"student_answers">>,
+          error: null,
+        }),
+    latestCompletedAttempt
+      ? supabase
+          .from("results")
+          .select("*")
+          .eq("attempt_id", latestCompletedAttempt.id)
+          .eq("is_published", true)
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+    targetAttempt
+      ? supabase
+          .from("exam_violations")
+          .select("*")
+          .eq("attempt_id", targetAttempt.id)
+          .order("occurred_at", { ascending: false })
+      : Promise.resolve({
+          data: [] as Array<TableRow<"exam_violations">>,
+          error: null,
+        }),
+  ]);
 
   const publishedResult = resultRes.data ?? null;
   const canRevealCorrectAnswers =
@@ -1528,8 +1520,7 @@ export async function getStudentExamRunnerData(
     ok: true,
     data: {
       studentId,
-      studentName:
-        profileRes.data?.full_name || profileRes.data?.email || "Student",
+      studentName: profileRes.data?.full_name || profileRes.data?.email || "Student",
       studentEmail: profileRes.data?.email || "",
       course: courseRes.data,
       exam,
@@ -1540,10 +1531,10 @@ export async function getStudentExamRunnerData(
       questions: sanitizedQuestions,
       savedAnswers: answersRes.data ?? [],
       violations: violationsRes.data ?? [],
+      availabilityStatus,
     },
   };
 }
-
 
 // -----------------------------------------------------------------------------
 // 6. STUDENT ASSIGNMENTS WORKSPACE DATA
@@ -1622,33 +1613,29 @@ export async function getStudentAssignmentsData(): Promise<
     };
   }
 
-  const [coursesRes, assignmentsRes, submissionsRes, gradesRes, versionsRes] =
-    await Promise.all([
-      supabase
-        .from("courses")
-        .select("id, code, title, teacher_id")
-        .in("id", courseIds)
-        .is("deleted_at", null),
-      supabase
-        .from("assignments")
-        .select("*")
-        .in("course_id", courseIds)
-        .eq("is_published", true)
-        .order("due_at", { ascending: true }),
-      supabase
-        .from("assignment_submissions")
-        .select("*")
-        .eq("student_id", studentId),
-      supabase
-        .from("assignment_grades")
-        .select("*")
-        .eq("student_id", studentId)
-        .eq("is_published", true),
-      supabase
-        .from("assignment_submission_versions")
-        .select("submission_id")
-        .eq("student_id", studentId),
-    ]);
+  const [coursesRes, assignmentsRes, submissionsRes, gradesRes, versionsRes] = await Promise.all([
+    supabase
+      .from("courses")
+      .select("id, code, title, teacher_id")
+      .in("id", courseIds)
+      .is("deleted_at", null),
+    supabase
+      .from("assignments")
+      .select("*")
+      .in("course_id", courseIds)
+      .eq("is_published", true)
+      .order("due_at", { ascending: true }),
+    supabase.from("assignment_submissions").select("*").eq("student_id", studentId),
+    supabase
+      .from("assignment_grades")
+      .select("*")
+      .eq("student_id", studentId)
+      .eq("is_published", true),
+    supabase
+      .from("assignment_submission_versions")
+      .select("submission_id")
+      .eq("student_id", studentId),
+  ]);
 
   const assignmentIds = (assignmentsRes.data ?? []).map((a) => a.id);
   const materialsRes =
@@ -1662,32 +1649,20 @@ export async function getStudentAssignmentsData(): Promise<
 
   const versionCountMap = new Map<string, number>();
   for (const v of versionsRes.data ?? []) {
-    versionCountMap.set(
-      v.submission_id,
-      (versionCountMap.get(v.submission_id) ?? 0) + 1,
-    );
+    versionCountMap.set(v.submission_id, (versionCountMap.get(v.submission_id) ?? 0) + 1);
   }
 
   const courses = coursesRes.data ?? [];
   const teacherIds = Array.from(new Set(courses.map((c) => c.teacher_id)));
   const { data: teacherProfiles } =
     teacherIds.length > 0
-      ? await supabase
-          .from("profiles")
-          .select("id, full_name, email")
-          .in("id", teacherIds)
+      ? await supabase.from("profiles").select("id, full_name, email").in("id", teacherIds)
       : { data: [] as Array<{ id: string; full_name: string | null; email: string }> };
 
-  const teacherMap = new Map(
-    (teacherProfiles ?? []).map((p) => [p.id, p.full_name || p.email]),
-  );
+  const teacherMap = new Map((teacherProfiles ?? []).map((p) => [p.id, p.full_name || p.email]));
   const courseMap = new Map(courses.map((c) => [c.id, c]));
-  const subByAsgMap = new Map(
-    (submissionsRes.data ?? []).map((s) => [s.assignment_id, s]),
-  );
-  const gradeBySubMap = new Map(
-    (gradesRes.data ?? []).map((g) => [g.submission_id, g]),
-  );
+  const subByAsgMap = new Map((submissionsRes.data ?? []).map((s) => [s.assignment_id, s]));
+  const gradeBySubMap = new Map((gradesRes.data ?? []).map((g) => [g.submission_id, g]));
 
   // Batch-sign teacher assignment attachments, materials & student submission files
   const allPaths = Array.from(
@@ -1718,15 +1693,11 @@ export async function getStudentAssignmentsData(): Promise<
       const course = courseMap.get(asg.course_id);
       if (!course) return null;
       const sub = subByAsgMap.get(asg.id) ?? null;
-      const pubGrade = sub ? gradeBySubMap.get(sub.id) ?? null : null;
-      const isGradePublished = Boolean(
-        pubGrade?.is_published || sub?.is_grade_published,
-      );
+      const pubGrade = sub ? (gradeBySubMap.get(sub.id) ?? null) : null;
+      const isGradePublished = Boolean(pubGrade?.is_published || sub?.is_grade_published);
 
       let displayStatus: NonNullable<StudentAssignmentItem["submission"]>["status"] =
-        (sub?.status as NonNullable<
-          StudentAssignmentItem["submission"]
-        >["status"]) ?? "submitted";
+        (sub?.status as NonNullable<StudentAssignmentItem["submission"]>["status"]) ?? "submitted";
       if (sub) {
         if (isGradePublished) {
           displayStatus = "graded";
@@ -1735,9 +1706,7 @@ export async function getStudentAssignmentsData(): Promise<
         }
       }
 
-      const rawMats = (materialsRes.data ?? []).filter(
-        (m) => m.assignment_id === asg.id,
-      );
+      const rawMats = (materialsRes.data ?? []).filter((m) => m.assignment_id === asg.id);
       const materials: StudentAssignmentMaterialView[] = rawMats.map((m) => ({
         id: m.id,
         storageBucket: m.storage_bucket,
@@ -1786,10 +1755,10 @@ export async function getStudentAssignmentsData(): Promise<
         teacherAttachmentName:
           asg.attachment_file_name ||
           (asg.attachment_storage_path
-            ? asg.attachment_storage_path.split("/").pop() ?? "Attachment"
+            ? (asg.attachment_storage_path.split("/").pop() ?? "Attachment")
             : null),
         teacherAttachmentUrl: asg.attachment_storage_path
-          ? signedMap.get(asg.attachment_storage_path) ?? null
+          ? (signedMap.get(asg.attachment_storage_path) ?? null)
           : null,
         materials,
         submission: sub
@@ -1801,11 +1770,11 @@ export async function getStudentAssignmentsData(): Promise<
               attachmentFileName:
                 sub.attachment_file_name ||
                 (sub.attachment_storage_path
-                  ? sub.attachment_storage_path.split("/").pop() ?? "File"
+                  ? (sub.attachment_storage_path.split("/").pop() ?? "File")
                   : null),
               attachmentMimeType: sub.attachment_mime_type,
               attachmentSignedUrl: sub.attachment_storage_path
-                ? signedMap.get(sub.attachment_storage_path) ?? null
+                ? (signedMap.get(sub.attachment_storage_path) ?? null)
                 : null,
               submittedAt: sub.submitted_at,
               isGradePublished,
@@ -1814,14 +1783,11 @@ export async function getStudentAssignmentsData(): Promise<
                 ? Number(pubGrade?.teacher_points ?? sub.grade_points ?? 0)
                 : null,
               publishedFeedback: isGradePublished
-                ? pubGrade?.teacher_feedback ?? sub.feedback ?? null
+                ? (pubGrade?.teacher_feedback ?? sub.feedback ?? null)
                 : null,
-              gradedAt: isGradePublished
-                ? pubGrade?.published_at ?? sub.graded_at ?? null
-                : null,
+              gradedAt: isGradePublished ? (pubGrade?.published_at ?? sub.graded_at ?? null) : null,
               versionCount:
-                (versionCountMap.get(sub.id) ?? 0) +
-                (sub.attachment_storage_path ? 1 : 0),
+                (versionCountMap.get(sub.id) ?? 0) + (sub.attachment_storage_path ? 1 : 0),
             }
           : null,
       };

@@ -3759,6 +3759,41 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      expire_exam_for_student: {
+        Args: { p_exam_id: string };
+        Returns: {
+          attempt_id: string;
+          course_id: string;
+          earned_points: number;
+          exam_id: string;
+          feedback: string | null;
+          graded_at: string;
+          graded_by: string | null;
+          id: string;
+          is_published: boolean;
+          passed: boolean;
+          score_percent: number;
+          student_id: string;
+          total_points: number;
+          updated_at: string;
+        } | null;
+        SetofOptions: {
+          from: "*";
+          to: "results";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      expire_exam_for_students: {
+        Args: { p_exam_id: string };
+        Returns: number;
+        SetofOptions: {
+          from: "*";
+          to: "integer";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       verify_certificate: {
         Args: { p_code_or_hash: string };
         Returns: {
@@ -3852,7 +3887,7 @@ export type Database = {
     };
     Enums: {
       account_status: "active" | "suspended" | "pending";
-      attempt_status: "in_progress" | "submitted" | "graded" | "invalidated";
+      attempt_status: "in_progress" | "submitted" | "graded" | "invalidated" | "expired";
       attendance_status: "present" | "absent" | "late" | "excused";
       course_status: "draft" | "published" | "archived";
       enrollment_status: "active" | "completed" | "dropped";
@@ -3996,7 +4031,7 @@ export const Constants = {
   public: {
     Enums: {
       account_status: ["active", "suspended", "pending"],
-      attempt_status: ["in_progress", "submitted", "graded", "invalidated"],
+      attempt_status: ["in_progress", "submitted", "graded", "invalidated", "expired"],
       attendance_status: ["present", "absent", "late", "excused"],
       course_status: ["draft", "published", "archived"],
       enrollment_status: ["active", "completed", "dropped"],

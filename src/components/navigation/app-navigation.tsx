@@ -17,18 +17,16 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { NavItem, NavSection } from "@/types/navigation";
 
 function isItemActive(pathname: string, activeItemId: string | undefined, item: NavItem): boolean {
   if (activeItemId) return activeItemId === item.id;
   if (item.href.includes("#")) return false;
+  if (item.extraActivePrefixes?.some((prefix) => pathname.startsWith(prefix))) {
+    return true;
+  }
   if (item.exact) return pathname === item.href;
   return pathname === item.href || pathname.startsWith(`${item.href}/`);
 }
@@ -100,15 +98,10 @@ interface AppSidebarProps {
   footerSlot?: React.ReactNode;
 }
 
-export function AppSidebar({
-  sections,
-  activeItemId,
-  onSelectItem,
-  footerSlot,
-}: AppSidebarProps) {
+export function AppSidebar({ sections, activeItemId, onSelectItem, footerSlot }: AppSidebarProps) {
   const pathname = usePathname();
   const { state, isCompact, toggle } = useSidebar();
-  
+
   const seg = pathname.split("/")[1] || "";
   const currentRole =
     seg === "admin" || seg === "teacher" || seg === "student"
@@ -124,7 +117,7 @@ export function AppSidebar({
       <aside
         aria-label="Primary sidebar"
         className={cn(
-          "sticky top-0 hidden h-dvh shrink-0 flex-col border-e border-sidebar-border bg-background/90 backdrop-blur-md text-sidebar-foreground dark:bg-[#0a1f1d] dark:backdrop-blur-none md:flex",
+          "sticky top-0 hidden h-dvh shrink-0 flex-col border-e border-sidebar-border bg-background/90 text-sidebar-foreground backdrop-blur-md md:flex dark:bg-[#0a1f1d] dark:backdrop-blur-none",
           "w-64 transition-[width] duration-200 ease-standard compact:w-17",
         )}
       >
@@ -207,14 +200,10 @@ interface MobileNavDrawerProps {
   onSelectItem?: (item: NavItem) => void;
 }
 
-export function MobileNavDrawer({
-  sections,
-  activeItemId,
-  onSelectItem,
-}: MobileNavDrawerProps) {
+export function MobileNavDrawer({ sections, activeItemId, onSelectItem }: MobileNavDrawerProps) {
   const pathname = usePathname();
   const { mobileOpen, setMobileOpen } = useSidebar();
-  
+
   const seg = pathname.split("/")[1] || "";
   const currentRole =
     seg === "admin" || seg === "teacher" || seg === "student"
@@ -231,13 +220,16 @@ export function MobileNavDrawer({
         <Button
           variant="outline"
           size="icon-sm"
-          className="md:hidden bg-background/90 dark:bg-[#0a1f1d]"
+          className="bg-background/90 md:hidden dark:bg-[#0a1f1d]"
           aria-label="Open navigation menu"
         >
           <Menu className="size-4" aria-hidden="true" />
         </Button>
       </SheetTrigger>
-        <SheetContent side="left" className="w-72 p-0 bg-background/95 backdrop-blur-xl dark:bg-[#0a1f1d] dark:backdrop-blur-none">
+      <SheetContent
+        side="left"
+        className="w-72 bg-background/95 p-0 backdrop-blur-xl dark:bg-[#0a1f1d] dark:backdrop-blur-none"
+      >
         <SheetHeader className="border-b border-border px-4 py-3.5 text-start">
           <SheetTitle asChild>
             <Link
@@ -248,11 +240,12 @@ export function MobileNavDrawer({
               <BrandLogo />
             </Link>
           </SheetTitle>
-          <SheetDescription className="sr-only">
-            Navigate across Learnix sections.
-          </SheetDescription>
+          <SheetDescription className="sr-only">Navigate across Learnix sections.</SheetDescription>
         </SheetHeader>
-        <nav aria-label="Mobile navigation" className="flex flex-1 flex-col gap-5 overflow-y-auto p-3">
+        <nav
+          aria-label="Mobile navigation"
+          className="flex flex-1 flex-col gap-5 overflow-y-auto p-3"
+        >
           {sections.map((section) => (
             <div key={section.id} className="flex flex-col gap-1">
               {section.title ? (
@@ -288,11 +281,7 @@ interface MobileBottomNavProps {
   onSelectItem?: (item: NavItem) => void;
 }
 
-export function MobileBottomNav({
-  sections,
-  activeItemId,
-  onSelectItem,
-}: MobileBottomNavProps) {
+export function MobileBottomNav({ sections, activeItemId, onSelectItem }: MobileBottomNavProps) {
   const pathname = usePathname();
   const primaryItems = sections
     .flatMap((section) => section.items)
@@ -304,7 +293,7 @@ export function MobileBottomNav({
   return (
     <nav
       aria-label="Quick mobile navigation"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/90 backdrop-blur-md dark:bg-[#0a1f1d] dark:backdrop-blur-none md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/90 backdrop-blur-md md:hidden dark:bg-[#0a1f1d] dark:backdrop-blur-none"
     >
       <ul className="grid h-16 grid-cols-4 items-center px-2" role="list">
         {primaryItems.map((item) => {
@@ -318,9 +307,7 @@ export function MobileBottomNav({
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex w-full flex-col items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-medium transition-colors",
-                  active
-                    ? "text-gold-foreground"
-                    : "text-muted-foreground hover:text-foreground",
+                  active ? "text-gold-foreground" : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 <span
@@ -359,7 +346,7 @@ export function AppTopbar({
   actions,
 }: AppTopbarProps) {
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-border bg-background/90 backdrop-blur-md px-4 dark:bg-[#0a1f1d] dark:backdrop-blur-none sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-border bg-background/90 px-4 backdrop-blur-md sm:px-6 lg:px-8 dark:bg-[#0a1f1d] dark:backdrop-blur-none">
       <div className="flex min-w-0 items-center gap-3">
         <MobileNavDrawer
           sections={sections}

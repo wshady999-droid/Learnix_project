@@ -1,15 +1,19 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
+  AlertTriangle,
+  BookOpen,
+  CheckCircle2,
   ClipboardCheck,
   CopyPlus,
   Database,
   Edit3,
   Eye,
+  FileText,
   Image as ImageIcon,
   Layers,
   Loader2,
@@ -21,10 +25,17 @@ import {
   Sparkles,
   Trash2,
   Upload,
+  UserCheck,
+  UserX,
   Users,
+  X,
 } from "lucide-react";
 
-import type { GeneratedDraftQuestion } from "@/app/api/ai/teacher/route";
+import type {
+  ExamGenerationStreamEvent,
+  ExamLoadingStageId,
+  GeneratedDraftQuestion,
+} from "@/app/api/ai/teacher/route";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { useLocale } from "@/components/i18n/locale-provider";
 import { Badge } from "@/components/ui/badge";
@@ -55,8 +66,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { UploadProgress } from "@/components/ui/upload-progress";
 import { getTeacherDictionary } from "@/i18n/teacher-dictionaries";
-import { getNowDateTimeLocalString } from "@/lib/date-validation";
+import {
+  dateTimeLocalToIso,
+  getNowDateTimeLocalString,
+  isoToDateTimeLocalString,
+} from "@/lib/date-validation";
 import {
   getOptionLetter,
   sanitizeQuizOptionText,
@@ -66,11 +82,15 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import type { TableRow as DbTableRow } from "@/services/db/utils";
 import {
+  teacherCancelExamAttemptAction,
   teacherDeleteExamAction,
   teacherDeleteQuestionAction,
   teacherImportBankQuestionToExamAction,
+  teacherReviewPausedExamAttemptAction,
+  teacherReviewPhoneDetectionAction,
   teacherSaveExamAction,
   teacherSaveGeneratedQuizAction,
+  teacherSaveLearningResourceAction,
   teacherSaveQuestionAction,
 } from "@/services/teacher/actions";
 import type { TeacherExamBuilderData } from "@/services/teacher/queries";
@@ -79,33 +99,190 @@ interface TeacherExamsClientProps {
   data: TeacherExamBuilderData;
 }
 
+const EXAM_LOADING_STAGES: ReadonlyArray<{
+  id: ExamLoadingStageId;
+  label: string;
+}> = [
+  { id: "reading_file", label: "Reading selected file" },
+  { id: "extracting_content", label: "Extracting content" },
+  { id: "analyzing_material", label: "Analyzing learning material" },
+  { id: "generating_questions", label: "Generating questions" },
+  { id: "preparing_questions", label: "Preparing questions" },
+];
+
+async function consumeTeacherAiStream(
+  res: Response,
+  onStage: (stage: ExamLoadingStageId, label: string, detail?: string) => void,
+): Promise<{
+  ok: boolean;
+  error?: string;
+  errorCode?: string;
+  data?: {
+    draftQuestions: GeneratedDraftQuestion[];
+    sourceSummary?: {
+      filesProcessed: string[];
+      totalWords: number;
+      usedOcr: boolean;
+    };
+  };
+}> {
+  const contentType = (res.headers.get("content-type") ?? "").toLowerCase();
+  if (!contentType.includes("application/x-ndjson") || !res.body) {
+    try {
+      const json = (await res.json()) as {
+        ok: boolean;
+        error?: string;
+        errorCode?: string;
+        data?: {
+          draftQuestions: GeneratedDraftQuestion[];
+          sourceSummary?: {
+            filesProcessed: string[];
+            totalWords: number;
+            usedOcr: boolean;
+          };
+        };
+      };
+      return json;
+    } catch {
+      return {
+        ok: false,
+        error: `Request failed (HTTP ${res.status}).`,
+      };
+    }
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let finalPayload: {
+    ok: boolean;
+    error?: string;
+    errorCode?: string;
+    data?: {
+      draftQuestions: GeneratedDraftQuestion[];
+      sourceSummary?: {
+        filesProcessed: string[];
+        totalWords: number;
+        usedOcr: boolean;
+      };
+    };
+  } | null = null;
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() ?? "";
+
+    for (const rawLine of lines) {
+      const trimmed = rawLine.trim();
+      if (!trimmed) continue;
+      try {
+        const event = JSON.parse(trimmed) as ExamGenerationStreamEvent;
+        if (event.type === "stage") {
+          onStage(event.stage, event.label, event.detail);
+        } else if (event.type === "result") {
+          if (event.ok) {
+            finalPayload = { ok: true, data: event.data };
+          } else {
+            finalPayload = {
+              ok: false,
+              error: event.error,
+              errorCode: event.errorCode,
+            };
+          }
+        }
+      } catch {
+        // Ignore partial / malformed stream line
+      }
+    }
+  }
+
+  if (buffer.trim()) {
+    try {
+      const event = JSON.parse(buffer.trim()) as ExamGenerationStreamEvent;
+      if (event.type === "result") {
+        finalPayload = event.ok
+          ? { ok: true, data: event.data }
+          : { ok: false, error: event.error, errorCode: event.errorCode };
+      }
+    } catch {
+      // Ignore trailing fragment
+    }
+  }
+
+  return (
+    finalPayload ?? {
+      ok: false,
+      error: "Connection interrupted before AI question generation finished.",
+    }
+  );
+}
+
+function formatCleanFileLabel(storagePathOrName: string): string {
+  const raw = storagePathOrName.split("/").pop() || storagePathOrName;
+  return raw.replace(/^\d{10,15}_/, "");
+}
+
+function getFileExtensionBadge(fileName: string, fallback: string): string {
+  const ext = fileName.includes(".")
+    ? (fileName.split(".").pop() ?? "").toUpperCase()
+    : "";
+  if (["PDF", "DOCX", "PPTX", "TXT", "MD", "CSV", "XLSX"].includes(ext)) {
+    return ext;
+  }
+  return fallback;
+}
+
+function FieldError({ message }: { message?: string }) {
+  if (!message) return null;
+  return <p className="text-xs font-medium text-destructive">{message}</p>;
+}
+
+function currentEpochMs(): number {
+  return Date.now();
+}
+
 export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
   const router = useRouter();
   const { locale } = useLocale();
   const t = getTeacherDictionary(locale);
   const [isPending, startTransition] = useTransition();
 
+  // Loading Global State
+  const [loadingState, setLoadingState] = useState<{
+    isOpen: boolean;
+    progress: number;
+    isCompleted: boolean;
+    title: string;
+    description: string;
+  }>({
+    isOpen: false,
+    progress: 0,
+    isCompleted: false,
+    title: "",
+    description: "",
+  });
+
   const [activeTab, setActiveTab] = useState<
     "exams" | "ai-generator" | "builder" | "roster" | "bank"
   >("exams");
-  const [selectedExamId, setSelectedExamId] = useState<string>(
-    data.exams[0]?.id ?? "",
-  );
-  const [bankDifficultyFilter, setBankDifficultyFilter] =
-    useState<string>("all");
+  const [selectedExamId, setSelectedExamId] = useState<string>(data.exams[0]?.id ?? "");
+  const [bankDifficultyFilter, setBankDifficultyFilter] = useState<string>("all");
 
-  // AI Quiz Generator state
-  const [genCourseId, setGenCourseId] = useState<string>(
-    data.courses[0]?.id ?? "",
-  );
+  const [genCourseId, setGenCourseId] = useState<string>(data.courses[0]?.id ?? "");
   const [genTitle, setGenTitle] = useState("");
   const [genQuestionCount, setGenQuestionCount] = useState("5");
   const [genTotalMarks, setGenTotalMarks] = useState("50");
-  const [genDifficulty, setGenDifficulty] = useState<
-    "balanced" | "easy" | "medium" | "hard"
-  >("balanced");
+  const [genDifficulty, setGenDifficulty] = useState<"balanced" | "easy" | "medium" | "hard">(
+    "balanced",
+  );
+  const [genLanguage, setGenLanguage] = useState<"auto" | "en" | "ar" | "fr" | "de" | "it">(
+    "auto",
+  );
   const [genTypes, setGenTypes] = useState<
-    Array<"single_choice" | "multiple_choice" | "true_false" | "short_answer">
+    Array<"single_choice" | "multiple_choice" | "true_false" | "short_answer" | "essay">
   >(["single_choice", "true_false"]);
   const [genDeadline, setGenDeadline] = useState("");
   const [genDurationMinutes, setGenDurationMinutes] = useState("30");
@@ -114,19 +291,23 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
   const [selectedMaterialIds, setSelectedMaterialIds] = useState<string[]>([]);
   const [generatingAiQuiz, setGeneratingAiQuiz] = useState(false);
   const [replacingIndex, setReplacingIndex] = useState<number | null>(null);
-  const [draftQuestions, setDraftQuestions] = useState<
-    GeneratedDraftQuestion[]
-  >([]);
+  const [activeLoadingStage, setActiveLoadingStage] = useState<ExamLoadingStageId | null>(null);
+  const [loadingStageDetail, setLoadingStageDetail] = useState<string>("");
+  const [completedStages, setCompletedStages] = useState<ExamLoadingStageId[]>([]);
+  const [aiGenError, setAiGenError] = useState<string | null>(null);
+  const [sourceSummary, setSourceSummary] = useState<{
+    filesProcessed: string[];
+    totalWords: number;
+    usedOcr: boolean;
+  } | null>(null);
+  const [uploadingSourceFile, setUploadingSourceFile] = useState(false);
+  const generationLockRef = useRef(false);
+  const [draftQuestions, setDraftQuestions] = useState<GeneratedDraftQuestion[]>([]);
   const [previewQuizOpen, setPreviewQuizOpen] = useState(false);
 
-  // Exam modal state
   const [examDialogOpen, setExamDialogOpen] = useState(false);
-  const [editingExamId, setEditingExamId] = useState<string | undefined>(
-    undefined,
-  );
-  const [examCourseId, setExamCourseId] = useState<string>(
-    data.courses[0]?.id ?? "",
-  );
+  const [editingExamId, setEditingExamId] = useState<string | undefined>(undefined);
+  const [examCourseId, setExamCourseId] = useState<string>(data.courses[0]?.id ?? "");
   const [examChapterId, setExamChapterId] = useState<string>("none");
   const [examClassId, setExamClassId] = useState<string>("none");
   const [assignedStudentIds, setAssignedStudentIds] = useState<string[]>([]);
@@ -139,34 +320,38 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
   const [examMaxAttempts, setExamMaxAttempts] = useState("1");
   const [examRandomCount, setExamRandomCount] = useState("0");
   const [examVersionCount, setExamVersionCount] = useState("1");
-  const [examAvailableFrom, setExamAvailableFrom] = useState("");
   const [examAvailableUntil, setExamAvailableUntil] = useState("");
+  const [examEffectiveStartIso, setExamEffectiveStartIso] = useState<string | null>(null);
+  const [examFieldErrors, setExamFieldErrors] = useState<Record<string, string>>({});
   const [shuffleQuestions, setShuffleQuestions] = useState(true);
   const [shuffleOptions, setShuffleOptions] = useState(true);
   const [strictProctoring, setStrictProctoring] = useState(true);
-  const [cameraMonitoringEnabled, setCameraMonitoringEnabled] = useState(false);
+  const [cameraMonitoringEnabled, setCameraMonitoringEnabled] = useState(true);
   const [allowAnswerReview, setAllowAnswerReview] = useState(true);
   const [retentionDays, setRetentionDays] = useState("30");
   const [showResultsImmediately, setShowResultsImmediately] = useState(true);
-  const [examStatus, setExamStatus] = useState<
-    "draft" | "published" | "closed" | "archived"
-  >("draft");
+  const [examStatus, setExamStatus] = useState<"draft" | "published" | "closed" | "archived">(
+    "draft",
+  );
 
-  // Question modal state
+  const [reviewDialogOpen, setReviewDialogOpen] = useState(false);
+  const [reviewAttemptId, setReviewAttemptId] = useState<string | null>(null);
+  const [reviewStudentName, setReviewStudentName] = useState("");
+  const [reviewExamTitle, setReviewExamTitle] = useState("");
+  const [reviewViolationReason, setReviewViolationReason] = useState("");
+  const [reviewViolationTime, setReviewViolationTime] = useState("");
+  const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
+  const [cancelAttemptId, setCancelAttemptId] = useState<string | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+
   const [questionDialogOpen, setQuestionDialogOpen] = useState(false);
-  const [editingQuestionId, setEditingQuestionId] = useState<
-    string | undefined
-  >(undefined);
+  const [editingQuestionId, setEditingQuestionId] = useState<string | undefined>(undefined);
   const [questionType, setQuestionType] = useState<
-    | "single_choice"
-    | "multiple_choice"
-    | "true_false"
-    | "short_answer"
-    | "essay"
+    "single_choice" | "multiple_choice" | "true_false" | "short_answer" | "essay"
   >("single_choice");
-  const [questionDifficulty, setQuestionDifficulty] = useState<
-    "easy" | "medium" | "hard"
-  >("medium");
+  const [questionDifficulty, setQuestionDifficulty] = useState<"easy" | "medium" | "hard">(
+    "medium",
+  );
   const [questionPoints, setQuestionPoints] = useState("5");
   const [questionOrder, setQuestionOrder] = useState("1");
   const [questionPrompt, setQuestionPrompt] = useState("");
@@ -197,15 +382,10 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
     return items.filter((q) => q.difficulty === bankDifficultyFilter);
   }, [data.questions, bankDifficultyFilter]);
 
-  // Student Quiz Roster: completed vs not attempted for the selected quiz
   const examStudentRoster = useMemo(() => {
     if (!activeExam) return { completed: [], notAttempted: [] };
-    const enrolled = data.enrollments.filter(
-      (e) => e.courseId === activeExam.course_id,
-    );
-    const attemptsForExam = data.examAttemptsSummary.filter(
-      (a) => a.examId === activeExam.id,
-    );
+    const enrolled = data.enrollments.filter((e) => e.courseId === activeExam.course_id);
+    const attemptsForExam = data.examAttemptsSummary.filter((a) => a.examId === activeExam.id);
 
     const completed: Array<{
       studentId: string;
@@ -222,9 +402,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
     }> = [];
 
     for (const stu of enrolled) {
-      const stuAttempts = attemptsForExam.filter(
-        (a) => a.studentId === stu.studentId,
-      );
+      const stuAttempts = attemptsForExam.filter((a) => a.studentId === stu.studentId);
       if (stuAttempts.length > 0) {
         const latest = stuAttempts[0]!;
         completed.push({
@@ -247,29 +425,331 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
     return { completed, notAttempted };
   }, [activeExam, data.enrollments, data.examAttemptsSummary]);
 
-  function toggleGenType(
-    type: "single_choice" | "multiple_choice" | "true_false" | "short_answer",
-  ) {
-    setGenTypes((prev) =>
-      prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type],
+  const reviewRequiredAttempts = useMemo(() => {
+    return data.examAttemptsSummary.filter(
+      (a) => a.isPaused && a.status === "in_progress",
     );
+  }, [data.examAttemptsSummary]);
+
+  function openReviewDialog(att: (typeof reviewRequiredAttempts)[number]) {
+    const exam = data.exams.find((e) => e.id === att.examId);
+    const student = data.assignedStudents.find((s) => s.id === att.studentId);
+    setReviewAttemptId(att.attemptId ?? null);
+    setReviewStudentName(student?.fullName ?? "Student");
+    setReviewExamTitle(exam?.title ?? "Examination");
+    setReviewViolationReason(att.pausedReason ?? "Proctoring event");
+    setReviewViolationTime(
+      att.submittedAt ? new Date(att.submittedAt).toLocaleString() : "",
+    );
+    setReviewDialogOpen(true);
+  }
+
+  function openCancelDialog(attemptId: string | null) {
+    setCancelAttemptId(attemptId);
+    setCancelReason("");
+    setCancelConfirmOpen(true);
+  }
+
+  async function handleApproveResume() {
+    if (!reviewAttemptId) return;
+    startTransition(async () => {
+      const res = await teacherReviewPausedExamAttemptAction({
+        attemptId: reviewAttemptId,
+        decision: "approved",
+        reviewNotes: "Resumed after teacher review.",
+      });
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      setReviewDialogOpen(false);
+      toast.success("Student approved to continue. Camera re-verification is required on resume.");
+    });
+  }
+
+  async function handleCancelExam() {
+    if (!cancelAttemptId || !cancelReason.trim()) return;
+    startTransition(async () => {
+      const res = await teacherCancelExamAttemptAction({
+        attemptId: cancelAttemptId,
+        cancellationReason: cancelReason.trim(),
+      });
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      setCancelConfirmOpen(false);
+      setCancelAttemptId(null);
+      setCancelReason("");
+      toast.success("Exam cancelled and zero score assigned.");
+    });
+  }
+
+  const selectableCourseMaterials = useMemo(() => {
+    const lessonIdsWithDocs = new Set<string>();
+    const items: Array<{
+      id: string;
+      title: string;
+      subtitle?: string;
+      kindLabel: string;
+      supported: boolean;
+    }> = [];
+
+    for (const l of data.lessons) {
+      if (l.course_id !== genCourseId) continue;
+      const hasAttachment = Boolean(l.attachment_storage_path);
+      const hasNotes = Boolean(l.content_markdown && l.content_markdown.trim().length > 0);
+      if (!hasAttachment && !hasNotes) continue;
+
+      lessonIdsWithDocs.add(l.id);
+      const cleanFile = l.attachment_storage_path
+        ? formatCleanFileLabel(l.attachment_storage_path)
+        : "";
+      const extLabel = cleanFile
+        ? getFileExtensionBadge(cleanFile, l.content_type.toUpperCase())
+        : "NOTES";
+      items.push({
+        id: l.id,
+        title: l.title,
+        subtitle: cleanFile && cleanFile !== l.title ? cleanFile : undefined,
+        kindLabel: hasAttachment ? `Lesson (${extLabel})` : "Lesson Notes",
+        supported: true,
+      });
+    }
+
+    for (const r of data.learningResources) {
+      if (r.course_id !== genCourseId) continue;
+      const isExternalOnly = !r.storage_path && Boolean(r.external_url);
+      const fileLabel = r.file_name || (r.storage_path ? formatCleanFileLabel(r.storage_path) : "");
+      const extLabel = isExternalOnly
+        ? "LINK (UNSUPPORTED)"
+        : getFileExtensionBadge(fileLabel || r.title, r.resource_type.toUpperCase());
+      items.push({
+        id: r.id,
+        title: r.title,
+        subtitle: fileLabel && fileLabel !== r.title ? fileLabel : undefined,
+        kindLabel: extLabel,
+        supported: !isExternalOnly,
+      });
+    }
+
+    for (const m of data.assignmentMaterials) {
+      if (m.course_id !== genCourseId) continue;
+      const extLabel = getFileExtensionBadge(m.file_name, "FILE");
+      items.push({
+        id: m.id,
+        title: m.file_name,
+        kindLabel: `Assignment (${extLabel})`,
+        supported: true,
+      });
+    }
+
+    const existingNames = new Set(
+      items.flatMap((it) => [it.title.toLowerCase(), (it.subtitle ?? "").toLowerCase()]).filter(Boolean),
+    );
+    for (const doc of data.ingestedDocuments ?? []) {
+      if (doc.courseId !== genCourseId) continue;
+      if (doc.lessonId && lessonIdsWithDocs.has(doc.lessonId)) continue;
+      if (existingNames.has(doc.sourceTitle.toLowerCase())) continue;
+      const extLabel = getFileExtensionBadge(doc.sourceTitle, doc.sourceType.toUpperCase());
+      items.push({
+        id: doc.materialKey,
+        title: doc.sourceTitle,
+        subtitle: `${doc.chunkCount} indexed section(s)`,
+        kindLabel: `AI Material (${extLabel})`,
+        supported: true,
+      });
+    }
+
+    return items;
+  }, [
+    data.lessons,
+    data.learningResources,
+    data.assignmentMaterials,
+    data.ingestedDocuments,
+    genCourseId,
+  ]);
+
+  function toggleGenType(
+    type: "single_choice" | "multiple_choice" | "true_false" | "short_answer" | "essay",
+  ) {
+    setGenTypes((prev) => (prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type]));
+  }
+
+  async function handleQuickUploadSourceFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    if (!genCourseId) {
+      toast.error("Select a course first before uploading a file.");
+      return;
+    }
+
+    const ext = (file.name.split(".").pop() ?? "").toLowerCase();
+    const supportedMap: Record<
+      string,
+      {
+        mime: string;
+        bucket: "course-pdfs" | "course-presentations" | "course-materials";
+        resourceType: "pdf" | "file" | "presentation";
+      }
+    > = {
+      pdf: { mime: "application/pdf", bucket: "course-pdfs", resourceType: "pdf" },
+      docx: {
+        mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        bucket: "course-materials",
+        resourceType: "file",
+      },
+      pptx: {
+        mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        bucket: "course-presentations",
+        resourceType: "presentation",
+      },
+      txt: { mime: "text/plain", bucket: "course-materials", resourceType: "file" },
+      md: { mime: "text/markdown", bucket: "course-materials", resourceType: "file" },
+    };
+
+    const meta = supportedMap[ext];
+    if (!meta) {
+      const msg =
+        ext === "doc" || ext === "ppt"
+          ? `Legacy .${ext} format is not supported. Please convert "${file.name}" to .${ext}x or .pdf.`
+          : `Unsupported file type (.${ext || "unknown"}). Please upload a PDF, DOCX, PPTX, or TXT file.`;
+      setAiGenError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    if (file.size <= 0) {
+      const msg = `The file "${file.name}" is empty (0 bytes).`;
+      setAiGenError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    if (file.size > 50 * 1024 * 1024) {
+      const msg = "File size exceeds 50 MB limit.";
+      setAiGenError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    setLoadingState({
+      isOpen: true,
+      progress: 0,
+      isCompleted: false,
+      title: "Uploading Source File",
+      description: `Please wait while we upload ${file.name}...`,
+    });
+
+    const interval = setInterval(() => {
+      setLoadingState((prev) => ({
+        ...prev,
+        progress: prev.progress >= 90 ? 90 : prev.progress + 10,
+      }));
+    }, 300);
+
+    setUploadingSourceFile(true);
+    setAiGenError(null);
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+      const storagePath = `${genCourseId}/${Date.now()}_${safeName}`;
+
+      const { error: uploadErr } = await supabase.storage
+        .from(meta.bucket)
+        .upload(storagePath, file, {
+          upsert: false,
+          contentType: meta.mime,
+        });
+
+      if (uploadErr) {
+        setAiGenError(uploadErr.message);
+        toast.error(uploadErr.message);
+        return;
+      }
+
+      const saveRes = await teacherSaveLearningResourceAction({
+        courseId: genCourseId,
+        title: file.name.replace(/\.[^.]+$/, "").slice(0, 150) || file.name,
+        resourceType: meta.resourceType,
+        storageBucket: meta.bucket,
+        storagePath,
+        fileName: file.name,
+        fileSizeBytes: file.size,
+        mimeType: meta.mime,
+        isPublished: true,
+      });
+
+      if (!saveRes.ok) {
+        setAiGenError(saveRes.error);
+        toast.error(saveRes.error);
+        return;
+      }
+
+      setSelectedMaterialIds((prev) =>
+        prev.includes(saveRes.data.id) ? prev : [...prev, saveRes.data.id],
+      );
+      toast.success(`Uploaded and selected "${file.name}".`);
+      router.refresh();
+    } catch {
+      const msg = "Network error while uploading course file.";
+      setAiGenError(msg);
+      toast.error(msg);
+    } finally {
+      clearInterval(interval);
+      setLoadingState((prev) => ({ ...prev, progress: 100, isCompleted: true }));
+      setTimeout(() => setLoadingState((prev) => ({ ...prev, isOpen: false })), 1000);
+      setUploadingSourceFile(false);
+    }
+  }
+
+  function recordLiveStage(stage: ExamLoadingStageId, _label: string, detail?: string) {
+    setActiveLoadingStage((prevStage) => {
+      if (prevStage && prevStage !== stage) {
+        setCompletedStages((done) =>
+          done.includes(prevStage) ? done : [...done, prevStage],
+        );
+      }
+      return stage;
+    });
+    if (detail) {
+      setLoadingStageDetail(detail);
+    }
   }
 
   async function handleGenerateAiQuiz() {
+    if (generationLockRef.current || generatingAiQuiz || replacingIndex !== null) {
+      return;
+    }
     if (!genCourseId) {
-      toast.error("Select a course first.");
+      const msg = "Please select a course first.";
+      setAiGenError(msg);
+      toast.error(msg);
       return;
     }
     if (selectedMaterialIds.length === 0) {
-      toast.error("Select at least one lesson material to generate questions from.");
+      const msg =
+        "Please select at least one uploaded course file (PDF, DOCX, PPTX, or TXT) to generate questions from.";
+      setAiGenError(msg);
+      toast.error(msg);
       return;
     }
     if (genTypes.length === 0) {
-      toast.error("Select at least one question type.");
+      const msg = "Please select at least one question type.";
+      setAiGenError(msg);
+      toast.error(msg);
       return;
     }
 
+    generationLockRef.current = true;
     setGeneratingAiQuiz(true);
+    setAiGenError(null);
+    setCompletedStages([]);
+    setActiveLoadingStage("reading_file");
+    setLoadingStageDetail("Connecting to server to read selected file...");
+
     try {
       const res = await fetch("/api/ai/teacher", {
         method: "POST",
@@ -284,45 +764,73 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
           totalMarks: Math.max(1, Number(genTotalMarks) || 50),
           difficultyMix: genDifficulty,
           questionTypes: genTypes,
+          examLanguage: genLanguage,
           materialIds: selectedMaterialIds,
+          streamStages: true,
         }),
       });
-      const json = (await res.json()) as {
-        ok: boolean;
-        error?: string;
-        data?: { draftQuestions: GeneratedDraftQuestion[] };
-      };
-      if (!res.ok || !json.ok || !json.data) {
-        toast.error(json.error ?? "AI quiz generation failed.");
+
+      const outcome = await consumeTeacherAiStream(res, recordLiveStage);
+
+      if (!outcome.ok || !outcome.data) {
+        const errMsg = outcome.error ?? "AI exam generation failed.";
+        setAiGenError(errMsg);
+        toast.error(errMsg);
         return;
       }
+
       setDraftQuestions(
-        json.data.draftQuestions.map((dq) => ({
+        outcome.data.draftQuestions.map((dq) => ({
           ...dq,
           prompt: dq.prompt.replace(/^\[Draft for Teacher Review\]\s*/i, ""),
         })),
       );
+      setSourceSummary(outcome.data.sourceSummary ?? null);
+
       if (!genTitle.trim()) {
+        const fileBase = outcome.data.sourceSummary?.filesProcessed?.[0]
+          ?.replace(/\.[^.]+$/, "")
+          .trim();
         const derived =
           genTopicFocus.trim() ||
-          `AI Quiz — ${new Date().toLocaleDateString()}`;
-        setGenTitle(derived);
+          (fileBase ? `Exam — ${fileBase}` : `AI Quiz — ${new Date().toLocaleDateString()}`);
+        setGenTitle(derived.slice(0, 150));
       }
       toast.success(
-        `Generated ${json.data.draftQuestions.length} editable draft questions.`,
+        `Generated ${outcome.data.draftQuestions.length} grounded question(s) from selected file.`,
       );
     } catch {
-      toast.error("Failed to connect to AI Quiz Generator.");
+      const msg =
+        "Network error: Could not connect to the AI Exam Generator. Check your connection and retry.";
+      setAiGenError(msg);
+      toast.error(msg);
     } finally {
+      generationLockRef.current = false;
       setGeneratingAiQuiz(false);
+      setActiveLoadingStage(null);
+      setLoadingStageDetail("");
+      setCompletedStages([]);
     }
   }
 
   async function handleReplaceDraftQuestionWithAi(index: number) {
+    if (generationLockRef.current || generatingAiQuiz || replacingIndex !== null) {
+      return;
+    }
     const current = draftQuestions[index];
     if (!current || !genCourseId) return;
 
+    if (selectedMaterialIds.length === 0) {
+      const msg =
+        "Select at least one source file above so the regenerated question stays grounded in your document.";
+      setAiGenError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    generationLockRef.current = true;
     setReplacingIndex(index);
+    setAiGenError(null);
     try {
       const res = await fetch("/api/ai/teacher", {
         method: "POST",
@@ -332,12 +840,16 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
           mode: "question_replacement",
           prompt:
             genTopicFocus.trim() ||
-            `Generate a fresh ${current.difficulty} ${current.questionType} question for "${genTitle}".`,
+            `Generate a fresh ${current.difficulty} ${current.questionType} question grounded strictly in the selected file.`,
           questionCount: 1,
           totalMarks: current.points,
           difficultyMix: current.difficulty,
           questionTypes: [current.questionType],
+          examLanguage: genLanguage,
+          materialIds: selectedMaterialIds,
           existingQuestionPrompt: current.prompt,
+          avoidPrompts: draftQuestions.map((q) => q.prompt),
+          streamStages: false,
         }),
       });
       const json = (await res.json()) as {
@@ -347,7 +859,9 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
       };
       const replacement = json.data?.draftQuestions?.[0];
       if (!res.ok || !json.ok || !replacement) {
-        toast.error(json.error ?? "Failed to replace question with AI.");
+        const msg = json.error ?? "Failed to regenerate question from selected file.";
+        setAiGenError(msg);
+        toast.error(msg);
         return;
       }
       setDraftQuestions((prev) =>
@@ -356,16 +870,18 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
             ? {
                 ...replacement,
                 points: current.points,
-                prompt: replacement.prompt.replace(
-                  /^\[Draft for Teacher Review\]\s*/i,
-                  "",
-                ),
+                prompt: replacement.prompt.replace(/^\[Draft for Teacher Review\]\s*/i, ""),
               }
             : item,
         ),
       );
-      toast.success(`Question ${index + 1} replaced with AI.`);
+      toast.success(`Question ${index + 1} regenerated from selected file.`);
+    } catch {
+      const msg = "Network error while regenerating question.";
+      setAiGenError(msg);
+      toast.error(msg);
     } finally {
+      generationLockRef.current = false;
       setReplacingIndex(null);
     }
   }
@@ -400,9 +916,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
     }
 
     const finalTitle =
-      genTitle.trim() ||
-      genTopicFocus.trim() ||
-      `AI Quiz — ${new Date().toLocaleDateString()}`;
+      genTitle.trim() || genTopicFocus.trim() || `AI Quiz — ${new Date().toLocaleDateString()}`;
 
     startTransition(async () => {
       const res = await teacherSaveGeneratedQuizAction({
@@ -413,9 +927,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
         totalPoints: Number(genTotalMarks) || 50,
         passingScore: 60,
         maxAttempts: Number(genMaxAttempts) || 1,
-        availableUntil: genDeadline
-          ? new Date(genDeadline).toISOString()
-          : null,
+        availableUntil: genDeadline ? new Date(genDeadline).toISOString() : null,
         status,
         materialIds: selectedMaterialIds,
         questions: draftQuestions,
@@ -460,12 +972,13 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
     setExamMaxAttempts("1");
     setExamRandomCount("0");
     setExamVersionCount("1");
-    setExamAvailableFrom("");
     setExamAvailableUntil("");
+    setExamEffectiveStartIso(null);
+    setExamFieldErrors({});
     setShuffleQuestions(true);
     setShuffleOptions(true);
     setStrictProctoring(true);
-    setCameraMonitoringEnabled(false);
+    setCameraMonitoringEnabled(true);
     setAllowAnswerReview(true);
     setRetentionDays("30");
     setShowResultsImmediately(true);
@@ -488,32 +1001,86 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
     setExamMaxAttempts(String(exam.max_attempts));
     setExamRandomCount(String(exam.random_question_count ?? 0));
     setExamVersionCount(String(exam.version_count ?? 1));
-    setExamAvailableFrom(
-      exam.available_from ? exam.available_from.slice(0, 16) : "",
-    );
     setExamAvailableUntil(
-      exam.available_until ? exam.available_until.slice(0, 16) : "",
+      exam.available_until ? isoToDateTimeLocalString(exam.available_until) : "",
     );
+    setExamEffectiveStartIso(exam.available_from ?? exam.created_at ?? null);
     setShuffleQuestions(exam.shuffle_questions);
     setShuffleOptions(exam.shuffle_options);
     setStrictProctoring(exam.strict_proctoring);
-    setCameraMonitoringEnabled(exam.camera_monitoring_enabled);
+    setCameraMonitoringEnabled(true);
     setAllowAnswerReview(exam.allow_answer_review);
     setRetentionDays(String(exam.retention_days ?? 30));
     setShowResultsImmediately(exam.show_results_immediately);
     setExamStatus(exam.status);
+    setExamFieldErrors({});
     setExamDialogOpen(true);
   }
 
   function toggleAssignedStudent(studentId: string) {
     setAssignedStudentIds((prev) =>
-      prev.includes(studentId)
-        ? prev.filter((id) => id !== studentId)
-        : [...prev, studentId],
+      prev.includes(studentId) ? prev.filter((id) => id !== studentId) : [...prev, studentId],
     );
   }
 
   function handleSaveExam() {
+    const errors: Record<string, string> = {};
+
+    const title = examTitle.trim();
+    if (title.length < 3) {
+      errors.title = "Title must be at least 3 characters.";
+    } else if (title.length > 160) {
+      errors.title = "Title must be 160 characters or fewer.";
+    }
+
+    if (examDescription.trim().length > 4000) {
+      errors.description = "Description must be 4000 characters or fewer.";
+    }
+
+    const duration = Number(examDuration);
+    if (!Number.isFinite(duration) || duration < 1 || duration > 360) {
+      errors.duration = "Duration must be between 1 and 360 minutes.";
+    }
+
+    const totalPoints = Number(examTotalPoints);
+    if (!Number.isFinite(totalPoints) || totalPoints < 1 || totalPoints > 1000) {
+      errors.totalPoints = "Total points must be between 1 and 1000.";
+    }
+
+    const passingScore = Number(examPassingScore);
+    if (!Number.isFinite(passingScore) || passingScore < 1 || passingScore > 100) {
+      errors.passingScore = "Passing score must be between 1 and 100.";
+    }
+
+    const maxAttempts = Number(examMaxAttempts);
+    if (!Number.isFinite(maxAttempts) || maxAttempts < 1 || maxAttempts > 10) {
+      errors.maxAttempts = "Max attempts must be between 1 and 10.";
+    }
+
+    const untilIso = dateTimeLocalToIso(examAvailableUntil);
+    const willPublish = examStatus === "published";
+    
+    // التحقق من التاريخ (إجباري في كل الحالات)
+    if (!untilIso) {
+      errors.deadline = "Deadline is required.";
+    } else {
+      const untilMs = new Date(untilIso).getTime();
+      const startMs = examEffectiveStartIso
+        ? new Date(examEffectiveStartIso).getTime()
+        : currentEpochMs();
+      if (untilMs < currentEpochMs() - 2 * 60 * 1000) {
+        errors.deadline = "Deadline cannot be in the past.";
+      } else if (untilMs <= startMs) {
+        errors.deadline = "Deadline must be later than the availability start time.";
+      }
+    }
+
+    setExamFieldErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      toast.error(Object.values(errors)[0]!);
+      return;
+    }
+
     startTransition(async () => {
       const res = await teacherSaveExamAction({
         id: editingExamId,
@@ -530,12 +1097,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
         maxAttempts: Number(examMaxAttempts),
         randomQuestionCount: Number(examRandomCount) || null,
         versionCount: Number(examVersionCount) || 1,
-        availableFrom: examAvailableFrom
-          ? new Date(examAvailableFrom).toISOString()
-          : null,
-        availableUntil: examAvailableUntil
-          ? new Date(examAvailableUntil).toISOString()
-          : null,
+        availableUntil: untilIso,
         shuffleQuestions,
         shuffleOptions,
         strictProctoring,
@@ -559,12 +1121,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
   }
 
   function applyQuestionTypeDefaults(
-    type:
-      | "single_choice"
-      | "multiple_choice"
-      | "true_false"
-      | "short_answer"
-      | "essay",
+    type: "single_choice" | "multiple_choice" | "true_false" | "short_answer" | "essay",
   ) {
     setQuestionType(type);
     if (type === "true_false") {
@@ -626,11 +1183,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
   async function handleDiagramUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file || !activeExam) return;
-    if (
-      !["image/jpeg", "image/png", "image/webp", "image/avif"].includes(
-        file.type,
-      )
-    ) {
+    if (!["image/jpeg", "image/png", "image/webp", "image/avif"].includes(file.type)) {
       toast.error("Only JPG, PNG, WEBP, or AVIF diagram images are supported.");
       return;
     }
@@ -649,9 +1202,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
         return;
       }
 
-      const { data: pub } = supabase.storage
-        .from("course-thumbnails")
-        .getPublicUrl(storagePath);
+      const { data: pub } = supabase.storage.from("course-thumbnails").getPublicUrl(storagePath);
 
       setQuestionMediaUrl(pub.publicUrl);
       toast.success("Diagram uploaded.");
@@ -675,10 +1226,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
         positionOrder: Number(questionOrder),
         mediaUrl: questionMediaUrl || null,
         isInBank: questionInBank,
-        options:
-          questionType === "essay" || questionType === "short_answer"
-            ? []
-            : questionOptions,
+        options: questionType === "essay" || questionType === "short_answer" ? [] : questionOptions,
       });
 
       if (!res.ok) {
@@ -753,19 +1301,11 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
     <div className="space-y-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            {t.exams.title}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t.exams.subtitle}
-          </p>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">{t.exams.title}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t.exams.subtitle}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="gold"
-            size="sm"
-            onClick={() => setActiveTab("ai-generator")}
-          >
+          <Button variant="gold" size="sm" onClick={() => setActiveTab("ai-generator")}>
             <Sparkles className="size-4" />
             <span>AI Quiz Generator</span>
           </Button>
@@ -775,6 +1315,22 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
           </Button>
         </div>
       </div>
+
+      {data.expirationFailures.length > 0 && (
+        <div className="rounded-xl border border-destructive/50 bg-destructive/10 p-3.5 text-xs text-destructive">
+          <p className="font-semibold">
+            Some expired examinations could not be finalized automatically.
+          </p>
+          <p className="mt-1 text-muted-foreground">
+            The following exams failed to expire and may show incomplete results. Refresh to retry.
+          </p>
+          <ul className="mt-1.5 list-inside list-disc">
+            {data.expirationFailures.map((f) => (
+              <li key={f.examId}>{f.examTitle}</li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div className="flex flex-wrap gap-2">
         <Button
@@ -816,7 +1372,6 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
         </Button>
       </div>
 
-      {/* TAB 1: QUIZZES / EXAMINATIONS */}
       {activeTab === "exams" && (
         <div>
           {data.exams.length === 0 ? (
@@ -826,19 +1381,11 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
               description={t.common.noRecordsDescription}
               actions={
                 <div className="flex gap-2">
-                  <Button
-                    variant="gold"
-                    size="sm"
-                    onClick={() => setActiveTab("ai-generator")}
-                  >
+                  <Button variant="gold" size="sm" onClick={() => setActiveTab("ai-generator")}>
                     <Sparkles className="size-4" />
                     <span>Generate Quiz with AI</span>
                   </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={openNewExamModal}
-                  >
+                  <Button variant="outline" size="sm" onClick={openNewExamModal}>
                     <Plus className="size-4" />
                     <span>{t.exams.createExam}</span>
                   </Button>
@@ -848,12 +1395,8 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
           ) : (
             <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
               {data.exams.map((exam) => {
-                const course = data.courses.find(
-                  (c) => c.id === exam.course_id,
-                );
-                const qCount = data.questions.filter(
-                  (q) => q.exam_id === exam.id,
-                ).length;
+                const course = data.courses.find((c) => c.id === exam.course_id);
+                const qCount = data.questions.filter((q) => q.exam_id === exam.id).length;
                 const completedCount = new Set(
                   data.examAttemptsSummary
                     .filter((a) => a.examId === exam.id)
@@ -867,28 +1410,18 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                 return (
                   <Card
                     key={exam.id}
-                    className={
-                      isSelected
-                        ? "border-emerald-500/60 shadow-md"
-                        : "border-border/80"
-                    }
+                    className={isSelected ? "border-emerald-500/60 shadow-md" : "border-border/80"}
                   >
                     <CardHeader className="pb-3">
                       <div className="flex items-center justify-between gap-2">
                         <Badge variant="outline" className="max-w-44 truncate text-xs">
                           {course?.title ?? "Course"}
                         </Badge>
-                        <Badge
-                          variant={
-                            exam.status === "published" ? "gold" : "outline"
-                          }
-                        >
+                        <Badge variant={exam.status === "published" ? "gold" : "outline"}>
                           {exam.status}
                         </Badge>
                       </div>
-                      <CardTitle className="mt-2 text-base">
-                        {exam.title}
-                      </CardTitle>
+                      <CardTitle className="mt-2 text-base">{exam.title}</CardTitle>
                       <CardDescription className="line-clamp-2">
                         {exam.instructions || "Standard timed quiz."}
                       </CardDescription>
@@ -897,15 +1430,11 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                     <CardContent className="space-y-2.5 text-xs text-muted-foreground">
                       <div className="grid grid-cols-4 gap-2 rounded-lg border border-border/70 bg-muted/40 p-2.5 text-center">
                         <div>
-                          <p className="font-semibold text-foreground">
-                            {qCount}
-                          </p>
+                          <p className="font-semibold text-foreground">{qCount}</p>
                           <p className="text-[11px]">Questions</p>
                         </div>
                         <div>
-                          <p className="font-semibold text-foreground">
-                            {exam.duration_minutes}m
-                          </p>
+                          <p className="font-semibold text-foreground">{exam.duration_minutes}m</p>
                           <p className="text-[11px]">Time</p>
                         </div>
                         <div>
@@ -923,13 +1452,9 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge variant="outline">
-                          Attempts: {exam.max_attempts}
-                        </Badge>
+                        <Badge variant="outline">Attempts: {exam.max_attempts}</Badge>
                         {exam.available_until && (
-                          <Badge variant="outline">
-                            Due {exam.available_until.slice(0, 10)}
-                          </Badge>
+                          <Badge variant="outline">Due {exam.available_until.slice(0, 10)}</Badge>
                         )}
                         {exam.shuffle_questions && (
                           <Badge variant="outline">
@@ -972,11 +1497,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                         </Button>
                       </div>
                       <div className="flex items-center gap-1.5">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => openEditExamModal(exam)}
-                        >
+                        <Button variant="ghost" size="sm" onClick={() => openEditExamModal(exam)}>
                           <Edit3 className="size-3.5" />
                           <span>{t.common.edit}</span>
                         </Button>
@@ -999,7 +1520,6 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
         </div>
       )}
 
-      {/* TAB 2: AI QUIZ GENERATOR */}
       {activeTab === "ai-generator" && (
         <div className="space-y-6">
           <Card>
@@ -1009,12 +1529,13 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                 <span>AI Quiz Generator</span>
               </CardTitle>
               <CardDescription>
-                Generate course-grounded quizzes with Learnix AI, edit or replace any question, preview, and save as Draft or Publish.
+                Generate course-grounded quizzes with Learnix AI, edit or replace any question,
+                preview, and save as Draft or Publish.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4 text-xs">
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="space-y-1.5 sm:col-span-2">
+                  <div className="space-y-1.5 sm:col-span-2">
                   <Label>Course *</Label>
                   <select
                     className={cn(fieldBase, "h-9 w-full")}
@@ -1022,6 +1543,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                     onChange={(e) => {
                       setGenCourseId(e.target.value);
                       setSelectedMaterialIds([]);
+                      setAiGenError(null);
                     }}
                   >
                     {data.courses.map((c) => (
@@ -1053,7 +1575,17 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label>Total Marks</Label>
+                  <Label>
+                    Total Marks{" "}
+                    <span className="font-normal text-muted-foreground">
+                      (
+                      {(
+                        Math.max(1, Number(genTotalMarks) || 50) /
+                        Math.max(1, Math.min(30, Number(genQuestionCount) || 5))
+                      ).toFixed(1)}{" "}
+                      pts/q)
+                    </span>
+                  </Label>
                   <Input
                     type="number"
                     min={1}
@@ -1069,19 +1601,33 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                     className={cn(fieldBase, "h-9 w-full")}
                     value={genDifficulty}
                     onChange={(e) =>
-                      setGenDifficulty(
-                        e.target.value as
-                          | "balanced"
-                          | "easy"
-                          | "medium"
-                          | "hard",
-                      )
+                      setGenDifficulty(e.target.value as "balanced" | "easy" | "medium" | "hard")
                     }
                   >
                     <option value="balanced">Balanced Mix</option>
                     <option value="easy">Easy</option>
                     <option value="medium">Medium</option>
                     <option value="hard">Hard</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label>Exam Language</Label>
+                  <select
+                    className={cn(fieldBase, "h-9 w-full")}
+                    value={genLanguage}
+                    onChange={(e) =>
+                      setGenLanguage(
+                        e.target.value as "auto" | "en" | "ar" | "fr" | "de" | "it",
+                      )
+                    }
+                  >
+                    <option value="auto">Auto (Match Selected File)</option>
+                    <option value="en">English</option>
+                    <option value="ar">Arabic (العربية)</option>
+                    <option value="fr">French (Français)</option>
+                    <option value="de">German (Deutsch)</option>
+                    <option value="it">Italian (Italiano)</option>
                   </select>
                 </div>
 
@@ -1126,6 +1672,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                         ["multiple_choice", "Multiple Correct Answers"],
                         ["true_false", "True / False"],
                         ["short_answer", "Short Written Answer"],
+                        ["essay", "Essay"],
                       ] as const
                     ).map(([typeKey, label]) => {
                       const active = genTypes.includes(typeKey);
@@ -1150,67 +1697,61 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                     rows={2}
                     value={genTopicFocus}
                     onChange={(e) => setGenTopicFocus(e.target.value)}
-                    placeholder="Optional: specify chapters, concepts, or formulas to emphasize..."
+                    placeholder="Optional: specify sections, concepts, or formulas within the selected file to emphasize..."
                   />
                 </div>
               </div>
 
-              {/* Source Material Selection (Uploaded Lessons, Assignment Materials & Resources) */}
               <div className="space-y-2">
-                <Label>Select Uploaded Course Materials</Label>
-                <p className="text-xs text-muted-foreground">
-                  Select any uploaded lesson files (PDF, Word, PowerPoint, Excel, text) or course materials to generate exam questions directly from their content.
-                </p>
-                <div className="max-h-52 space-y-1 overflow-y-auto rounded-lg border border-border bg-muted/30 p-2">
-                  {[
-                    ...data.lessons
-                      .filter(
-                        (l) =>
-                          l.course_id === genCourseId &&
-                          Boolean(
-                            l.attachment_storage_path ||
-                              (l.content_markdown &&
-                                l.content_markdown.trim().length > 0),
-                          ),
-                      )
-                      .map((l) => ({
-                        id: l.id,
-                        title: l.title,
-                        kindLabel: l.attachment_storage_path
-                          ? `Lesson File (${l.content_type.toUpperCase()})`
-                          : "Lesson Notes",
-                      })),
-                    ...data.assignmentMaterials
-                      .filter((m) => m.course_id === genCourseId)
-                      .map((m) => ({
-                        id: m.id,
-                        title: m.file_name,
-                        kindLabel: "Assignment Material",
-                      })),
-                    ...data.learningResources
-                      .filter((r) => r.course_id === genCourseId)
-                      .map((r) => ({
-                        id: r.id,
-                        title: r.title,
-                        kindLabel: r.resource_type.toUpperCase(),
-                      })),
-                  ].map((item) => {
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <Label>Select Uploaded Course Materials *</Label>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      Select an uploaded course file (PDF, DOCX, PPTX, or TXT). Questions are
+                      generated strictly from the actual text inside the selected file.
+                    </p>
+                  </div>
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs font-medium text-foreground transition hover:border-emerald-500/50 hover:bg-emerald-500/10">
+                    {uploadingSourceFile ? (
+                      <Loader2 className="size-3.5 animate-spin text-emerald-500" />
+                    ) : (
+                      <Upload className="size-3.5 text-emerald-500" />
+                    )}
+                    <span>{uploadingSourceFile ? "Uploading..." : "Upload File (PDF/DOCX/PPTX/TXT)"}</span>
+                    <input
+                      type="file"
+                      accept=".pdf,.docx,.pptx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain,text/markdown"
+                      className="hidden"
+                      disabled={uploadingSourceFile || generatingAiQuiz}
+                      onChange={(e) => void handleQuickUploadSourceFile(e)}
+                    />
+                  </label>
+                </div>
+
+                <div className="max-h-56 space-y-1 overflow-y-auto rounded-lg border border-border bg-muted/30 p-2">
+                  {selectableCourseMaterials.map((item) => {
                     const isSelected = selectedMaterialIds.includes(item.id);
                     return (
                       <label
                         key={item.id}
-                        className="flex cursor-pointer items-center justify-between gap-2 rounded p-1.5 select-none hover:bg-emerald-500/10"
+                        className={cn(
+                          "flex items-center justify-between gap-2 rounded-md p-2 select-none transition",
+                          item.supported
+                            ? "cursor-pointer hover:bg-emerald-500/10"
+                            : "cursor-not-allowed opacity-60",
+                          isSelected && "bg-emerald-500/10 ring-1 ring-emerald-500/40",
+                        )}
                       >
-                        <div className="flex min-w-0 items-center gap-2">
+                        <div className="flex min-w-0 items-center gap-2.5">
                           <input
                             type="checkbox"
+                            disabled={!item.supported || generatingAiQuiz}
                             checked={isSelected}
                             onChange={(e) => {
+                              setAiGenError(null);
                               if (e.target.checked) {
                                 setSelectedMaterialIds((prev) =>
-                                  prev.includes(item.id)
-                                    ? prev
-                                    : [...prev, item.id],
+                                  prev.includes(item.id) ? prev : [...prev, item.id],
                                 );
                               } else {
                                 setSelectedMaterialIds((prev) =>
@@ -1220,9 +1761,17 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                             }}
                             className="size-4 accent-emerald-500"
                           />
-                          <span className="truncate text-xs font-medium text-foreground">
-                            {item.title}
-                          </span>
+                          <FileText className="size-3.5 shrink-0 text-emerald-500" />
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-medium text-foreground">
+                              {item.title}
+                            </p>
+                            {item.subtitle && (
+                              <p className="truncate text-[11px] text-muted-foreground">
+                                {item.subtitle}
+                              </p>
+                            )}
+                          </div>
                         </div>
                         <Badge variant="outline" className="shrink-0 text-[10px]">
                           {item.kindLabel}
@@ -1230,33 +1779,98 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                       </label>
                     );
                   })}
-                  {data.lessons.filter(
-                    (l) =>
-                      l.course_id === genCourseId &&
-                      Boolean(l.attachment_storage_path || l.content_markdown),
-                  ).length === 0 &&
-                    data.assignmentMaterials.filter(
-                      (m) => m.course_id === genCourseId,
-                    ).length === 0 &&
-                    data.learningResources.filter(
-                      (r) => r.course_id === genCourseId,
-                    ).length === 0 && (
-                      <p className="py-4 text-center text-xs text-muted-foreground">
-                        Upload PDFs, Word documents, or presentations inside your course lessons to select them here.
-                      </p>
-                    )}
+                  {selectableCourseMaterials.length === 0 && (
+                    <p className="py-5 text-center text-xs text-muted-foreground">
+                      No course files uploaded for this course yet. Click{" "}
+                      <span className="font-semibold text-foreground">
+                        Upload File (PDF/DOCX/PPTX/TXT)
+                      </span>{" "}
+                      above or add files inside your course lessons.
+                    </p>
+                  )}
                 </div>
                 {selectedMaterialIds.length > 0 && (
                   <p className="text-xs font-medium text-emerald-500">
-                    {selectedMaterialIds.length} uploaded material(s) selected for AI grounding
+                    {selectedMaterialIds.length} source file(s) selected for strict AI grounding
                   </p>
                 )}
               </div>
 
+              {aiGenError && (
+                <div
+                  role="alert"
+                  className="flex items-start justify-between gap-3 rounded-xl border border-destructive/50 bg-destructive/10 p-3 text-xs text-destructive"
+                >
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+                    <p className="leading-relaxed font-medium">{aiGenError}</p>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Dismiss error"
+                    onClick={() => setAiGenError(null)}
+                    className="rounded p-0.5 text-destructive/80 hover:bg-destructive/15 hover:text-destructive"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                </div>
+              )}
+
+              {generatingAiQuiz && (
+                <div
+                  aria-live="polite"
+                  className="space-y-2.5 rounded-xl border border-emerald-500/40 bg-emerald-500/5 p-3.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                      <Loader2 className="size-4 animate-spin text-emerald-500" />
+                      <span>
+                        {EXAM_LOADING_STAGES.find((s) => s.id === activeLoadingStage)?.label ??
+                          "Processing selected file"}
+                        ...
+                      </span>
+                    </div>
+                    {loadingStageDetail && (
+                      <span className="truncate text-[11px] text-muted-foreground">
+                        {loadingStageDetail}
+                      </span>
+                    )}
+                  </div>
+                  <div className="grid gap-1.5 sm:grid-cols-5">
+                    {EXAM_LOADING_STAGES.map((stage) => {
+                      const isDone = completedStages.includes(stage.id);
+                      const isCurrent = activeLoadingStage === stage.id;
+                      return (
+                        <div
+                          key={stage.id}
+                          className={cn(
+                            "flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] transition-colors",
+                            isCurrent
+                              ? "border-emerald-500/60 bg-emerald-500/15 font-semibold text-foreground"
+                              : isDone
+                                ? "border-emerald-500/30 bg-emerald-500/5 text-emerald-600 dark:text-emerald-400"
+                                : "border-border/60 bg-background/40 text-muted-foreground",
+                          )}
+                        >
+                          {isDone ? (
+                            <CheckCircle2 className="size-3.5 shrink-0 text-emerald-500" />
+                          ) : isCurrent ? (
+                            <Loader2 className="size-3.5 shrink-0 animate-spin text-emerald-500" />
+                          ) : (
+                            <span className="size-2 shrink-0 rounded-full bg-muted-foreground/40" />
+                          )}
+                          <span className="truncate">{stage.label}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 <Button
                   variant="gold"
-                  disabled={generatingAiQuiz}
+                  disabled={generatingAiQuiz || replacingIndex !== null || uploadingSourceFile}
                   onClick={() => void handleGenerateAiQuiz()}
                 >
                   {generatingAiQuiz ? (
@@ -1266,13 +1880,14 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                   )}
                   <span>
                     {generatingAiQuiz
-                      ? "Generating Quiz Questions..."
+                      ? "Generating from Selected File..."
                       : "Generate Questions with AI"}
                   </span>
                 </Button>
                 <Button
                   variant="outline"
                   type="button"
+                  disabled={generatingAiQuiz}
                   onClick={handleAddBlankDraftQuestion}
                 >
                   <Plus className="size-4" />
@@ -1285,31 +1900,48 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
           {draftQuestions.length > 0 && (
             <Card className="border-emerald-500/40">
               <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
+                <div className="space-y-1">
                   <CardTitle className="text-base">
                     Editable Quiz Questions ({draftQuestions.length})
                   </CardTitle>
                   <CardDescription>
                     Total Marks:{" "}
-                    {draftQuestions
-                      .reduce((s, q) => s + Number(q.points || 0), 0)
-                      .toFixed(1)}{" "}
-                    • Review, edit, or replace any question before publishing.
+                    {draftQuestions.reduce((s, q) => s + Number(q.points || 0), 0).toFixed(1)} •
+                    Review, edit, add, delete, or regenerate questions before saving.
                   </CardDescription>
+                  {sourceSummary && sourceSummary.filesProcessed.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[11px] text-emerald-600 dark:text-emerald-400">
+                      <BookOpen className="size-3.5 shrink-0" />
+                      <span>
+                        Grounded in: {sourceSummary.filesProcessed.join(", ")} (
+                        {sourceSummary.totalWords.toLocaleString()} words
+                        {sourceSummary.usedOcr ? " • OCR applied" : ""})
+                      </span>
+                    </div>
+                  )}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => setPreviewQuizOpen(true)}
+                    disabled={generatingAiQuiz || replacingIndex !== null || isPending}
+                    onClick={() => void handleGenerateAiQuiz()}
                   >
+                    {generatingAiQuiz ? (
+                      <Loader2 className="size-3.5 animate-spin" />
+                    ) : (
+                      <RefreshCw className="size-3.5 text-emerald-500" />
+                    )}
+                    <span>Regenerate All</span>
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={() => setPreviewQuizOpen(true)}>
                     <Eye className="size-3.5" />
                     <span>Preview Quiz</span>
                   </Button>
                   <Button
                     variant="outline"
                     size="sm"
-                    disabled={isPending}
+                    disabled={isPending || generatingAiQuiz}
                     onClick={() => handleSaveGeneratedQuiz("draft")}
                   >
                     Save Draft
@@ -1317,7 +1949,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                   <Button
                     variant="gold"
                     size="sm"
-                    disabled={isPending}
+                    disabled={isPending || generatingAiQuiz}
                     onClick={() => handleSaveGeneratedQuiz("published")}
                   >
                     Publish Quiz
@@ -1336,21 +1968,65 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                         <Badge variant="outline" className="font-mono">
                           Q{idx + 1}
                         </Badge>
-                        <Badge variant="outline" className="uppercase">
-                          {dq.questionType.replace("_", " ")}
-                        </Badge>
                         <select
+                          aria-label={`Question ${idx + 1} type`}
+                          className={cn(fieldBase, "h-7 w-40 text-xs")}
+                          value={dq.questionType}
+                          onChange={(e) => {
+                            const nextType = e.target.value as GeneratedDraftQuestion["questionType"];
+                            setDraftQuestions((prev) =>
+                              prev.map((q, i) => {
+                                if (i !== idx) return q;
+                                let nextOpts = q.options;
+                                if (nextType === "true_false") {
+                                  nextOpts = [
+                                    { optionText: "True", isCorrect: true },
+                                    { optionText: "False", isCorrect: false },
+                                  ];
+                                } else if (
+                                  nextType === "short_answer" ||
+                                  nextType === "essay"
+                                ) {
+                                  nextOpts = [];
+                                } else if (q.options.length < 2) {
+                                  nextOpts = [
+                                    { optionText: "Option A", isCorrect: true },
+                                    { optionText: "Option B", isCorrect: false },
+                                    { optionText: "Option C", isCorrect: false },
+                                    { optionText: "Option D", isCorrect: false },
+                                  ];
+                                } else if (
+                                  nextType === "single_choice" &&
+                                  q.options.filter((o) => o.isCorrect).length > 1
+                                ) {
+                                  let firstMarked = false;
+                                  nextOpts = q.options.map((o) => {
+                                    if (o.isCorrect && !firstMarked) {
+                                      firstMarked = true;
+                                      return o;
+                                    }
+                                    return { ...o, isCorrect: false };
+                                  });
+                                }
+                                return { ...q, questionType: nextType, options: nextOpts };
+                              }),
+                            );
+                          }}
+                        >
+                          <option value="single_choice">Single Choice (MCQ)</option>
+                          <option value="multiple_choice">Multiple Choice</option>
+                          <option value="true_false">True / False</option>
+                          <option value="short_answer">Short Answer</option>
+                          <option value="essay">Essay</option>
+                        </select>
+                        <select
+                          aria-label={`Question ${idx + 1} difficulty`}
                           className={cn(fieldBase, "h-7 w-28 text-xs")}
                           value={dq.difficulty}
                           onChange={(e) => {
-                            const nextDiff = e.target.value as
-                              | "easy"
-                              | "medium"
-                              | "hard";
+                            const nextDiff = e.target.value as "easy" | "medium" | "hard";
                             setDraftQuestions((prev) =>
-                              prev.map((q, i) =>
-                                i === idx ? { ...q, difficulty: nextDiff } : q,
-                              ),
+                              prev.map((q, i) => (i === idx ? { ...q, difficulty: nextDiff } : q)),
                             );
                           }}
                         >
@@ -1366,9 +2042,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                             onChange={(e) => {
                               const pts = Number(e.target.value) || 1;
                               setDraftQuestions((prev) =>
-                                prev.map((q, i) =>
-                                  i === idx ? { ...q, points: pts } : q,
-                                ),
+                                prev.map((q, i) => (i === idx ? { ...q, points: pts } : q)),
                               );
                             }}
                           />
@@ -1380,10 +2054,8 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                         <Button
                           variant="outline"
                           size="sm"
-                          disabled={replacingIndex === idx}
-                          onClick={() =>
-                            void handleReplaceDraftQuestionWithAi(idx)
-                          }
+                          disabled={replacingIndex !== null || generatingAiQuiz}
+                          onClick={() => void handleReplaceDraftQuestionWithAi(idx)}
                         >
                           {replacingIndex === idx ? (
                             <Loader2 className="size-3.5 animate-spin" />
@@ -1396,9 +2068,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                           variant="ghost"
                           size="sm"
                           onClick={() =>
-                            setDraftQuestions((prev) =>
-                              prev.filter((_, i) => i !== idx),
-                            )
+                            setDraftQuestions((prev) => prev.filter((_, i) => i !== idx))
                           }
                         >
                           <Trash2 className="size-3.5 text-destructive" />
@@ -1406,105 +2076,168 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                       </div>
                     </div>
 
+                    {dq.sourceReference && (
+                      <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-3 py-2 text-[11px]">
+                        <p className="flex items-center gap-1.5 font-medium text-emerald-700 dark:text-emerald-300">
+                          <BookOpen className="size-3.5 shrink-0" />
+                          <span>Source: {dq.sourceReference}</span>
+                        </p>
+                        {dq.sourceExcerpt && (
+                          <p className="mt-1 line-clamp-2 italic text-muted-foreground">
+                            &ldquo;{dq.sourceExcerpt}&rdquo;
+                          </p>
+                        )}
+                      </div>
+                    )}
+
                     <div className="space-y-1">
                       <Label>Question Prompt</Label>
                       <Textarea
                         rows={2}
+                        dir="auto"
                         value={dq.prompt}
                         onChange={(e) => {
                           const val = e.target.value;
                           setDraftQuestions((prev) =>
-                            prev.map((q, i) =>
-                              i === idx ? { ...q, prompt: val } : q,
-                            ),
+                            prev.map((q, i) => (i === idx ? { ...q, prompt: val } : q)),
                           );
                         }}
                       />
                     </div>
 
-                    {dq.questionType !== "short_answer" &&
-                      dq.questionType !== "essay" && (
-                        <div className="space-y-2">
+                    {dq.questionType !== "short_answer" && dq.questionType !== "essay" && (
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
                           <Label>Answer Options (Check Correct)</Label>
-                          <div className="grid gap-2 sm:grid-cols-2">
-                            {dq.options.map((opt, oIdx) => (
-                              <div
-                                key={oIdx}
-                                className="flex items-center gap-2"
-                              >
-                                <Input
-                                  value={opt.optionText}
-                                  disabled={dq.questionType === "true_false"}
+                          {dq.questionType !== "true_false" && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="h-6 px-2 text-[11px]"
+                              onClick={() =>
+                                setDraftQuestions((prev) =>
+                                  prev.map((q, i) =>
+                                    i === idx
+                                      ? {
+                                          ...q,
+                                          options: [
+                                            ...q.options,
+                                            { optionText: `Option ${q.options.length + 1}`, isCorrect: false },
+                                          ],
+                                        }
+                                      : q,
+                                  ),
+                                )
+                              }
+                            >
+                              <Plus className="size-3" />
+                              <span>Add Option</span>
+                            </Button>
+                          )}
+                        </div>
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          {dq.options.map((opt, oIdx) => (
+                            <div key={oIdx} className="flex items-center gap-2">
+                              <Input
+                                dir="auto"
+                                value={opt.optionText}
+                                disabled={dq.questionType === "true_false"}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setDraftQuestions((prev) =>
+                                    prev.map((q, i) =>
+                                      i === idx
+                                        ? {
+                                            ...q,
+                                            options: q.options.map((o, j) =>
+                                              j === oIdx ? { ...o, optionText: val } : o,
+                                            ),
+                                          }
+                                        : q,
+                                    ),
+                                  );
+                                }}
+                              />
+                              <label className="flex shrink-0 cursor-pointer items-center gap-1 rounded border border-border px-2 py-1.5">
+                                <input
+                                  type="checkbox"
+                                  checked={opt.isCorrect}
                                   onChange={(e) => {
-                                    const val = e.target.value;
+                                    const checked = e.target.checked;
+                                    setDraftQuestions((prev) =>
+                                      prev.map((q, i) => {
+                                        if (i !== idx) return q;
+                                        return {
+                                          ...q,
+                                          options: q.options.map((o, j) => {
+                                            if (
+                                              q.questionType === "single_choice" ||
+                                              q.questionType === "true_false"
+                                            ) {
+                                              return {
+                                                ...o,
+                                                isCorrect: j === oIdx ? checked : false,
+                                              };
+                                            }
+                                            return j === oIdx ? { ...o, isCorrect: checked } : o;
+                                          }),
+                                        };
+                                      }),
+                                    );
+                                  }}
+                                />
+                                <span>✓</span>
+                              </label>
+                              {dq.questionType !== "true_false" && dq.options.length > 2 && (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-8 px-1.5 text-muted-foreground hover:text-destructive"
+                                  onClick={() =>
                                     setDraftQuestions((prev) =>
                                       prev.map((q, i) =>
                                         i === idx
                                           ? {
                                               ...q,
-                                              options: q.options.map((o, j) =>
-                                                j === oIdx
-                                                  ? { ...o, optionText: val }
-                                                  : o,
-                                              ),
+                                              options: q.options.filter((_, j) => j !== oIdx),
                                             }
                                           : q,
                                       ),
-                                    );
-                                  }}
-                                />
-                                <label className="flex shrink-0 cursor-pointer items-center gap-1 rounded border border-border px-2 py-1.5">
-                                  <input
-                                    type="checkbox"
-                                    checked={opt.isCorrect}
-                                    onChange={(e) => {
-                                      const checked = e.target.checked;
-                                      setDraftQuestions((prev) =>
-                                        prev.map((q, i) => {
-                                          if (i !== idx) return q;
-                                          return {
-                                            ...q,
-                                            options: q.options.map((o, j) => {
-                                              if (
-                                                q.questionType ===
-                                                  "single_choice" ||
-                                                q.questionType === "true_false"
-                                              ) {
-                                                return {
-                                                  ...o,
-                                                  isCorrect:
-                                                    j === oIdx
-                                                      ? checked
-                                                      : false,
-                                                };
-                                              }
-                                              return j === oIdx
-                                                ? { ...o, isCorrect: checked }
-                                                : o;
-                                            }),
-                                          };
-                                        }),
-                                      );
-                                    }}
-                                  />
-                                  <span>✓</span>
-                                </label>
-                              </div>
-                            ))}
-                          </div>
+                                    )
+                                  }
+                                >
+                                  <X className="size-3.5" />
+                                </Button>
+                              )}
+                            </div>
+                          ))}
                         </div>
-                      )}
+                      </div>
+                    )}
 
                     <div className="space-y-1">
-                      <Label>Answer Key Explanation / Grading Guide</Label>
-                      <Input
+                      <Label>
+                        {dq.questionType === "short_answer" || dq.questionType === "essay"
+                          ? "Expected Answer & Answer Key (Teacher Review & Grading)"
+                          : "Answer Key Explanation / Grading Guide"}
+                      </Label>
+                      <Textarea
+                        rows={
+                          dq.questionType === "short_answer" || dq.questionType === "essay" ? 3 : 2
+                        }
+                        dir="auto"
                         value={dq.explanation}
+                        placeholder={
+                          dq.questionType === "short_answer" || dq.questionType === "essay"
+                            ? "Expected model answer and grading rubric points..."
+                            : "Optional explanation supporting the correct answer..."
+                        }
                         onChange={(e) => {
                           const val = e.target.value;
                           setDraftQuestions((prev) =>
-                            prev.map((q, i) =>
-                              i === idx ? { ...q, explanation: val } : q,
-                            ),
+                            prev.map((q, i) => (i === idx ? { ...q, explanation: val } : q)),
                           );
                         }}
                       />
@@ -1517,14 +2250,11 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
         </div>
       )}
 
-      {/* TAB 3: QUESTION BUILDER FOR EXISTING QUIZ */}
       {activeTab === "builder" && (
         <Card>
           <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <CardTitle className="text-base">
-                {t.exams.selectExamPrompt}
-              </CardTitle>
+              <CardTitle className="text-base">{t.exams.selectExamPrompt}</CardTitle>
               <CardDescription>
                 Create or edit MCQ, Multiple-Correct, True/False, Short-Answer, and Essay items.
               </CardDescription>
@@ -1563,8 +2293,9 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
               />
             ) : (
               examQuestions.map((q) => {
-                const opts = data.questionOptions.filter(
-                  (o) => o.question_id === q.id,
+                const opts = data.questionOptions.filter((o) => o.question_id === q.id);
+                const qSources = (data.examQuestionMaterials ?? []).filter(
+                  (m) => m.question_id === q.id,
                 );
 
                 return (
@@ -1593,21 +2324,15 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                           >
                             {q.difficulty}
                           </Badge>
-                          <Badge variant="outline">
-                            {Number(q.points)} Marks
-                          </Badge>
+                          <Badge variant="outline">{Number(q.points)} Marks</Badge>
                         </div>
-                        <p className="mt-1.5 text-sm font-semibold text-foreground">
+                        <p className="mt-1.5 text-sm font-semibold text-foreground" dir="auto">
                           {q.prompt}
                         </p>
                       </div>
 
                       <div className="flex items-center gap-1">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => openEditQuestionModal(q)}
-                        >
+                        <Button variant="ghost" size="sm" onClick={() => openEditQuestionModal(q)}>
                           <Edit3 className="size-3.5" />
                         </Button>
                         <Button
@@ -1620,6 +2345,25 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                         </Button>
                       </div>
                     </div>
+
+                    {qSources.length > 0 && (
+                      <div className="mt-2 rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-2.5 py-1.5 text-[11px] text-emerald-700 dark:text-emerald-300">
+                        <span className="inline-flex items-center gap-1.5 font-medium">
+                          <BookOpen className="size-3.5 shrink-0" />
+                          <span>
+                            {qSources
+                              .map((s) =>
+                                s.excerpt
+                                  ? s.excerpt
+                                  : s.page_number
+                                    ? `Source: ${s.material_name} (Page ${s.page_number})`
+                                    : `Source: ${s.material_name}`,
+                              )
+                              .join(" • ")}
+                          </span>
+                        </span>
+                      </div>
+                    )}
 
                     {q.media_url && (
                       <div className="mt-2">
@@ -1637,6 +2381,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                         {opts.map((opt) => (
                           <div
                             key={opt.id}
+                            dir="auto"
                             className={
                               opt.is_correct
                                 ? "rounded-lg border border-emerald-500/60 bg-emerald-500/10 p-2 font-medium text-foreground"
@@ -1653,6 +2398,20 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                         ))}
                       </div>
                     )}
+
+                    {q.explanation && (
+                      <div
+                        dir="auto"
+                        className="mt-2.5 rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-[11px] text-muted-foreground"
+                      >
+                        <span className="font-semibold text-foreground">
+                          {q.question_type === "short_answer" || q.question_type === "essay"
+                            ? "Expected Answer / Rubric: "
+                            : "Explanation: "}
+                        </span>
+                        {q.explanation}
+                      </div>
+                    )}
                   </div>
                 );
               })
@@ -1661,14 +2420,72 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
         </Card>
       )}
 
-      {/* TAB 4: STUDENT QUIZ ROSTER (COMPLETED VS NOT ATTEMPTED + CHAT) */}
+      {activeTab === "roster" && reviewRequiredAttempts.length > 0 && (
+        <Card className="border-destructive/50 bg-destructive/10">
+          <CardHeader className="flex flex-row items-center justify-between gap-3">
+            <div>
+              <CardTitle className="flex items-center gap-2 text-sm">
+                <AlertTriangle className="size-4 text-destructive" />
+                <span>Students Requiring Exam Review</span>
+              </CardTitle>
+              <CardDescription>
+                The following attempts are paused and awaiting your review.
+              </CardDescription>
+            </div>
+            <Badge variant="destructive">{reviewRequiredAttempts.length}</Badge>
+          </CardHeader>
+          <CardContent className="space-y-3 text-xs">
+            {reviewRequiredAttempts.map((att) => {
+              const exam = data.exams.find((e) => e.id === att.examId);
+              const student = data.assignedStudents.find((s) => s.id === att.studentId);
+              return (
+                <div
+                  key={att.attemptId}
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3"
+                >
+                  <div className="flex flex-col gap-1">
+                    <p className="font-semibold text-foreground truncate">
+                      {student?.fullName ?? "Student"}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground truncate">
+                      {exam?.title ?? "Examination"} • {att.pausedReason ?? "Proctoring event"}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">
+                      Violations: {att.violationsCount}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="gold"
+                      size="sm"
+                      onClick={() => openReviewDialog(att)}
+                    >
+                      <UserCheck className="mr-1 size-3" />
+                      <span>Allow Continue</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => openCancelDialog(att.attemptId ?? null)}
+                    >
+                      <UserX className="mr-1 size-3" />
+                      <span>Cancel – Zero</span>
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </CardContent>
+        </Card>
+      )}
+
       {activeTab === "roster" && (
         <Card>
           <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <CardTitle className="text-base">
-                Quiz Student Participation & Grades
-              </CardTitle>
+              <CardTitle className="text-base">Quiz Student Participation & Grades</CardTitle>
               <CardDescription>
                 Track students who completed the quiz and students who have not attempted it yet.
               </CardDescription>
@@ -1689,8 +2506,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
           <CardContent className="space-y-6 text-xs">
             <div className="space-y-2">
               <h4 className="font-semibold tracking-wide text-foreground uppercase">
-                Students Who Attempted / Completed (
-                {examStudentRoster.completed.length})
+                Students Who Attempted / Completed ({examStudentRoster.completed.length})
               </h4>
               {examStudentRoster.completed.length === 0 ? (
                 <p className="rounded-lg border border-border/70 p-4 text-muted-foreground">
@@ -1711,12 +2527,8 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                     {examStudentRoster.completed.map((stu) => (
                       <TableRow key={stu.studentId}>
                         <TableCell>
-                          <p className="font-semibold text-foreground">
-                            {stu.fullName}
-                          </p>
-                          <p className="font-mono text-xs text-muted-foreground">
-                            {stu.email}
-                          </p>
+                          <p className="font-semibold text-foreground">{stu.fullName}</p>
+                          <p className="font-mono text-xs text-muted-foreground">{stu.email}</p>
                         </TableCell>
                         <TableCell>
                           <Badge variant="outline">{stu.status}</Badge>
@@ -1727,17 +2539,13 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                             : "Pending"}
                         </TableCell>
                         <TableCell className="font-mono text-muted-foreground">
-                          {stu.submittedAt
-                            ? stu.submittedAt.slice(0, 16).replace("T", " ")
-                            : "—"}
+                          {stu.submittedAt ? stu.submittedAt.slice(0, 16).replace("T", " ") : "—"}
                         </TableCell>
                         <TableCell className="text-right">
                           <Button asChild variant="gold" size="sm">
                             <Link
                               href={`/messages?userId=${stu.studentId}${
-                                activeExam
-                                  ? `&courseId=${activeExam.course_id}`
-                                  : ""
+                                activeExam ? `&courseId=${activeExam.course_id}` : ""
                               }`}
                             >
                               <MessageSquare className="size-3.5" />
@@ -1754,8 +2562,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
 
             <div className="space-y-2 border-t border-border/60 pt-4">
               <h4 className="font-semibold tracking-wide text-foreground uppercase">
-                Students Who Did Not Attempt (
-                {examStudentRoster.notAttempted.length})
+                Students Who Did Not Attempt ({examStudentRoster.notAttempted.length})
               </h4>
               {examStudentRoster.notAttempted.length === 0 ? (
                 <p className="text-muted-foreground">
@@ -1769,9 +2576,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                       className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-muted/20 p-2.5"
                     >
                       <div className="min-w-0">
-                        <p className="truncate font-semibold text-foreground">
-                          {stu.fullName}
-                        </p>
+                        <p className="truncate font-semibold text-foreground">{stu.fullName}</p>
                         <p className="truncate font-mono text-[11px] text-muted-foreground">
                           {stu.email}
                         </p>
@@ -1779,9 +2584,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                       <Button asChild variant="outline" size="sm">
                         <Link
                           href={`/messages?userId=${stu.studentId}${
-                            activeExam
-                              ? `&courseId=${activeExam.course_id}`
-                              : ""
+                            activeExam ? `&courseId=${activeExam.course_id}` : ""
                           }`}
                         >
                           <MessageSquare className="size-3.5" />
@@ -1797,16 +2600,14 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
         </Card>
       )}
 
-      {/* TAB 5: QUESTION BANK */}
       {activeTab === "bank" && (
         <Card>
           <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <CardTitle className="text-base">
-                {t.exams.tabQuestionBank}
-              </CardTitle>
+              <CardTitle className="text-base">{t.exams.tabQuestionBank}</CardTitle>
               <CardDescription>
-                Reusable pool of questions across your assigned courses. Clone any item into the active quiz.
+                Reusable pool of questions across your assigned courses. Clone any item into the
+                active quiz.
               </CardDescription>
             </div>
             <div className="flex items-center gap-2">
@@ -1869,26 +2670,17 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
       <Dialog open={previewQuizOpen} onOpenChange={setPreviewQuizOpen}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>
-              Quiz Preview: {genTitle || "Untitled Quiz"}
-            </DialogTitle>
+            <DialogTitle>Quiz Preview: {genTitle || "Untitled Quiz"}</DialogTitle>
             <DialogDescription>
-              Time Limit: {genDurationMinutes} min • Attempts: {genMaxAttempts}{" "}
-              • Questions & Options Randomized per Student
+              Time Limit: {genDurationMinutes} min • Attempts: {genMaxAttempts} • Questions &
+              Options Randomized per Student
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2 text-xs">
             {draftQuestions.map((q, i) => (
-              <div
-                key={i}
-                className="space-y-2 rounded-xl border border-border/80 p-3.5"
-              >
-                <p className="font-semibold text-foreground">
-                  Question {i + 1}:
-                </p>
-                <p className="text-foreground">
-                  {sanitizeQuizQuestionPrompt(q.prompt)}
-                </p>
+              <div key={i} className="space-y-2 rounded-xl border border-border/80 p-3.5">
+                <p className="font-semibold text-foreground">Question {i + 1}:</p>
+                <p className="text-foreground">{sanitizeQuizQuestionPrompt(q.prompt)}</p>
                 {q.options.length > 0 ? (
                   <div className="space-y-1.5 pt-1">
                     {q.options.map((opt, j) => (
@@ -1912,10 +2704,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
             ))}
           </div>
           <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setPreviewQuizOpen(false)}
-            >
+            <Button variant="outline" onClick={() => setPreviewQuizOpen(false)}>
               Close Preview
             </Button>
           </DialogFooter>
@@ -1926,20 +2715,29 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
       <Dialog open={examDialogOpen} onOpenChange={setExamDialogOpen}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>
-            <DialogTitle>
-              {editingExamId ? t.exams.editExam : t.exams.createExam}
-            </DialogTitle>
+            <DialogTitle>{editingExamId ? t.exams.editExam : t.exams.createExam}</DialogTitle>
             <DialogDescription>{t.exams.subtitle}</DialogDescription>
           </DialogHeader>
 
           <div className="grid gap-4 py-2 sm:grid-cols-2">
             <div className="space-y-1.5 sm:col-span-2">
-              <Label>{t.exams.examTitleLabel}</Label>
+              <Label>{t.exams.examTitleLabel} *</Label>
               <Input
                 value={examTitle}
-                onChange={(e) => setExamTitle(e.target.value)}
+                onChange={(e) => {
+                  setExamTitle(e.target.value);
+                  if (examFieldErrors.title) {
+                    setExamFieldErrors((prev) => {
+                      const next = { ...prev };
+                      delete next.title;
+                      return next;
+                    });
+                  }
+                }}
                 placeholder="Midterm Quiz — Deep Learning Architectures"
+                className={cn(examFieldErrors.title && "border-destructive")}
               />
+              <FieldError message={examFieldErrors.title} />
             </div>
 
             <div className="space-y-1.5 sm:col-span-2">
@@ -1964,6 +2762,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                 value={examDuration}
                 onChange={(e) => setExamDuration(e.target.value)}
               />
+              <FieldError message={examFieldErrors.duration} />
             </div>
 
             <div className="space-y-1.5">
@@ -1973,6 +2772,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                 value={examTotalPoints}
                 onChange={(e) => setExamTotalPoints(e.target.value)}
               />
+              <FieldError message={examFieldErrors.totalPoints} />
             </div>
 
             <div className="space-y-1.5">
@@ -1982,6 +2782,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                 value={examPassingScore}
                 onChange={(e) => setExamPassingScore(e.target.value)}
               />
+              <FieldError message={examFieldErrors.passingScore} />
             </div>
 
             <div className="space-y-1.5">
@@ -1991,6 +2792,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                 value={examMaxAttempts}
                 onChange={(e) => setExamMaxAttempts(e.target.value)}
               />
+              <FieldError message={examFieldErrors.maxAttempts} />
             </div>
 
             <div className="space-y-1.5">
@@ -2008,13 +2810,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                 className={cn(fieldBase, "h-9 w-full")}
                 value={examStatus}
                 onChange={(e) =>
-                  setExamStatus(
-                    e.target.value as
-                      | "draft"
-                      | "published"
-                      | "closed"
-                      | "archived",
-                  )
+                  setExamStatus(e.target.value as "draft" | "published" | "closed" | "archived")
                 }
               >
                 <option value="draft">{t.common.draft}</option>
@@ -2025,23 +2821,28 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
             </div>
 
             <div className="space-y-1.5">
-              <Label>{t.exams.availableFromLabel}</Label>
+              <Label>{t.exams.availableUntilLabel} *</Label>
               <Input
                 type="datetime-local"
-                min={getNowDateTimeLocalString()}
-                value={examAvailableFrom}
-                onChange={(e) => setExamAvailableFrom(e.target.value)}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label>{t.exams.availableUntilLabel} (Deadline)</Label>
-              <Input
-                type="datetime-local"
-                min={examAvailableFrom || getNowDateTimeLocalString()}
+                min={
+                  examEffectiveStartIso
+                    ? isoToDateTimeLocalString(examEffectiveStartIso)
+                    : getNowDateTimeLocalString()
+                }
                 value={examAvailableUntil}
-                onChange={(e) => setExamAvailableUntil(e.target.value)}
+                onChange={(e) => {
+                  setExamAvailableUntil(e.target.value);
+                  if (examFieldErrors.deadline) {
+                    setExamFieldErrors((prev) => {
+                      const next = { ...prev };
+                      delete next.deadline;
+                      return next;
+                    });
+                  }
+                }}
+                className={cn(examFieldErrors.deadline && "border-destructive")}
               />
+              <FieldError message={examFieldErrors.deadline} />
             </div>
 
             {data.assignedStudents.length > 0 && (
@@ -2073,6 +2874,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                 onChange={(e) => setExamDescription(e.target.value)}
                 placeholder="Comprehensive quiz covering modules 1–4"
               />
+              <FieldError message={examFieldErrors.description} />
             </div>
 
             <div className="space-y-1.5 sm:col-span-2">
@@ -2148,20 +2950,12 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                 onChange={(e) =>
                   applyQuestionTypeDefaults(
                     e.target.value as
-                      | "single_choice"
-                      | "multiple_choice"
-                      | "true_false"
-                      | "short_answer"
-                      | "essay",
+                      "single_choice" | "multiple_choice" | "true_false" | "short_answer" | "essay",
                   )
                 }
               >
-                <option value="single_choice">
-                  {t.exams.typeSingleChoice}
-                </option>
-                <option value="multiple_choice">
-                  {t.exams.typeMultipleChoice}
-                </option>
+                <option value="single_choice">{t.exams.typeSingleChoice}</option>
+                <option value="multiple_choice">{t.exams.typeMultipleChoice}</option>
                 <option value="true_false">{t.exams.typeTrueFalse}</option>
                 <option value="short_answer">Short Answer</option>
                 <option value="essay">{t.exams.typeEssay}</option>
@@ -2174,9 +2968,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                 className={cn(fieldBase, "h-9 w-full")}
                 value={questionDifficulty}
                 onChange={(e) =>
-                  setQuestionDifficulty(
-                    e.target.value as "easy" | "medium" | "hard",
-                  )
+                  setQuestionDifficulty(e.target.value as "easy" | "medium" | "hard")
                 }
               >
                 <option value="easy">{t.common.easy}</option>
@@ -2259,9 +3051,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                       onChange={(e) => {
                         const val = e.target.value;
                         setQuestionOptions((prev) =>
-                          prev.map((item, i) =>
-                            i === idx ? { ...item, optionText: val } : item,
-                          ),
+                          prev.map((item, i) => (i === idx ? { ...item, optionText: val } : item)),
                         );
                       }}
                       placeholder={`Option ${idx + 1}`}
@@ -2283,9 +3073,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                                   isCorrect: i === idx ? checked : false,
                                 };
                               }
-                              return i === idx
-                                ? { ...item, isCorrect: checked }
-                                : item;
+                              return i === idx ? { ...item, isCorrect: checked } : item;
                             }),
                           );
                         }}
@@ -2317,20 +3105,84 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
           </div>
 
           <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setQuestionDialogOpen(false)}
-            >
+            <Button variant="outline" onClick={() => setQuestionDialogOpen(false)}>
               {t.common.cancel}
             </Button>
-            <Button
-              variant="gold"
-              disabled={isPending}
-              onClick={handleSaveQuestion}
-            >
+            <Button variant="gold" disabled={isPending} onClick={handleSaveQuestion}>
               {t.common.save}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Review dialog: Allow Student to Continue */}
+      <Dialog open={reviewDialogOpen} onOpenChange={setReviewDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Exam Review: {reviewExamTitle}</DialogTitle>
+            <DialogDescription>
+              {reviewStudentName} — {reviewViolationReason}
+            </DialogDescription>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            Attempt paused at {reviewViolationTime}. All saved answers are preserved.
+          </p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setReviewDialogOpen(false)}>
+              Later
+            </Button>
+            <Button variant="gold" disabled={isPending} onClick={handleApproveResume}>
+              Allow Student to Continue
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Cancel confirmation dialog: Cancel Exam – Assign Zero */}
+      <Dialog open={cancelConfirmOpen} onOpenChange={setCancelConfirmOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Cancel Exam – Assign Zero</DialogTitle>
+            <DialogDescription>
+              Confirm cancelling the attempt for {cancelAttemptId ? "this student" : ""}. A score
+              of 0 will be assigned and the attempt cannot be resumed.
+            </DialogDescription>
+          </DialogHeader>
+          <Textarea
+            rows={3}
+            value={cancelReason}
+            onChange={(e) => setCancelReason(e.target.value)}
+            placeholder="Enter cancellation reason (required)..."
+          />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCancelConfirmOpen(false)}>
+              Keep Attempt
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={isPending || !cancelReason.trim()}
+              onClick={handleCancelExam}
+            >
+              Confirm Cancel – Assign Zero
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* GLOBAL LOADING DIALOG */}
+      <Dialog
+        open={loadingState.isOpen}
+        onOpenChange={(open) =>
+          !open && setLoadingState((prev) => ({ ...prev, isOpen: false }))
+        }
+      >
+        <DialogContent className="sm:max-w-md border-border/50 bg-background/95 backdrop-blur-sm">
+          <UploadProgress
+            progress={loadingState.progress}
+            isCompleted={loadingState.isCompleted}
+            title={loadingState.title}
+            description={loadingState.description}
+          />
         </DialogContent>
       </Dialog>
     </div>

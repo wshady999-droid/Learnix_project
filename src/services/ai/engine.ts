@@ -402,12 +402,21 @@ function extractTextFromPdf(buffer: Buffer): string {
     const parenRegex = /\(([^()\\]{2,400})\)/g;
     let m: RegExpExecArray | null = parenRegex.exec(text);
     while (m !== null) {
-      const candidate = (m[1] ?? "")
+      let candidate = (m[1] ?? "")
         .replace(/\\([nrtbf()\\])/g, " ")
         .replace(/[^\x20-\x7E\u0600-\u06FF\n]/g, " ")
         .replace(/\s+/g, " ")
         .trim();
-      if (candidate && /[a-zA-Z\u0600-\u06FF]{2,}/.test(candidate)) {
+      
+      // ✅ تجاهل أي روابط أو أكواد
+      if (
+        candidate && 
+        /[a-zA-Z\u0600-\u06FF]{2,}/.test(candidate) &&
+        !candidate.includes("http") && 
+        !candidate.includes("www.") &&
+        !candidate.includes(".com") &&
+        !candidate.includes("github")
+      ) {
         parts.push(candidate);
       }
       m = parenRegex.exec(text);
@@ -422,12 +431,22 @@ function extractTextFromPdf(buffer: Buffer): string {
         for (let i = 0; i < hex.length; i += 4) {
           decoded += String.fromCharCode(parseInt(hex.slice(i, i + 4), 16));
         }
-        const clean = decoded.replace(/[^\x20-\x7E\u0600-\u06FF\n]/g, " ").replace(/\s+/g, " ").trim();
-        if (clean && /[a-zA-Z\u0600-\u06FF]{2,}/.test(clean)) parts.push(clean);
+        let clean = decoded.replace(/[^\x20-\x7E\u0600-\u06FF\n]/g, " ").replace(/\s+/g, " ").trim();
+        // ✅ تجاهل الروابط هنا كمان
+        if (
+          clean && 
+          /[a-zA-Z\u0600-\u06FF]{2,}/.test(clean) &&
+          !clean.includes("http") && 
+          !clean.includes("www.") &&
+          !clean.includes(".com")
+        ) {
+          parts.push(clean);
+        }
       }
       h = hexRegex.exec(text);
     }
   };
+
 
   // 1) Inflate FlateDecode streams and read their text operators.
   const streamRegex = /stream\r?\n/g;

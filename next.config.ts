@@ -7,8 +7,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   
-  serverExternalPackages: ["onnxruntime-web", "rtmlib-ts"],
-
+  serverExternalPackages: ["onnxruntime-web", "rtmlib-ts", "pdf-parse", "pdfjs-dist"],
+  
   images: {
     formats: ["image/avif", "image/webp"],
     minimumCacheTTL: 60 * 60 * 24 * 30,

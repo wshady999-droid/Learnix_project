@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/table";
 import { getAdminDictionary } from "@/i18n/admin-dictionaries";
 import {
+  dateTimeLocalToIso,
   getNowDateTimeLocalString,
   validateNotPastDateTime,
 } from "@/lib/date-validation";
@@ -101,7 +102,9 @@ export function AdminNotificationsClient({
       notificationType,
       title,
       body,
-      scheduledFor: scheduledFor || undefined,
+      // Convert the browser-local datetime-local value to a canonical UTC ISO
+      // instant so the server never reinterprets it in server-local time.
+      scheduledFor: dateTimeLocalToIso(scheduledFor) ?? undefined,
       isAnnouncement: true,
     });
     setSending(false);

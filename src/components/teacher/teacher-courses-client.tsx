@@ -59,6 +59,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { UploadProgress } from "@/components/ui/upload-progress";
 import { getTeacherDictionary } from "@/i18n/teacher-dictionaries";
 import { COURSE_CATEGORIES } from "@/lib/constants/categories";
 import { getNowDateTimeLocalString } from "@/lib/date-validation";
@@ -119,6 +120,21 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
   const t = getTeacherDictionary(locale);
   const [isPending, startTransition] = useTransition();
 
+  // Loading Global State
+  const [loadingState, setLoadingState] = useState<{
+    isOpen: boolean;
+    progress: number;
+    isCompleted: boolean;
+    title: string;
+    description: string;
+  }>({
+    isOpen: false,
+    progress: 0,
+    isCompleted: false,
+    title: "",
+    description: "",
+  });
+
   const categoryOptions = useMemo(() => {
     if (data.categories.length > 0) {
       return data.categories.map((c) => ({ id: c.id, name: c.name }));
@@ -165,6 +181,13 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
   );
   const [uploadingThumbnail, setUploadingThumbnail] = useState(false);
 
+  // Course Form Error States
+  const [courseTitleError, setCourseTitleError] = useState<string | null>(null);
+  const [courseDescriptionError, setCourseDescriptionError] = useState<string | null>(null);
+  const [courseCategoryError, setCourseCategoryError] = useState<string | null>(null);
+  const [courseHoursError, setCourseHoursError] = useState<string | null>(null);
+  const [courseThumbnailError, setCourseThumbnailError] = useState<string | null>(null);
+
   // Chapter modal state
   const [chapterDialogOpen, setChapterDialogOpen] = useState(false);
   const [editingChapterId, setEditingChapterId] = useState<string | undefined>(
@@ -197,6 +220,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
   const [uploadingLessonMedia, setUploadingLessonMedia] = useState(false);
   const [lessonFileError, setLessonFileError] = useState<string | null>(null);
   const [lessonTitleError, setLessonTitleError] = useState<string | null>(null);
+  const [lessonFileRequiredError, setLessonFileRequiredError] = useState<string | null>(null);
 
   // Lesson preview modal state
   const [previewLessonMedia, setPreviewLessonMedia] = useState<{
@@ -250,6 +274,14 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
     [data.enrollments, activeCourseId],
   );
 
+  function clearCourseErrors() {
+    setCourseTitleError(null);
+    setCourseDescriptionError(null);
+    setCourseCategoryError(null);
+    setCourseHoursError(null);
+    setCourseThumbnailError(null);
+  }
+
   function openNewCourseModal() {
     setEditingCourseId(undefined);
     setEditingCourseCode("");
@@ -270,6 +302,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
     setThumbnailUrl("");
     setThumbnailFile(null);
     setThumbnailPreviewUrl(null);
+    clearCourseErrors();
     setCourseDialogOpen(true);
   }
 
@@ -293,14 +326,13 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
       (course.language as "en" | "ar" | "de" | "it" | "fr") || "en",
     );
     setEstimatedHours(String(course.estimated_hours ?? 12));
-    setDurationUnit(
-      course.duration_unit === "days" ? "days" : "hours",
-    );
+    setDurationUnit(course.duration_unit === "days" ? "days" : "hours");
     setPassingScore(String(course.passing_score ?? 60));
     setCompletionRequirements(course.completion_requirements ?? "");
     setThumbnailUrl(course.thumbnail_url ?? "");
     setThumbnailFile(null);
     setThumbnailPreviewUrl(course.thumbnail_url ?? null);
+    clearCourseErrors();
     setCourseDialogOpen(true);
   }
 
@@ -310,10 +342,11 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
 
     const validationError = validateCourseThumbnailFile(file);
     if (validationError) {
-      toast.error(validationError);
+      setCourseThumbnailError(validationError);
       e.target.value = "";
       return;
     }
+    setCourseThumbnailError(null);
 
     if (thumbnailPreviewUrl && thumbnailPreviewUrl.startsWith("blob:")) {
       URL.revokeObjectURL(thumbnailPreviewUrl);
@@ -334,24 +367,36 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
   }
 
   function handleSaveCourse(targetStatus: "draft" | "published") {
+    clearCourseErrors();
+    let hasErrors = false;
+
     if (courseTitle.trim().length < 3) {
-      toast.error("Course Name must be at least 3 characters.");
-      return;
+      setCourseTitleError("Course Name must be at least 3 characters.");
+      hasErrors = true;
     }
+
     if (!courseCategoryName.trim()) {
-      toast.error("Please select a Course Category.");
-      return;
+      setCourseCategoryError("Please select a Course Category.");
+      hasErrors = true;
     }
+
     if (courseDescription.trim().length < 10) {
-      toast.error("Course Description must be at least 10 characters.");
-      return;
+      setCourseDescriptionError("Course Description must be at least 10 characters.");
+      hasErrors = true;
     }
+
     if (Number(estimatedHours) < 1) {
-      toast.error("Duration must be at least 1.");
-      return;
+      setCourseHoursError("Duration must be at least 1.");
+      hasErrors = true;
     }
+
     if (!editingCourseId && !thumbnailFile && !thumbnailUrl) {
-      toast.error("Course Cover Image is mandatory when creating a course.");
+      setCourseThumbnailError("Course Cover Image is mandatory when creating a course.");
+      hasErrors = true;
+    }
+
+    if (hasErrors) {
+      toast.error("Please fix the errors below.");
       return;
     }
 
@@ -359,6 +404,21 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
       let resolvedThumbnailUrl: string | null = thumbnailUrl || null;
 
       if (thumbnailFile) {
+        setLoadingState({
+          isOpen: true,
+          progress: 0,
+          isCompleted: false,
+          title: "Uploading Course Cover",
+          description: "Please wait while we upload your course image...",
+        });
+
+        const interval = setInterval(() => {
+          setLoadingState((prev) => ({
+            ...prev,
+            progress: prev.progress >= 90 ? 90 : prev.progress + 15,
+          }));
+        }, 300);
+
         setUploadingThumbnail(true);
         try {
           const uploaded = await uploadCourseThumbnail({
@@ -367,7 +427,19 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
           });
           resolvedThumbnailUrl = uploaded.publicUrl;
           setThumbnailUrl(uploaded.publicUrl);
+
+          clearInterval(interval);
+          setLoadingState((prev) => ({
+            ...prev,
+            progress: 100,
+            isCompleted: true,
+          }));
+
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+          setLoadingState((prev) => ({ ...prev, isOpen: false }));
         } catch (err) {
+          clearInterval(interval);
+          setLoadingState((prev) => ({ ...prev, isOpen: false }));
           setUploadingThumbnail(false);
           toast.error(
             err instanceof Error
@@ -492,17 +564,38 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
 
   function handleDeleteChapter(chapterId: string) {
     if (!activeCourseId) return;
+
+    setLoadingState({
+      isOpen: true,
+      progress: 50,
+      isCompleted: false,
+      title: "Deleting Section",
+      description: "Please wait while we delete this section...",
+    });
+
     startTransition(async () => {
       const res = await teacherDeleteChapterAction({
         chapterId,
         courseId: activeCourseId,
       });
+
       if (!res.ok) {
+        setLoadingState((prev) => ({ ...prev, isOpen: false }));
         toast.error(res.error);
         return;
       }
+
+      setLoadingState((prev) => ({
+        ...prev,
+        progress: 100,
+        isCompleted: true,
+      }));
       toast.success(t.courses.chapterDeletedToast);
-      router.refresh();
+
+      setTimeout(() => {
+        setLoadingState((prev) => ({ ...prev, isOpen: false }));
+        router.refresh();
+      }, 1000);
     });
   }
 
@@ -529,6 +622,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
     setIsPublished(true);
     setLessonFileError(null);
     setLessonTitleError(null);
+    setLessonFileRequiredError(null);
     setLessonDialogOpen(true);
   }
 
@@ -552,6 +646,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
     );
     setIsPreview(lesson.is_preview);
     setIsPublished(lesson.is_published);
+    setLessonFileRequiredError(null);
     setLessonDialogOpen(true);
   }
 
@@ -563,8 +658,6 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
 
     const extension = (file.name.split(".").pop() ?? "").toLowerCase();
 
-    // Validate the selected file against the formats allowed for the chosen
-    // content type before uploading anything.
     const allowedExts = LESSON_FILE_EXTENSIONS[lessonType];
     if (allowedExts.length > 0 && !allowedExts.includes(extension)) {
       setLessonFileError(
@@ -580,9 +673,6 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
       file.type.startsWith("video/") ||
       /\.(mp4|webm|mov|m4v)$/i.test(file.name);
 
-    // Resolve a reliable Content-Type from the extension. Some browsers report
-    // an empty or generic MIME type, which would store the object as
-    // application/octet-stream and prevent inline playback (black screen).
     const contentTypeByExt: Record<string, string> = {
       mp4: "video/mp4",
       m4v: "video/mp4",
@@ -609,7 +699,11 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
         ? file.type
         : "application/octet-stream");
 
-    if (isVideoFile && resolvedType !== "video/mp4" && resolvedType !== "video/webm") {
+    if (
+      isVideoFile &&
+      resolvedType !== "video/mp4" &&
+      resolvedType !== "video/webm"
+    ) {
       toast.error(
         "Please upload a browser-compatible MP4 (H.264/AAC) or WebM video. Convert other formats (e.g. MOV/MKV/AVI) to MP4 first.",
       );
@@ -633,6 +727,21 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
       bucketId = "course-presentations";
     }
 
+    setLoadingState({
+      isOpen: true,
+      progress: 0,
+      isCompleted: false,
+      title: "Uploading Lesson File",
+      description: `Please wait while we upload ${file.name}...`,
+    });
+
+    const interval = setInterval(() => {
+      setLoadingState((prev) => ({
+        ...prev,
+        progress: prev.progress >= 90 ? 90 : prev.progress + 10,
+      }));
+    }, 300);
+
     setUploadingLessonMedia(true);
     try {
       const supabase = createSupabaseBrowserClient();
@@ -645,17 +754,30 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
           contentType: resolvedType,
         });
 
-      if (error) {
-        toast.error(error.message);
-        return;
-      }
+      if (error) throw error;
 
       if (bucketId === "course-videos") {
         setVideoStoragePath(storagePath);
       } else {
         setAttachmentStoragePath(storagePath);
       }
+
+      clearInterval(interval);
+      setLoadingState((prev) => ({
+        ...prev,
+        progress: 100,
+        isCompleted: true,
+      }));
       toast.success(t.courses.uploadSuccessToast);
+      setLessonFileRequiredError(null);
+
+      setTimeout(() => {
+        setLoadingState((prev) => ({ ...prev, isOpen: false }));
+      }, 1500);
+    } catch (error: any) {
+      clearInterval(interval);
+      setLoadingState((prev) => ({ ...prev, isOpen: false }));
+      toast.error(error.message || "Failed to upload file.");
     } finally {
       setUploadingLessonMedia(false);
       e.target.value = "";
@@ -664,11 +786,24 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
 
   function handleSaveLesson() {
     if (!activeCourseId || !lessonChapterId) return;
+    
+    let hasErrors = false;
+    setLessonTitleError(null);
+    setLessonFileRequiredError(null);
+
     if (!lessonTitle.trim()) {
       setLessonTitleError("Lesson Title is required.");
-      return;
+      hasErrors = true;
     }
-    setLessonTitleError(null);
+
+    const isFileRequired = lessonType !== "quiz" && lessonType !== "article";
+    if (isFileRequired && !videoStoragePath && !attachmentStoragePath) {
+      setLessonFileRequiredError("Please upload a file for this lesson type.");
+      hasErrors = true;
+    }
+
+    if (hasErrors) return;
+
     startTransition(async () => {
       const res = await teacherSaveLessonAction({
         id: editingLessonId,
@@ -742,17 +877,38 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
 
   function handleDeleteLesson(lessonId: string) {
     if (!activeCourseId) return;
+
+    setLoadingState({
+      isOpen: true,
+      progress: 50,
+      isCompleted: false,
+      title: "Deleting Lesson",
+      description: "Please wait while we delete this lesson...",
+    });
+
     startTransition(async () => {
       const res = await teacherDeleteLessonAction({
         lessonId,
         courseId: activeCourseId,
       });
+
       if (!res.ok) {
+        setLoadingState((prev) => ({ ...prev, isOpen: false }));
         toast.error(res.error);
         return;
       }
+
+      setLoadingState((prev) => ({
+        ...prev,
+        progress: 100,
+        isCompleted: true,
+      }));
       toast.success(t.courses.lessonDeletedToast);
-      router.refresh();
+
+      setTimeout(() => {
+        setLoadingState((prev) => ({ ...prev, isOpen: false }));
+        router.refresh();
+      }, 1000);
     });
   }
 
@@ -1382,7 +1538,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
               <select
                 id="teacher-course-category"
                 required
-                className={cn(fieldBase, "h-9 w-full")}
+                className={cn(fieldBase, "h-9 w-full", courseCategoryError && "border-destructive")}
                 value={courseCategoryName}
                 onChange={(e) => {
                   const chosen = categoryOptions.find(
@@ -1390,6 +1546,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                   );
                   setCourseCategoryName(e.target.value);
                   setCourseCategoryId(chosen?.id ?? "");
+                  if (courseCategoryError) setCourseCategoryError(null);
                 }}
               >
                 {categoryOptions.map((cat) => (
@@ -1398,6 +1555,11 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                   </option>
                 ))}
               </select>
+              {courseCategoryError && (
+                <p className="text-[11px] font-medium text-destructive">
+                  {courseCategoryError}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5 sm:col-span-2">
@@ -1405,9 +1567,18 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
               <Input
                 required
                 value={courseTitle}
-                onChange={(e) => setCourseTitle(e.target.value)}
+                onChange={(e) => {
+                  setCourseTitle(e.target.value);
+                  if (courseTitleError) setCourseTitleError(null);
+                }}
                 placeholder="Advanced Artificial Intelligence & Neural Systems"
+                className={cn(courseTitleError && "border-destructive")}
               />
+              {courseTitleError && (
+                <p className="text-[11px] font-medium text-destructive">
+                  {courseTitleError}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -1418,7 +1589,11 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                   min={1}
                   required
                   value={estimatedHours}
-                  onChange={(e) => setEstimatedHours(e.target.value)}
+                  onChange={(e) => {
+                    setEstimatedHours(e.target.value);
+                    if (courseHoursError) setCourseHoursError(null);
+                  }}
+                  className={cn(courseHoursError && "border-destructive")}
                 />
                 <select
                   className={cn(fieldBase, "h-9 w-28 shrink-0")}
@@ -1431,6 +1606,11 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                   <option value="days">Days</option>
                 </select>
               </div>
+              {courseHoursError && (
+                <p className="text-[11px] font-medium text-destructive">
+                  {courseHoursError}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -1450,9 +1630,18 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                 rows={4}
                 required
                 value={courseDescription}
-                onChange={(e) => setCourseDescription(e.target.value)}
+                onChange={(e) => {
+                  setCourseDescription(e.target.value);
+                  if (courseDescriptionError) setCourseDescriptionError(null);
+                }}
                 placeholder="Describe what students will learn, syllabus highlights, and outcomes..."
+                className={cn(courseDescriptionError && "border-destructive")}
               />
+              {courseDescriptionError && (
+                <p className="text-[11px] font-medium text-destructive">
+                  {courseDescriptionError}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5 sm:col-span-2">
@@ -1484,7 +1673,14 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                 accept="image/jpeg,image/png,image/webp"
                 disabled={uploadingThumbnail || isPending}
                 onChange={handleThumbnailFileChange}
+                className={cn(courseThumbnailError && "border-destructive")}
               />
+
+              {courseThumbnailError && (
+                <p className="text-[11px] font-medium text-destructive">
+                  {courseThumbnailError}
+                </p>
+              )}
 
               {(thumbnailPreviewUrl || thumbnailUrl) && (
                 <div className="relative overflow-hidden rounded-xl border border-emerald-500/40 bg-muted/40 p-2">
@@ -1531,14 +1727,14 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
               disabled={isPending || uploadingThumbnail}
               onClick={() => handleSaveCourse("draft")}
             >
-              {uploadingThumbnail ? "Uploading..." : "Save Draft"}
+              Save Draft
             </Button>
             <Button
               variant="gold"
               disabled={isPending || uploadingThumbnail}
               onClick={() => handleSaveCourse("published")}
             >
-              {uploadingThumbnail ? "Uploading Cover..." : "Publish Course"}
+              Publish Course
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1671,6 +1867,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                   }
                 }}
                 placeholder="Lesson 1.1: Architecture Walkthrough"
+                className={cn(lessonTitleError && "border-destructive")}
               />
               {lessonTitleError && (
                 <p className="text-[11px] font-medium text-destructive">
@@ -1704,17 +1901,27 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                   <Upload className="size-3.5 text-emerald-500" />
                   <span>
                     Upload Lesson File ({LESSON_FILE_ACCEPT_LABELS[lessonType]})
+                    {lessonType !== "article" && " *"}
                   </span>
                 </Label>
                 <Input
                   type="file"
                   accept={LESSON_FILE_ACCEPT[lessonType]}
                   disabled={uploadingLessonMedia}
-                  onChange={handleLessonMediaUpload}
+                  onChange={(e) => {
+                    handleLessonMediaUpload(e);
+                    if (lessonFileRequiredError) setLessonFileRequiredError(null);
+                  }}
+                  className={cn(lessonFileRequiredError && "border-destructive")}
                 />
                 {lessonFileError && (
                   <p className="text-[11px] font-medium text-destructive">
                     {lessonFileError}
+                  </p>
+                )}
+                {lessonFileRequiredError && (
+                  <p className="text-[11px] font-medium text-destructive">
+                    {lessonFileRequiredError}
                   </p>
                 )}
                 {(videoStoragePath || attachmentStoragePath) && (
@@ -1794,6 +2001,23 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
               fileName={previewLessonMedia.fileName}
             />
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* GLOBAL LOADING DIALOG */}
+      <Dialog
+        open={loadingState.isOpen}
+        onOpenChange={(open) =>
+          !open && setLoadingState((prev) => ({ ...prev, isOpen: false }))
+        }
+      >
+        <DialogContent className="sm:max-w-md border-border/50 bg-background/95 backdrop-blur-sm">
+          <UploadProgress
+            progress={loadingState.progress}
+            isCompleted={loadingState.isCompleted}
+            title={loadingState.title}
+            description={loadingState.description}
+          />
         </DialogContent>
       </Dialog>
     </div>

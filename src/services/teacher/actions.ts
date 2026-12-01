@@ -756,7 +756,20 @@ const saveLearningResourceSchema = z.object({
   lessonId: z.string().uuid().nullable().optional(),
   title: z.string().trim().min(2).max(160),
   description: z.string().trim().max(800).optional(),
-  resourceType: z.enum(["pdf", "document", "link", "slides", "archive", "other"]).default("pdf"),
+  resourceType: z
+    .enum([
+      "pdf",
+      "file",
+      "video",
+      "link",
+      "presentation",
+      "code",
+      "document",
+      "slides",
+      "archive",
+      "other",
+    ])
+    .default("pdf"),
   storageBucket: z.string().trim().max(100).nullable().optional(),
   storagePath: z.string().trim().max(500).nullable().optional(),
   externalUrl: z.string().trim().max(1000).nullable().optional(),
@@ -794,6 +807,15 @@ export async function teacherSaveLearningResourceAction(
   });
   if (!allowed) return { ok: false, error: "You do not own this course." };
 
+  const normalizedResourceType =
+    parsed.data.resourceType === "slides"
+      ? "presentation"
+      : parsed.data.resourceType === "document" ||
+          parsed.data.resourceType === "archive" ||
+          parsed.data.resourceType === "other"
+        ? "file"
+        : parsed.data.resourceType;
+
   const supabase = await createSupabaseServerClient();
   const payload = {
     course_id: parsed.data.courseId,
@@ -801,7 +823,7 @@ export async function teacherSaveLearningResourceAction(
     lesson_id: parsed.data.lessonId ?? null,
     title: parsed.data.title,
     description: parsed.data.description || null,
-    resource_type: parsed.data.resourceType,
+    resource_type: normalizedResourceType,
     storage_bucket: parsed.data.storageBucket || null,
     storage_path: parsed.data.storagePath || null,
     external_url: parsed.data.externalUrl || null,
@@ -905,7 +927,7 @@ const saveExamSchema = z.object({
   shuffleQuestions: z.boolean().default(true),
   shuffleOptions: z.boolean().default(true),
   strictProctoring: z.boolean().default(true),
-  cameraMonitoringEnabled: z.boolean().default(false),
+  cameraMonitoringEnabled: z.boolean().default(true),
   allowAnswerReview: z.boolean().default(true),
   retentionDays: z.coerce.number().int().min(1).max(365).default(30),
   showResultsImmediately: z.boolean().default(true),
@@ -940,31 +962,58 @@ export async function teacherSaveExamAction(
     status: string;
     available_from: string | null;
     available_until: string | null;
+    created_at: string | null;
   } | null = null;
   if (parsed.data.id) {
     const { data: prevRow } = await supabase
       .from("exams")
-      .select("status, available_from, available_until")
+      .select("status, available_from, available_until, created_at")
       .eq("id", parsed.data.id)
       .maybeSingle();
     prevExamDates = prevRow ?? null;
   }
 
-  if (parsed.data.availableFrom) {
-    const fromCheck = validateNotPastDateTime({
-      dateTime: parsed.data.availableFrom,
-      fieldName: "Available from",
-      allowExistingValue: prevExamDates?.available_from ?? null,
-    });
-    if (!fromCheck.ok) return fromCheck;
-  }
   if (parsed.data.availableUntil) {
     const untilCheck = validateNotPastDateTime({
       dateTime: parsed.data.availableUntil,
-      fieldName: "Available until",
+      fieldName: "Deadline",
       allowExistingValue: prevExamDates?.available_until ?? null,
     });
     if (!untilCheck.ok) return untilCheck;
+  }
+
+  // --- Availability window validation ---
+  // The availability start is the exam's creation time (available_from is only
+  // preserved for legacy exams). Teachers only choose a deadline (available_until).
+  const isCreating = !parsed.data.id;
+  const willBePublished = parsed.data.status === "published";
+  const hasUntil = Boolean(parsed.data.availableUntil);
+
+  // A deadline is required before publishing (drafts may omit it).
+  if (willBePublished && !hasUntil) {
+    return {
+      ok: false,
+      error: "A deadline (available until) is required before publishing an examination.",
+    };
+  }
+
+  // Effective start: preserved legacy available_from, else created_at (creation).
+  const effectiveStartIso = isCreating
+    ? null
+    : (prevExamDates?.available_from ?? prevExamDates?.created_at ?? null);
+  const effectiveStartMs = effectiveStartIso ? new Date(effectiveStartIso).getTime() : Date.now();
+
+  if (hasUntil) {
+    const untilMs = new Date(parsed.data.availableUntil as string).getTime();
+    if (Number.isNaN(untilMs) || Number.isNaN(effectiveStartMs)) {
+      return { ok: false, error: "Invalid availability schedule values." };
+    }
+    if (untilMs <= effectiveStartMs) {
+      return {
+        ok: false,
+        error: "The deadline must be later than the availability start time.",
+      };
+    }
   }
 
   const payload = {
@@ -984,7 +1033,10 @@ export async function teacherSaveExamAction(
         ? parsed.data.randomQuestionCount
         : null,
     version_count: parsed.data.versionCount,
-    available_from: parsed.data.availableFrom || null,
+    // Creation time is the availability start; never overwrite a legacy
+    // exam's existing available_from. New exams keep available_from null and
+    // rely on created_at.
+    available_from: isCreating ? null : (prevExamDates?.available_from ?? null),
     available_until: parsed.data.availableUntil || null,
     shuffle_questions: parsed.data.shuffleQuestions,
     shuffle_options: parsed.data.shuffleOptions,
@@ -1217,7 +1269,7 @@ const saveGeneratedQuizBundleSchema = z.object({
   maxAttempts: z.coerce.number().int().min(1).max(10).default(1),
   availableUntil: z.string().trim().nullable().optional(),
   status: z.enum(["draft", "published"]).default("draft"),
-  materialIds: z.array(z.string().uuid()).default([]),
+  materialIds: z.array(z.string().trim().min(1).max(300)).default([]),
   questions: z
     .array(
       z.object({
@@ -1233,6 +1285,10 @@ const saveGeneratedQuizBundleSchema = z.object({
         explanation: z.string().trim().max(3000).optional(),
         points: z.coerce.number().min(0.5).max(500).default(5),
         options: z.array(questionOptionSchema).default([]),
+        sourceReference: z.string().trim().max(400).nullable().optional(),
+        sourcePage: z.coerce.number().int().min(1).max(10000).nullable().optional(),
+        sourceExcerpt: z.string().trim().max(600).nullable().optional(),
+        sourceMaterialName: z.string().trim().max(260).nullable().optional(),
       }),
     )
     .min(1, "At least one question is required to save a quiz."),
@@ -1317,18 +1373,36 @@ export async function teacherSaveGeneratedQuizAction(
   }
 
   // Persist material references for AI grounding (exam_question_materials)
-  if (parsed.data.materialIds.length > 0 && createdQuestionIds.length > 0) {
+  if (createdQuestionIds.length > 0) {
     const supabase = await createSupabaseServerClient();
-    const [materialsRes, lessonsRes] = await Promise.all([
-      supabase
-        .from("learning_resources")
-        .select("id, title, file_name")
-        .in("id", parsed.data.materialIds),
-      supabase
-        .from("lessons")
-        .select("id, title, attachment_storage_path")
-        .in("id", parsed.data.materialIds),
-    ]);
+    const uuidRegex =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    const uuidMaterialIds = parsed.data.materialIds.filter((id) => uuidRegex.test(id));
+    const ingestMaterialKeys = parsed.data.materialIds.filter((id) =>
+      id.startsWith("ingest:"),
+    );
+
+    const [materialsRes, lessonsRes, assignmentMatsRes] =
+      uuidMaterialIds.length > 0
+        ? await Promise.all([
+            supabase
+              .from("learning_resources")
+              .select("id, title, file_name")
+              .eq("course_id", parsed.data.courseId)
+              .in("id", uuidMaterialIds),
+            supabase
+              .from("lessons")
+              .select("id, title, attachment_storage_path")
+              .eq("course_id", parsed.data.courseId)
+              .in("id", uuidMaterialIds),
+            supabase
+              .from("assignment_materials")
+              .select("id, file_name")
+              .eq("course_id", parsed.data.courseId)
+              .in("id", uuidMaterialIds),
+          ])
+        : [{ data: [] }, { data: [] }, { data: [] }];
+
     const sourceItems = [
       ...(materialsRes.data ?? []).map((m) => ({
         sourceType: "learning_resource",
@@ -1340,19 +1414,82 @@ export async function teacherSaveGeneratedQuizAction(
         sourceId: l.id,
         name: l.title,
       })),
-    ];
-    const materialRows = createdQuestionIds.flatMap((qId) =>
-      sourceItems.map((m) => ({
-        question_id: qId,
-        exam_id: examRes.data.id,
-        course_id: parsed.data.courseId,
-        material_source_type: m.sourceType,
-        material_source_id: m.sourceId,
-        material_name: m.name,
-        excerpt: null,
-        page_number: null,
+      ...(assignmentMatsRes.data ?? []).map((am) => ({
+        sourceType: "assignment_material",
+        sourceId: am.id,
+        name: am.file_name,
       })),
-    );
+      ...ingestMaterialKeys.map((key) => {
+        const parts = key.split(":");
+        const title = parts.slice(2).join(":") || "Uploaded Document";
+        return {
+          sourceType: "ingested_document",
+          sourceId: key,
+          name: title,
+        };
+      }),
+    ];
+
+    const materialRows: Array<{
+      question_id: string;
+      exam_id: string;
+      course_id: string;
+      material_source_type: string;
+      material_source_id: string;
+      material_name: string;
+      excerpt: string | null;
+      page_number: number | null;
+    }> = [];
+
+    for (let i = 0; i < createdQuestionIds.length; i++) {
+      const qId = createdQuestionIds[i]!;
+      const qInput = parsed.data.questions[i]!;
+      const hasPerQuestionSource = Boolean(
+        qInput.sourceReference || qInput.sourceExcerpt || qInput.sourcePage,
+      );
+
+      if (hasPerQuestionSource) {
+        const matchedSource =
+          sourceItems.find(
+            (s) =>
+              qInput.sourceMaterialName &&
+              s.name.toLowerCase() === qInput.sourceMaterialName.toLowerCase(),
+          ) ?? sourceItems[0];
+
+        const excerptParts = [
+          qInput.sourceReference ? `Source: ${qInput.sourceReference}` : "",
+          qInput.sourceExcerpt ? `"${qInput.sourceExcerpt}"` : "",
+        ].filter(Boolean);
+
+        materialRows.push({
+          question_id: qId,
+          exam_id: examRes.data.id,
+          course_id: parsed.data.courseId,
+          material_source_type: matchedSource?.sourceType ?? "selected_file",
+          material_source_id: matchedSource?.sourceId ?? "selected_file",
+          material_name:
+            qInput.sourceMaterialName ||
+            matchedSource?.name ||
+            "Selected Course Material",
+          excerpt: excerptParts.join(" — ") || null,
+          page_number: qInput.sourcePage ?? null,
+        });
+      } else if (sourceItems.length > 0) {
+        for (const m of sourceItems) {
+          materialRows.push({
+            question_id: qId,
+            exam_id: examRes.data.id,
+            course_id: parsed.data.courseId,
+            material_source_type: m.sourceType,
+            material_source_id: m.sourceId,
+            material_name: m.name,
+            excerpt: null,
+            page_number: null,
+          });
+        }
+      }
+    }
+
     if (materialRows.length > 0) {
       await supabase.from("exam_question_materials").insert(materialRows);
     }
@@ -2357,6 +2494,150 @@ export async function teacherReviewPausedExamAttemptAction(
   revalidatePath("/student/exams");
   revalidatePath(`/student/exams/${exam.id}`);
   return { ok: true, data: { decision: parsed.data.decision } };
+}
+
+const cancelExamAttemptSchema = z.object({
+  attemptId: z.string().uuid(),
+  cancellationReason: z.string().trim().min(2).max(1000),
+});
+
+/**
+ * Teacher/admin cancels a paused exam attempt and assigns a zero score.
+ * Idempotent: if a result already exists for the attempt, the cancellation is
+ * treated as already processed and no duplicate result is created.
+ * Only the course teacher or an admin may cancel.
+ */
+export async function teacherCancelExamAttemptAction(
+  input: z.infer<typeof cancelExamAttemptSchema>,
+): Promise<ServiceResult<{ cancelled: boolean; scorePercent: number }>> {
+  const auth = await requireRole(["teacher", "admin"]);
+  if (!auth.ok) return auth;
+
+  const parsed = cancelExamAttemptSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Invalid cancellation parameters.",
+    };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const nowIso = new Date().toISOString();
+
+  const { data: attempt } = await supabase
+    .from("exam_attempts")
+    .select("*, exams(id, title, course_id, total_points, passing_score)")
+    .eq("id", parsed.data.attemptId)
+    .maybeSingle();
+
+  if (!attempt) {
+    return { ok: false, error: "Exam attempt not found." };
+  }
+
+  const exam = attempt.exams as { id: string; title: string; course_id: string; total_points: number; passing_score: number } | null;
+  if (!exam) {
+    return { ok: false, error: "Exam not found." };
+  }
+
+  const allowed = await verifyTeacherOwnsCourse({
+    courseId: exam.course_id,
+    userId: auth.data.userId,
+    role: auth.data.role,
+  });
+  if (!allowed) {
+    return { ok: false, error: "You do not own this course." };
+  }
+
+  // Idempotency: if a published result already exists, cancellation is final.
+  const { data: existingResult } = await supabase
+    .from("results")
+    .select("id, score_percent, is_published")
+    .eq("attempt_id", attempt.id)
+    .maybeSingle();
+
+  if (existingResult && existingResult.is_published) {
+    return {
+      ok: true,
+      data: { cancelled: true, scorePercent: Number(existingResult.score_percent ?? 0) },
+    };
+  }
+
+  // Close the attempt: mark invalidated (terminal), unpaused, record reviewer
+  // and reason in existing review columns (no new schema columns required).
+  const { error: updateErr } = await supabase
+    .from("exam_attempts")
+    .update({
+      is_paused: false,
+      status: "invalidated",
+      submitted_at: nowIso,
+      resume_status: "rejected",
+      resume_reviewed_by: auth.data.userId,
+      resume_reviewed_at: nowIso,
+      resume_review_notes: parsed.data.cancellationReason,
+      paused_reason: "EXAM_CANCELLED_BY_TEACHER",
+    })
+    .eq("id", attempt.id);
+
+  if (updateErr) return { ok: false, error: updateErr.message };
+
+  // Record the cancellation as a violation event for audit trail.
+  await supabase.from("exam_violations").insert({
+    attempt_id: attempt.id,
+    student_id: attempt.student_id,
+    violation_type: "EXAM_CANCELLED",
+    severity: "critical",
+    triggered_pause: false,
+    review_status: "CONFIRMED",
+    reviewed_by: auth.data.userId,
+    reviewed_at: nowIso,
+    review_notes: parsed.data.cancellationReason,
+    details: {
+      recordedAt: nowIso,
+      cancelledBy: auth.data.userId,
+      exam_id: exam.id,
+    } as Json,
+  });
+
+  // Finalize a zero result (idempotent via ON CONFLICT in the grading RPC).
+  const { error: resultErr } = await supabase.rpc("submit_exam_attempt", {
+    p_attempt_id: attempt.id,
+  });
+
+  if (resultErr) {
+    // If grading RPC fails (e.g. attempt not gradable), insert a zero result directly.
+    const { error: insertErr } = await supabase.from("results").insert({
+      attempt_id: attempt.id,
+      exam_id: exam.id,
+      course_id: exam.course_id,
+      student_id: attempt.student_id,
+      total_points: exam.total_points ?? 0,
+      earned_points: 0,
+      score_percent: 0,
+      passed: false,
+      is_published: true,
+      feedback: `Exam cancelled by instructor. ${parsed.data.cancellationReason}`,
+    });
+    if (insertErr) return { ok: false, error: insertErr.message };
+  }
+
+  // Notify the student.
+  await supabase.rpc("dispatch_event_notification", {
+    p_title: `Exam Cancelled: ${exam.title}`,
+    p_body: `Your attempt on "${exam.title}" was cancelled by your instructor and a score of 0 has been assigned.${parsed.data.cancellationReason ? ` Reason: ${parsed.data.cancellationReason}` : ""}`,
+    p_type: "exam",
+    p_recipient_ids: [attempt.student_id],
+    p_target_scope: "individual",
+    p_course_id: exam.course_id,
+    p_action_url: `/student/exams/${exam.id}`,
+  });
+
+  revalidatePath("/teacher/assignments");
+  revalidatePath("/teacher/exams");
+  revalidatePath("/student/exams");
+  revalidatePath(`/student/exams/${exam.id}`);
+  revalidatePath("/student/performance");
+
+  return { ok: true, data: { cancelled: true, scorePercent: 0 } };
 }
 
 const reviewPhoneDetectionSchema = z.object({

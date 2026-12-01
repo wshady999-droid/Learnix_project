@@ -34,6 +34,22 @@ export function isoToDateTimeLocalString(iso: string | null | undefined): string
 }
 
 /**
+ * Converts a `datetime-local` value (e.g. "2026-12-01T14:00", interpreted in
+ * the user's local timezone) into a canonical UTC ISO-8601 string with a `Z`
+ * suffix. Returns null for empty/invalid input.
+ *
+ * This is the single conversion point used when persisting teacher exam
+ * schedules so that what the teacher sees in their local calendar is exactly
+ * what is stored and later compared on the server (always as UTC instants).
+ */
+export function dateTimeLocalToIso(value: string | null | undefined): string | null {
+  if (!value || value.trim() === "") return null;
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return parsed.toISOString();
+}
+
+/**
  * Validates that a date string (YYYY-MM-DD or ISO) is not in the past.
  * Supports `allowExistingValue` so editing historical records without changing
  * their existing past date remains valid.
@@ -69,9 +85,7 @@ export function validateNotPastDate(params: {
   }
 
   // Account for UTC-12 earliest calendar day when running on a UTC server
-  const earliestValidToday = getTodayDateString(
-    new Date(Date.now() - 12 * 60 * 60 * 1000),
-  );
+  const earliestValidToday = getTodayDateString(new Date(Date.now() - 12 * 60 * 60 * 1000));
   const localToday = getTodayDateString();
   const minAllowed = earliestValidToday < localToday ? earliestValidToday : localToday;
 
@@ -99,11 +113,7 @@ export function validateNotPastDateTime(params: {
 }): ServiceResult<{ dateTime: string | null }> {
   const field = params.fieldName ?? "Date and time";
 
-  if (
-    params.dateTime === null ||
-    params.dateTime === undefined ||
-    params.dateTime.trim() === ""
-  ) {
+  if (params.dateTime === null || params.dateTime === undefined || params.dateTime.trim() === "") {
     return { ok: true, data: { dateTime: null } };
   }
 
@@ -117,10 +127,7 @@ export function validateNotPastDateTime(params: {
 
   if (params.allowExistingValue) {
     const prev = new Date(params.allowExistingValue);
-    if (
-      !Number.isNaN(prev.getTime()) &&
-      Math.abs(prev.getTime() - parsed.getTime()) < 60_000
-    ) {
+    if (!Number.isNaN(prev.getTime()) && Math.abs(prev.getTime() - parsed.getTime()) < 60_000) {
       return { ok: true, data: { dateTime: parsed.toISOString() } };
     }
   }

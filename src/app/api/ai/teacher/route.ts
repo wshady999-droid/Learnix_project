@@ -14,14 +14,24 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   callServerAiProvider,
   checkAiRateLimit,
-  extractReadableTextFromUpload,
   getVerifiedPlatformHelpContext,
   logAiUsage,
   persistAiConversationTurn,
   retrieveGroundedCourseContext,
+  type AiCitation,
   type AiInlineMediaPart,
 } from "@/services/ai/engine";
+import {
+  buildContextPreservingChunks,
+  extractStructuredDocumentContent,
+  planExamGenerationBatches,
+  verifyAndSanitizeSourceReference,
+  type ExtractedDocumentSuccess,
+} from "@/services/ai/file-extractor";
 import { requireRole } from "@/services/db/utils";
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const teacherAiRequestSchema = z.object({
   conversationId: z.string().uuid().nullable().optional(),
@@ -57,8 +67,14 @@ const teacherAiRequestSchema = z.object({
       ]),
     )
     .optional(),
+  examLanguage: z
+    .enum(["auto", "en", "ar", "fr", "de", "it"])
+    .optional()
+    .default("auto"),
   existingQuestionPrompt: z.string().max(1500).optional(),
-  materialIds: z.array(z.string().uuid()).default([]),
+  avoidPrompts: z.array(z.string().max(1500)).max(50).optional(),
+  materialIds: z.array(z.string().trim().min(1).max(300)).default([]),
+  streamStages: z.boolean().optional().default(false),
   audioAttachment: z
     .object({
       fileName: z.string().min(1).max(200),
@@ -68,6 +84,46 @@ const teacherAiRequestSchema = z.object({
     .nullable()
     .optional(),
 });
+
+export type ExamLoadingStageId =
+  | "reading_file"
+  | "extracting_content"
+  | "analyzing_material"
+  | "generating_questions"
+  | "preparing_questions";
+
+export type ExamGenerationStreamEvent =
+  | {
+      type: "stage";
+      stage: ExamLoadingStageId;
+      label: string;
+      detail?: string;
+    }
+  | {
+      type: "result";
+      ok: true;
+      data: {
+        conversationId: string;
+        messageId: string | null;
+        content: string;
+        citations: AiCitation[];
+        draftQuestions: GeneratedDraftQuestion[];
+        provider: string;
+        requiresTeacherReview: boolean;
+        sourceSummary?: {
+          filesProcessed: string[];
+          totalWords: number;
+          usedOcr: boolean;
+        };
+      };
+    }
+  | {
+      type: "result";
+      ok: false;
+      status: number;
+      errorCode?: string;
+      error: string;
+    };
 
 export interface GeneratedDraftQuestion {
   prompt: string;
@@ -81,12 +137,197 @@ export interface GeneratedDraftQuestion {
   points: number;
   explanation: string;
   options: Array<{ optionText: string; isCorrect: boolean }>;
+  sourceReference?: string | null;
+  sourcePage?: number | null;
+  sourceExcerpt?: string | null;
+  sourceMaterialName?: string | null;
+}
+
+// Short-lived server memory cache for parsed documents (still verifies DB auth & ownership on every call)
+const parsedDocumentCache = new Map<
+  string,
+  { expiresAt: number; doc: ExtractedDocumentSuccess }
+>();
+const PARSED_DOC_CACHE_TTL_MS = 5 * 60 * 1000;
+const PARSED_DOC_CACHE_MAX = 24;
+
+function getCachedExtractedDocument(
+  key: string,
+): ExtractedDocumentSuccess | null {
+  const entry = parsedDocumentCache.get(key);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    parsedDocumentCache.delete(key);
+    return null;
+  }
+  return entry.doc;
+}
+
+function setCachedExtractedDocument(
+  key: string,
+  doc: ExtractedDocumentSuccess,
+): void {
+  if (parsedDocumentCache.size >= PARSED_DOC_CACHE_MAX) {
+    const oldestKey = parsedDocumentCache.keys().next().value;
+    if (oldestKey) parsedDocumentCache.delete(oldestKey);
+  }
+  parsedDocumentCache.set(key, {
+    expiresAt: Date.now() + PARSED_DOC_CACHE_TTL_MS,
+    doc,
+  });
+}
+
+function computeQuestionSimilarity(a: string, b: string): number {
+  const tokenize = (s: string) =>
+    new Set(
+      (s.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? []).filter(
+        (w) =>
+          ![
+            "what",
+            "which",
+            "following",
+            "according",
+            "statement",
+            "does",
+            "true",
+            "false",
+            "explain",
+            "describe",
+            "the",
+            "and",
+            "for",
+          ].includes(w),
+      ),
+    );
+  const setA = tokenize(a);
+  const setB = tokenize(b);
+  if (setA.size === 0 || setB.size === 0) return 0;
+  let intersection = 0;
+  for (const w of setA) {
+    if (setB.has(w)) intersection++;
+  }
+  const union = setA.size + setB.size - intersection;
+  return union > 0 ? intersection / union : 0;
+}
+
+function detectDominantLanguage(
+  text: string,
+  fallbackCourseLang?: string | null,
+): "ar" | "en" | "fr" | "de" | "it" {
+  const arabicChars = (text.match(/[\u0600-\u06FF]/g) ?? []).length;
+  const latinChars = (text.match(/[A-Za-zÀ-ÿ]/g) ?? []).length;
+  if (arabicChars > 20 && arabicChars / Math.max(1, arabicChars + latinChars) >= 0.25) {
+    return "ar";
+  }
+  if (latinChars > 20) {
+    if (
+      fallbackCourseLang &&
+      ["fr", "de", "it"].includes(fallbackCourseLang)
+    ) {
+      return fallbackCourseLang as "fr" | "de" | "it";
+    }
+    return "en";
+  }
+  if (
+    fallbackCourseLang &&
+    ["ar", "en", "fr", "de", "it"].includes(fallbackCourseLang)
+  ) {
+    return fallbackCourseLang as "ar" | "en" | "fr" | "de" | "it";
+  }
+  return "en";
+}
+
+function languageDisplayName(code: "ar" | "en" | "fr" | "de" | "it"): string {
+  switch (code) {
+    case "ar":
+      return "Arabic (العربية)";
+    case "fr":
+      return "French (Français)";
+    case "de":
+      return "German (Deutsch)";
+    case "it":
+      return "Italian (Italiano)";
+    case "en":
+      return "English";
+  }
+}
+
+function mapProviderFailureMessage(errorCode?: string, errorStatus?: number): {
+  status: number;
+  message: string;
+} {
+  const code = (errorCode ?? "").toUpperCase();
+  if (errorStatus === 429 || code.includes("RATE_LIMIT")) {
+    return {
+      status: 429,
+      message:
+        "The AI service rate limit was reached. Please wait a few seconds and try again.",
+    };
+  }
+  if (errorStatus === 504 || code.includes("TIMEOUT")) {
+    return {
+      status: 504,
+      message:
+        "The AI request timed out while analyzing the document. Please retry or request fewer questions at once.",
+    };
+  }
+  if (code.includes("KEY_NOT_CONFIGURED") || code.includes("SECRET_NOT_SET")) {
+    return {
+      status: 503,
+      message:
+        "AI provider credentials are not configured on the server. Please check GROQ_API_KEY in server configuration.",
+    };
+  }
+  if (code.includes("INVALID_API_KEY")) {
+    return {
+      status: 502,
+      message:
+        "AI provider authentication failed on the server. Please verify the configured API key.",
+    };
+  }
+  if (code.includes("INVALID_MODEL")) {
+    return {
+      status: 502,
+      message:
+        "The configured AI model is currently unavailable. Please check GROQ_MODEL configuration.",
+    };
+  }
+  return {
+    status: 502,
+    message:
+      "The AI provider could not complete question generation right now. Please try again in a moment.",
+  };
+}
+
+function distributePointsAcrossQuestions(
+  totalMarks: number | undefined,
+  count: number,
+): number[] {
+  const safeCount = Math.max(1, count);
+  if (!totalMarks || totalMarks <= 0) {
+    return Array.from({ length: safeCount }, () => 5);
+  }
+  const base = Math.max(0.5, Math.floor((totalMarks / safeCount) * 100) / 100);
+  const points = Array.from({ length: safeCount }, () => base);
+  if (safeCount > 1) {
+    const sumExceptLast = Number((base * (safeCount - 1)).toFixed(2));
+    const remainder = Number((totalMarks - sumExceptLast).toFixed(2));
+    if (remainder >= 0.5) {
+      points[safeCount - 1] = remainder;
+    }
+  } else {
+    points[0] = Number(totalMarks.toFixed(2));
+  }
+  return points;
 }
 
 export async function POST(request: Request) {
   const auth = await requireRole(["teacher", "admin"]);
   if (!auth.ok) {
-    return NextResponse.json({ ok: false, error: auth.error }, { status: 401 });
+    return NextResponse.json(
+      { ok: false, errorCode: "UNAUTHORIZED", error: auth.error },
+      { status: 401 },
+    );
   }
 
   let body: unknown;
@@ -94,7 +335,7 @@ export async function POST(request: Request) {
     body = await request.json();
   } catch {
     return NextResponse.json(
-      { ok: false, error: "Invalid JSON payload." },
+      { ok: false, errorCode: "INVALID_JSON", error: "Invalid JSON payload." },
       { status: 400 },
     );
   }
@@ -104,28 +345,62 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         ok: false,
-        error: parsed.error.issues[0]?.message ?? "Invalid teacher AI request.",
+        errorCode: "VALIDATION_ERROR",
+        error:
+          parsed.error.issues[0]?.message ?? "Invalid teacher AI request.",
       },
       { status: 400 },
     );
   }
 
+  const reqData = parsed.data;
   const userId = auth.data.userId;
   const supabase = await createSupabaseServerClient();
 
-  if (auth.data.role !== "admin") {
-    const { data: courseRow } = await supabase
-      .from("courses")
-      .select("id, teacher_id")
-      .eq("id", parsed.data.courseId)
-      .maybeSingle();
+  // Verify course existence & strict teacher ownership
+  const { data: courseRow } = await supabase
+    .from("courses")
+    .select("id, code, title, teacher_id, language, deleted_at")
+    .eq("id", reqData.courseId)
+    .maybeSingle();
 
-    if (!courseRow || courseRow.teacher_id !== userId) {
-      return NextResponse.json(
-        { ok: false, error: "You do not own this course." },
-        { status: 403 },
-      );
-    }
+  if (!courseRow || courseRow.deleted_at) {
+    return NextResponse.json(
+      {
+        ok: false,
+        errorCode: "COURSE_NOT_FOUND",
+        error: "Selected course was not found.",
+      },
+      { status: 404 },
+    );
+  }
+
+  if (auth.data.role !== "admin" && courseRow.teacher_id !== userId) {
+    return NextResponse.json(
+      {
+        ok: false,
+        errorCode: "FORBIDDEN_COURSE",
+        error: "You do not have permission to access this course or its files.",
+      },
+      { status: 403 },
+    );
+  }
+
+  // Strict requirement for file-based exam generation
+  const isStrictFileExamMode =
+    reqData.mode === "exam_generator" ||
+    (reqData.mode === "question_replacement" && reqData.materialIds.length > 0);
+
+  if (reqData.mode === "exam_generator" && reqData.materialIds.length === 0) {
+    return NextResponse.json(
+      {
+        ok: false,
+        errorCode: "NO_FILE_SELECTED",
+        error:
+          "Please select at least one course file (PDF, DOCX, PPTX, or TXT) to generate exam questions from.",
+      },
+      { status: 422 },
+    );
   }
 
   const rateLimit = await checkAiRateLimit(userId);
@@ -133,16 +408,17 @@ export async function POST(request: Request) {
     await logAiUsage({
       userId,
       roleContext: "teacher",
-      feature: `teacher:${parsed.data.mode}`,
+      feature: `teacher:${reqData.mode}`,
       provider: "rate-limiter",
-      courseId: parsed.data.courseId,
-      promptChars: parsed.data.prompt.length,
+      courseId: reqData.courseId,
+      promptChars: reqData.prompt.length,
       responseChars: 0,
       status: "rate_limited",
     });
     return NextResponse.json(
       {
         ok: false,
+        errorCode: "RATE_LIMITED",
         error: `AI request limit reached. Please retry in ${rateLimit.retryAfterSeconds ?? 60}s.`,
       },
       { status: 429 },
@@ -155,33 +431,1118 @@ export async function POST(request: Request) {
     "pdf_questions",
     "lesson_questions",
     "exam_generator",
-  ].includes(parsed.data.mode);
+  ].includes(reqData.mode);
 
-  const mediaParts: AiInlineMediaPart[] = parsed.data.audioAttachment
+  const mediaParts: AiInlineMediaPart[] = reqData.audioAttachment
     ? [
         {
-          fileName: parsed.data.audioAttachment.fileName,
-          mimeType: parsed.data.audioAttachment.mimeType,
-          base64Data: parsed.data.audioAttachment.base64Data,
+          fileName: reqData.audioAttachment.fileName,
+          mimeType: reqData.audioAttachment.mimeType,
+          base64Data: reqData.audioAttachment.base64Data,
           kind: "audio",
         },
       ]
     : [];
 
-  // Polite redirection for clearly unrelated off-topic inquiries in assistant chat modes
-  if (!isQuestionMode && mediaParts.length === 0) {
-    const offTopicCheck = detectClearlyUnrelatedOffTopicPrompt(
-      parsed.data.prompt,
+  // Core handler supporting both direct JSON response and real-time NDJSON stage streaming
+  const executeFileGroundedGeneration = async (
+    emitStage: (
+      stage: ExamLoadingStageId,
+      label: string,
+      detail?: string,
+    ) => void,
+  ): Promise<
+    | {
+        ok: true;
+        data: {
+          conversationId: string;
+          messageId: string | null;
+          content: string;
+          citations: AiCitation[];
+          draftQuestions: GeneratedDraftQuestion[];
+          provider: string;
+          requiresTeacherReview: boolean;
+          sourceSummary: {
+            filesProcessed: string[];
+            totalWords: number;
+            usedOcr: boolean;
+          };
+        };
+      }
+    | {
+        ok: false;
+        status: number;
+        errorCode: string;
+        error: string;
+      }
+  > => {
+    const materialIds = reqData.materialIds;
+
+    // -------------------------------------------------------------------------
+    // STAGE 1: READING SELECTED FILE(S) & VERIFYING ACCESS PERMISSIONS
+    // -------------------------------------------------------------------------
+    emitStage(
+      "reading_file",
+      "Reading selected file...",
+      `Locating ${materialIds.length} selected course material(s)`,
     );
+
+    const uuidIds = materialIds.filter((id) => UUID_REGEX.test(id));
+    const ingestKeys = materialIds.filter((id) => id.startsWith("ingest:"));
+    const invalidIds = materialIds.filter(
+      (id) => !UUID_REGEX.test(id) && !id.startsWith("ingest:"),
+    );
+
+    if (invalidIds.length > 0) {
+      return {
+        ok: false,
+        status: 400,
+        errorCode: "INVALID_MATERIAL_ID",
+        error: "One or more selected file identifiers are invalid.",
+      };
+    }
+
+    const [materialsRes, selectedLessonsRes, assignmentMatsRes] =
+      uuidIds.length > 0
+        ? await Promise.all([
+            supabase
+              .from("learning_resources")
+              .select(
+                "id, course_id, title, file_name, mime_type, resource_type, storage_bucket, storage_path, external_url",
+              )
+              .eq("course_id", reqData.courseId)
+              .in("id", uuidIds),
+            supabase
+              .from("lessons")
+              .select(
+                "id, course_id, title, content_type, summary, content_markdown, attachment_storage_path, video_storage_path",
+              )
+              .eq("course_id", reqData.courseId)
+              .in("id", uuidIds),
+            supabase
+              .from("assignment_materials")
+              .select(
+                "id, course_id, file_name, mime_type, storage_bucket, storage_path",
+              )
+              .eq("course_id", reqData.courseId)
+              .in("id", uuidIds),
+          ])
+        : [{ data: [] }, { data: [] }, { data: [] }];
+
+    const materials = materialsRes.data ?? [];
+    const selectedLessons = selectedLessonsRes.data ?? [];
+    const assignmentMats = assignmentMatsRes.data ?? [];
+
+    const matchedUuidSet = new Set<string>([
+      ...materials.map((m) => m.id),
+      ...selectedLessons.map((l) => l.id),
+      ...assignmentMats.map((a) => a.id),
+    ]);
+
+    for (const requestedId of uuidIds) {
+      if (!matchedUuidSet.has(requestedId)) {
+        return {
+          ok: false,
+          status: 403,
+          errorCode: "FILE_UNAVAILABLE",
+          error:
+            "One or more selected files could not be found or do not belong to this course.",
+        };
+      }
+    }
+
+    // Verify any `ingest:<courseId>:<sourceTitle>` keys belong strictly to reqData.courseId
+    const ingestedChunksByTitle = new Map<string, string[]>();
+    for (const key of ingestKeys) {
+      const prefix = `ingest:${reqData.courseId}:`;
+      if (!key.startsWith(prefix)) {
+        return {
+          ok: false,
+          status: 403,
+          errorCode: "FORBIDDEN_MATERIAL",
+          error: "Selected document does not belong to this course.",
+        };
+      }
+      const sourceTitle = key.slice(prefix.length).trim();
+      if (!sourceTitle) {
+        return {
+          ok: false,
+          status: 400,
+          errorCode: "INVALID_MATERIAL_ID",
+          error: "Invalid document selection.",
+        };
+      }
+      const { data: chunkRows } = await supabase
+        .from("ai_document_chunks")
+        .select("content, chunk_index")
+        .eq("course_id", reqData.courseId)
+        .eq("source_title", sourceTitle)
+        .order("chunk_index", { ascending: true });
+
+      if (!chunkRows || chunkRows.length === 0) {
+        return {
+          ok: false,
+          status: 404,
+          errorCode: "FILE_UNAVAILABLE",
+          error: `Selected document "${sourceTitle}" is no longer available.`,
+        };
+      }
+      ingestedChunksByTitle.set(
+        sourceTitle,
+        chunkRows.map((r) => r.content),
+      );
+    }
+
+    // Helper to securely download from authorized course Storage buckets & extract structured content
+    const downloadAndExtractStorageFile = async (params: {
+      candidateBuckets: string[];
+      storagePath: string;
+      displayName: string;
+      mimeType?: string | null;
+    }): Promise<
+      | { ok: true; doc: ExtractedDocumentSuccess }
+      | { ok: false; status: number; errorCode: string; error: string }
+    > => {
+      const normalizedPath = params.storagePath.replace(/^\/+/, "");
+      // Defense-in-depth path ownership check: course files live under `<courseId>/...`
+      if (
+        normalizedPath.includes("..") ||
+        !normalizedPath.toLowerCase().startsWith(`${reqData.courseId.toLowerCase()}/`)
+      ) {
+        return {
+          ok: false,
+          status: 403,
+          errorCode: "FORBIDDEN_STORAGE_PATH",
+          error: `Access denied for storage file "${params.displayName}".`,
+        };
+      }
+
+      const cacheKey = `${userId}:${reqData.courseId}:${params.candidateBuckets[0] ?? "storage"}:${normalizedPath}`;
+      const cached = getCachedExtractedDocument(cacheKey);
+      if (cached) {
+        emitStage(
+          "extracting_content",
+          "Extracting content...",
+          `Loaded "${params.displayName}" (${cached.totalWords} words)`,
+        );
+        return { ok: true, doc: cached };
+      }
+
+      let downloadedBuffer: Buffer | null = null;
+      let resolvedMime = params.mimeType ?? null;
+
+      for (const bucket of params.candidateBuckets) {
+        try {
+          const { data: blob, error: dlErr } = await supabase.storage
+            .from(bucket)
+            .download(normalizedPath);
+          if (!dlErr && blob) {
+            downloadedBuffer = Buffer.from(await blob.arrayBuffer());
+            if (!resolvedMime && blob.type && blob.type !== "application/octet-stream") {
+              resolvedMime = blob.type;
+            }
+            break;
+          }
+        } catch {
+          // Try next candidate bucket
+        }
+      }
+
+      if (!downloadedBuffer) {
+        return {
+          ok: false,
+          status: 404,
+          errorCode: "FILE_UNAVAILABLE",
+          error: `The selected file "${params.displayName}" could not be retrieved from storage. It may have been deleted or moved.`,
+        };
+      }
+
+      // -----------------------------------------------------------------------
+      // STAGE 2: EXTRACTING CONTENT
+      // -----------------------------------------------------------------------
+      emitStage(
+        "extracting_content",
+        "Extracting content...",
+        `Extracting readable text from "${params.displayName}"`,
+      );
+
+      const extracted = await extractStructuredDocumentContent({
+        fileName: params.displayName,
+        mimeType: resolvedMime,
+        buffer: downloadedBuffer,
+        enableOcr: true,
+      });
+
+      if (!extracted.ok) {
+        const status =
+          extracted.errorCode === "UNSUPPORTED_FILE_TYPE" ? 415 : 422;
+        return {
+          ok: false,
+          status,
+          errorCode: extracted.errorCode,
+          error: extracted.error,
+        };
+      }
+
+      setCachedExtractedDocument(cacheKey, extracted);
+      return { ok: true, doc: extracted };
+    };
+
+    const extractedDocs: ExtractedDocumentSuccess[] = [];
+
+    // 1. Process selected lessons (attached files AND/OR lesson markdown notes)
+    for (const les of selectedLessons) {
+      let lessonProducedDoc = false;
+
+      if (les.attachment_storage_path) {
+        const rawStorageFileName =
+          les.attachment_storage_path.split("/").pop() || "";
+        // Strip timestamp prefix `<timestamp>_` for clean teacher-facing filename while preserving extension
+        const cleanStorageFileName = rawStorageFileName.replace(/^\d{10,15}_/, "");
+        const fileName = cleanStorageFileName || `${les.title}.pdf`;
+
+        const preferredBucket =
+          les.content_type === "pdf"
+            ? "course-pdfs"
+            : les.content_type === "presentation"
+              ? "course-presentations"
+              : "course-materials";
+
+        const fileRes = await downloadAndExtractStorageFile({
+          candidateBuckets: Array.from(
+            new Set([
+              preferredBucket,
+              "course-materials",
+              "course-pdfs",
+              "course-presentations",
+            ]),
+          ),
+          storagePath: les.attachment_storage_path,
+          displayName: fileName,
+        });
+
+        if (!fileRes.ok) {
+          // If the lesson has no fallback markdown, fail clearly with the extraction error
+          if (!les.content_markdown || les.content_markdown.trim().length === 0) {
+            return fileRes;
+          }
+        } else {
+          extractedDocs.push(fileRes.doc);
+          lessonProducedDoc = true;
+        }
+      }
+
+      if (les.content_markdown && les.content_markdown.trim().length > 0) {
+        emitStage(
+          "extracting_content",
+          "Extracting content...",
+          `Reading lesson notes "${les.title}"`,
+        );
+        const mdText = [
+          les.summary ? `${les.summary}\n` : "",
+          les.content_markdown,
+        ]
+          .filter(Boolean)
+          .join("\n")
+          .trim();
+
+        const mdExtracted = await extractStructuredDocumentContent({
+          fileName: `${les.title}.md`,
+          mimeType: "text/markdown",
+          buffer: Buffer.from(mdText, "utf8"),
+          enableOcr: false,
+        });
+        if (mdExtracted.ok) {
+          extractedDocs.push(mdExtracted);
+          lessonProducedDoc = true;
+        } else if (!lessonProducedDoc) {
+          return {
+            ok: false,
+            status: 422,
+            errorCode: mdExtracted.errorCode,
+            error: mdExtracted.error,
+          };
+        }
+      }
+
+      if (!lessonProducedDoc) {
+        if (les.video_storage_path) {
+          return {
+            ok: false,
+            status: 415,
+            errorCode: "UNSUPPORTED_FILE_TYPE",
+            error: `Lesson "${les.title}" contains only a video file without a PDF, DOCX, PPTX, or TXT document. Please select a text-based document.`,
+          };
+        }
+        return {
+          ok: false,
+          status: 422,
+          errorCode: "EMPTY_DOCUMENT",
+          error: `Lesson "${les.title}" has no attached file or written content to generate questions from.`,
+        };
+      }
+    }
+
+    // 2. Process selected learning_resources
+    for (const mat of materials) {
+      if (!mat.storage_path) {
+        if (mat.external_url) {
+          return {
+            ok: false,
+            status: 415,
+            errorCode: "UNSUPPORTED_FILE_TYPE",
+            error: `Resource "${mat.title}" is an external link, not an uploaded file. Please select an uploaded PDF, DOCX, PPTX, or TXT file.`,
+          };
+        }
+        return {
+          ok: false,
+          status: 404,
+          errorCode: "FILE_UNAVAILABLE",
+          error: `Resource "${mat.title}" has no stored file available.`,
+        };
+      }
+
+      const rawName = mat.storage_path.split("/").pop() || "";
+      const cleanName =
+        mat.file_name?.trim() ||
+        rawName.replace(/^\d{10,15}_/, "") ||
+        mat.title;
+
+      const fileRes = await downloadAndExtractStorageFile({
+        candidateBuckets: Array.from(
+          new Set([
+            mat.storage_bucket || "course-materials",
+            "course-materials",
+            "course-pdfs",
+            "course-presentations",
+          ]),
+        ),
+        storagePath: mat.storage_path,
+        displayName: cleanName,
+        mimeType: mat.mime_type,
+      });
+
+      if (!fileRes.ok) return fileRes;
+      extractedDocs.push(fileRes.doc);
+    }
+
+    // 3. Process selected assignment_materials
+    for (const amat of assignmentMats) {
+      if (!amat.storage_path) {
+        return {
+          ok: false,
+          status: 404,
+          errorCode: "FILE_UNAVAILABLE",
+          error: `Assignment material "${amat.file_name}" has no stored file available.`,
+        };
+      }
+      const fileRes = await downloadAndExtractStorageFile({
+        candidateBuckets: [amat.storage_bucket || "assignment-attachments"],
+        storagePath: amat.storage_path,
+        displayName: amat.file_name,
+        mimeType: amat.mime_type,
+      });
+      if (!fileRes.ok) return fileRes;
+      extractedDocs.push(fileRes.doc);
+    }
+
+    // 4. Process any selected ingested documents (`ai_document_chunks`)
+    for (const [sourceTitle, chunkTexts] of ingestedChunksByTitle.entries()) {
+      emitStage(
+        "extracting_content",
+        "Extracting content...",
+        `Reading indexed document "${sourceTitle}"`,
+      );
+      const joined = chunkTexts.join("\n\n").trim();
+      const docRes = await extractStructuredDocumentContent({
+        fileName: sourceTitle.endsWith(".txt") || sourceTitle.endsWith(".md")
+          ? sourceTitle
+          : `${sourceTitle}.txt`,
+        mimeType: "text/plain",
+        buffer: Buffer.from(joined, "utf8"),
+        enableOcr: false,
+      });
+      if (!docRes.ok) {
+        return {
+          ok: false,
+          status: 422,
+          errorCode: docRes.errorCode,
+          error: docRes.error,
+        };
+      }
+      // Preserve original display title
+      extractedDocs.push({
+        ...docRes,
+        fileName: sourceTitle,
+      });
+    }
+
+    if (extractedDocs.length === 0) {
+      return {
+        ok: false,
+        status: 422,
+        errorCode: "EMPTY_DOCUMENT",
+        error:
+          "No readable educational text could be extracted from the selected file(s).",
+      };
+    }
+
+    // -------------------------------------------------------------------------
+    // STAGE 3: ANALYZING LEARNING MATERIAL & SUFFICIENCY CHECK
+    // -------------------------------------------------------------------------
+    const totalWords = extractedDocs.reduce((sum, d) => sum + d.totalWords, 0);
+    const requestedCount =
+      reqData.mode === "question_replacement" ? 1 : reqData.questionCount;
+
+    emitStage(
+      "analyzing_material",
+      "Analyzing learning material...",
+      `Analyzed ${totalWords.toLocaleString()} words across ${extractedDocs.length} file(s)`,
+    );
+
+    // Minimum content checks: never invent filler questions when a document is too short
+    const MIN_WORDS_SINGLE_QUESTION = 25;
+    const MIN_WORDS_PER_QUESTION = 16;
+
+    if (totalWords < MIN_WORDS_SINGLE_QUESTION) {
+      return {
+        ok: false,
+        status: 422,
+        errorCode: "INSUFFICIENT_CONTENT",
+        error: `Insufficient document content: The selected file contains only ${totalWords} readable word${totalWords === 1 ? "" : "s"}. Please select a document with enough educational content to generate meaningful exam questions.`,
+      };
+    }
+
+    if (requestedCount > 1 && totalWords < requestedCount * MIN_WORDS_PER_QUESTION) {
+      const maxSupported = Math.max(1, Math.floor(totalWords / MIN_WORDS_PER_QUESTION));
+      return {
+        ok: false,
+        status: 422,
+        errorCode: "INSUFFICIENT_CONTENT",
+        error: `Insufficient document content: The selected material (${totalWords} words) does not contain enough distinct information to generate ${requestedCount} non-duplicate questions without inventing facts. Reduce the number of questions to ${maxSupported} or select a more comprehensive file.`,
+      };
+    }
+
+    const chunks = buildContextPreservingChunks(extractedDocs, 3600, 240);
+    if (chunks.length === 0) {
+      return {
+        ok: false,
+        status: 422,
+        errorCode: "INSUFFICIENT_CONTENT",
+        error: "Insufficient readable content in the selected file.",
+      };
+    }
+
+    const batches = planExamGenerationBatches({
+      chunks,
+      requestedQuestionCount: requestedCount,
+      topicFocus: reqData.prompt,
+      singleBatchCharBudget: 12000,
+    });
+
+    const allowedTypes =
+      reqData.questionTypes && reqData.questionTypes.length > 0
+        ? reqData.questionTypes
+        : (["single_choice", "true_false", "short_answer"] as const);
+
+    const combinedTextSample = extractedDocs
+      .map((d) => d.fullAnnotatedText.slice(0, 4000))
+      .join("\n");
+    const targetLanguage =
+      reqData.examLanguage === "auto"
+        ? detectDominantLanguage(combinedTextSample, courseRow.language)
+        : reqData.examLanguage;
+    const targetLangLabel = languageDisplayName(targetLanguage);
+
+    const forbiddenQuizContext = {
+      courseCode: courseRow.code,
+      courseTitle: courseRow.title,
+    };
+
+    const pointsSchedule = distributePointsAcrossQuestions(
+      reqData.totalMarks,
+      requestedCount,
+    );
+
+    const anyGenuinePages = extractedDocs.some((d) => d.hasGenuinePageNumbers);
+    const anyGenuineSlides = extractedDocs.some((d) => d.hasGenuineSlideNumbers);
+
+    // -------------------------------------------------------------------------
+    // STAGE 4: GENERATING QUESTIONS WITH AI (ACROSS ALL PLANNED DOCUMENT BATCHES)
+    // -------------------------------------------------------------------------
+    const collectedQuestions: GeneratedDraftQuestion[] = [];
+    const seenPrompts: string[] = [
+      ...(reqData.avoidPrompts ?? []),
+      ...(reqData.existingQuestionPrompt ? [reqData.existingQuestionPrompt] : []),
+    ]
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    let lastProviderUsed = "groq";
+    let aiReportedInsufficientReason: string | null = null;
+
+    const difficultyGuidance =
+      reqData.difficultyMix === "easy" || reqData.difficultyMix === "foundational"
+        ? 'Generate ONLY "easy" difficulty questions focusing on foundational definitions, key terms, and explicit facts stated directly in the document.'
+        : reqData.difficultyMix === "medium"
+          ? 'Generate ONLY "medium" difficulty questions testing conceptual understanding, cause-and-effect relationships, and comparisons explained in the document.'
+          : reqData.difficultyMix === "hard" || reqData.difficultyMix === "advanced"
+            ? 'Generate ONLY "hard" difficulty questions requiring analytical reasoning, scenario application, and synthesis of multiple concepts strictly present in the document.'
+            : 'Generate a balanced mix of "easy", "medium", and "hard" questions.';
+
+    const trueFalseLabels =
+      targetLanguage === "ar" ? '"صحيح" and "خطأ"' : '"True" and "False"';
+
+    for (const batch of batches) {
+      if (batch.batchIndex > 0) {
+        // Brief pacing pause between multi-section batches to respect AI provider TPM windows
+        await new Promise((r) => setTimeout(r, 1200));
+      }
+      emitStage(
+        "generating_questions",
+        "Generating questions...",
+        batches.length > 1
+          ? `Generating ${batch.questionCount} question(s) from section batch ${batch.batchIndex + 1} of ${batches.length} (${batch.coverageSummary})`
+          : `Generating ${batch.questionCount} grounded question(s) (${batch.coverageSummary})`,
+      );
+
+      // Build explicit per-slot question type schedule so multi-type exams cover all selected types
+      const batchTypeSchedule = Array.from(
+        { length: batch.questionCount },
+        (_, idx) =>
+          allowedTypes[
+            (collectedQuestions.length + idx) % allowedTypes.length
+          ]!,
+      );
+
+      const systemInstruction = [
+        "You are Learnix Smart AI Assessment Architect.",
+        "Your SOLE task is to generate accurate, educational exam questions STRICTLY from the provided SELECTED DOCUMENT CONTENT.",
+        "",
+        "STRICT GROUNDING & ANTI-HALLUCINATION RULES (MANDATORY):",
+        "1. Generate questions ONLY from facts, concepts, definitions, processes, and examples explicitly written in SELECTED DOCUMENT CONTENT.",
+        "2. Do NOT invent information, extrapolate unsupported claims, or use ANY external/general world knowledge — even if you know the subject well.",
+        "3. Ignore file metadata, font names, software headers, URLs, or formatting artifacts; test ONLY substantive educational concepts from the text.",
+        "4. Every correct answer MUST be directly verifiable from a specific passage in SELECTED DOCUMENT CONTENT.",
+        "5. Cover diverse sections and topics across the provided document passages rather than clustering all questions on the first paragraph.",
+        "6. NEVER duplicate or paraphrase any question listed under ALREADY GENERATED / FORBIDDEN PROMPTS.",
+        "7. INSUFFICIENT CONTENT RULE: If the provided document text genuinely does NOT contain enough distinct educational facts to support the requested number of non-duplicate questions without inventing information, set `\"insufficientContent\": true`, explain clearly in `\"insufficientReason\"`, and ONLY return the questions strictly supported by the text (never pad with random or generic questions).",
+        "",
+        "EXAM CONFIGURATION RULES:",
+        `- Target Language: Write ALL question prompts, options, and explanations/answer keys strictly in ${targetLangLabel}.`,
+        `- Requested Count for this batch: Exactly ${batch.questionCount} question(s).`,
+        `- Allowed Question Types ONLY: ${allowedTypes.join(", ")}. Suggested distribution for this batch: [${batchTypeSchedule.join(", ")}].`,
+        `- Difficulty Rule: ${difficultyGuidance}`,
+        "- Question Type Formatting:",
+        '  * "single_choice": Provide 4 clear, plausible options with EXACTLY 1 option having "isCorrect": true and 3 plausible incorrect distractors grounded in the document terminology.',
+        '  * "multiple_choice": Provide 4 clear options with 2 or 3 options having "isCorrect": true.',
+        `  * "true_false": Write a clear, direct factual statement in "prompt" (do NOT prefix with "True or False:") and provide EXACTLY 2 options (${trueFalseLabels}) with 1 having "isCorrect": true.`,
+        '  * "short_answer": Set "options": [] and write a clear expected model answer + key grading points in "explanation" supported by the document.',
+        '  * "essay": Set "options": [] and write a structured answer rubric + key points from the document in "explanation".',
+        "- Clean Student-Facing Text:",
+        "  * NEVER include course codes, course titles, internal IDs, or prefixes like 'Question 1:' or 'Q1.' inside `prompt`.",
+        "  * NEVER include letter prefixes like 'A.', 'B.', '1.' inside `optionText`.",
+        "- Source Reference Rules (CRITICAL):",
+        anyGenuinePages
+          ? '  * Cite the exact [Page X] and section/heading from SELECTED DOCUMENT CONTENT in `sourceReference` (e.g., "Page 5 – Database Normalization") and set `sourcePage` to that exact integer page number. NEVER invent a page number not shown in the text.'
+          : anyGenuineSlides
+            ? '  * Cite the exact [Slide X] and slide title from SELECTED DOCUMENT CONTENT in `sourceReference` (e.g., "Slide 4 – Cloud Architecture") and set `sourcePage` to null. NEVER invent page numbers.'
+            : '  * Cite the exact section heading from SELECTED DOCUMENT CONTENT in `sourceReference` (e.g., "Database Normalization section") and set `sourcePage` to null. NEVER fabricate page numbers.',
+        "  * Include `sourceExcerpt`: a brief verbatim quote (1 sentence, <= 180 chars) copied directly from SELECTED DOCUMENT CONTENT that proves the correct answer.",
+        "",
+        "OUTPUT FORMAT:",
+        'Respond ONLY with a valid JSON object matching this exact schema:',
+        '{"insufficientContent": boolean, "insufficientReason": string | null, "questions": [{"prompt": string, "questionType": "single_choice"|"multiple_choice"|"true_false"|"short_answer"|"essay", "difficulty": "easy"|"medium"|"hard", "explanation": string, "options": [{"optionText": string, "isCorrect": boolean}], "sourceReference": string, "sourcePage": number | null, "sourceExcerpt": string}]}',
+      ].join("\n");
+
+      const customTeacherFocus = reqData.prompt
+        .replace(
+          /^generate\s+a\s+\w+\s+quiz\s+grounded\s+strictly\s+in\s+the\s+selected\s+lesson\s+materials\.?$/i,
+          "",
+        )
+        .replace(
+          /^generate\s+a\s+fresh\s+.*?question\s+for\s+.*$/i,
+          "",
+        )
+        .trim();
+
+      const userPrompt = [
+        `Target Language: ${targetLangLabel}`,
+        `Questions to Generate Now: ${batch.questionCount}`,
+        `Allowed Question Types: ${allowedTypes.join(", ")}`,
+        `Difficulty Setting: ${reqData.difficultyMix}`,
+        customTeacherFocus
+          ? `Teacher Topic / Instruction Focus (apply ONLY within the bounds of the document below): ${customTeacherFocus}`
+          : "",
+        seenPrompts.length > 0
+          ? `\nALREADY GENERATED / FORBIDDEN PROMPTS (Do NOT repeat or paraphrase any of these):\n${seenPrompts.map((p, i) => `${i + 1}. ${p}`).join("\n")}`
+          : "",
+        `\nSELECTED DOCUMENT CONTENT (SOLE AUTHORIZED KNOWLEDGE SOURCE):\n${batch.formattedContextBlock}`,
+      ]
+        .filter(Boolean)
+        .join("\n");
+
+      // Attempt up to 2 times if the model returns malformed JSON
+      interface DecodedBatchPayload {
+        insufficientContent?: boolean;
+        insufficientReason?: string | null;
+        questions?: Array<{
+          prompt?: string;
+          questionType?: string;
+          difficulty?: string;
+          explanation?: string;
+          options?: Array<{ optionText?: string; isCorrect?: boolean }>;
+          sourceReference?: string | null;
+          sourcePage?: number | null;
+          sourceExcerpt?: string | null;
+        }>;
+      }
+      let decodedBatch: DecodedBatchPayload | null = null;
+
+      for (let parseAttempt = 0; parseAttempt < 2; parseAttempt++) {
+        const aiRes = await callServerAiProvider({
+          systemInstruction,
+          userPrompt:
+            parseAttempt === 0
+              ? userPrompt
+              : `${userPrompt}\n\nIMPORTANT: Ensure your entire response is strictly valid parseable JSON with double-quoted keys and strings.`,
+          fallbackResponse: "",
+          jsonMode: true,
+        });
+
+        if (
+          aiRes.providerFailed ||
+          aiRes.provider === "provider-error-fallback" ||
+          aiRes.provider === "learnix-grounded-rag" ||
+          !aiRes.text.trim()
+        ) {
+          const mapped = mapProviderFailureMessage(
+            aiRes.errorCode,
+            aiRes.errorStatus,
+          );
+          await logAiUsage({
+            userId,
+            roleContext: "teacher",
+            feature: `teacher:${reqData.mode}`,
+            provider: aiRes.provider || "error",
+            courseId: reqData.courseId,
+            promptChars: userPrompt.length,
+            responseChars: 0,
+            status: "error",
+            errorMessage: aiRes.errorCode ?? "AI_PROVIDER_FAILURE",
+          });
+          return {
+            ok: false,
+            status: mapped.status,
+            errorCode: aiRes.errorCode ?? "AI_PROVIDER_FAILURE",
+            error: mapped.message,
+          };
+        }
+
+        lastProviderUsed = aiRes.provider;
+
+        try {
+          const cleaned = aiRes.text
+            .replace(/^```(?:json)?\s*/i, "")
+            .replace(/```\s*$/i, "")
+            .trim();
+          const candidate = JSON.parse(cleaned) as DecodedBatchPayload;
+          if (candidate && typeof candidate === "object" && Array.isArray(candidate.questions)) {
+            decodedBatch = candidate;
+            break;
+          }
+        } catch {
+          // Retry once on malformed JSON
+        }
+      }
+
+      if (!decodedBatch || !Array.isArray(decodedBatch.questions)) {
+        return {
+          ok: false,
+          status: 502,
+          errorCode: "INVALID_AI_RESPONSE",
+          error:
+            "The AI returned an invalid question payload. Please click Generate again.",
+        };
+      }
+
+      if (decodedBatch.insufficientContent && decodedBatch.insufficientReason) {
+        aiReportedInsufficientReason = decodedBatch.insufficientReason.trim();
+      }
+
+      for (const rawQ of decodedBatch.questions) {
+        if (typeof rawQ.prompt !== "string" || rawQ.prompt.trim().length < 5) {
+          continue;
+        }
+
+        const cleanPrompt = sanitizeQuizQuestionPrompt(
+          rawQ.prompt,
+          forbiddenQuizContext,
+        );
+        if (cleanPrompt.length < 5) continue;
+
+        // Deduplicate against already accepted questions and forbidden prompts
+        const isDuplicate = seenPrompts.some(
+          (existing) =>
+            existing.toLowerCase() === cleanPrompt.toLowerCase() ||
+            computeQuestionSimilarity(existing, cleanPrompt) >= 0.78,
+        );
+        if (isDuplicate) continue;
+
+        // Validate questionType strictly against allowedTypes
+        let qType = String(rawQ.questionType ?? "").trim() as GeneratedDraftQuestion["questionType"];
+        if (!(allowedTypes as readonly string[]).includes(qType)) {
+          // Coerce only when unambiguous (e.g. options empty -> short_answer if allowed; 2 T/F options -> true_false if allowed)
+          const rawOptsLen = Array.isArray(rawQ.options) ? rawQ.options.length : 0;
+          if (
+            rawOptsLen === 0 &&
+            (allowedTypes as readonly string[]).includes("short_answer")
+          ) {
+            qType = "short_answer";
+          } else if (
+            rawOptsLen === 2 &&
+            (allowedTypes as readonly string[]).includes("true_false")
+          ) {
+            qType = "true_false";
+          } else if (
+            rawOptsLen >= 3 &&
+            (allowedTypes as readonly string[]).includes("single_choice")
+          ) {
+            qType = "single_choice";
+          } else {
+            continue;
+          }
+        }
+
+        // Enforce selected difficulty
+        let diff: GeneratedDraftQuestion["difficulty"] = ["easy", "medium", "hard"].includes(
+          String(rawQ.difficulty),
+        )
+          ? (rawQ.difficulty as GeneratedDraftQuestion["difficulty"])
+          : "medium";
+        if (reqData.difficultyMix === "easy" || reqData.difficultyMix === "foundational") {
+          diff = "easy";
+        } else if (reqData.difficultyMix === "medium") {
+          diff = "medium";
+        } else if (reqData.difficultyMix === "hard" || reqData.difficultyMix === "advanced") {
+          diff = "hard";
+        }
+
+        // Validate & normalize options per questionType
+        let opts: Array<{ optionText: string; isCorrect: boolean }> = [];
+        if (qType === "short_answer" || qType === "essay") {
+          opts = [];
+        } else if (qType === "true_false") {
+          const rawOpts = Array.isArray(rawQ.options) ? rawQ.options : [];
+          // Determine whether True or False is marked correct
+          let trueIsCorrect = true;
+          const explicitCorrect = rawOpts.find((o) => Boolean(o.isCorrect));
+          if (explicitCorrect && typeof explicitCorrect.optionText === "string") {
+            const txt = explicitCorrect.optionText.trim().toLowerCase();
+            if (
+              txt === "false" ||
+              txt === "خطأ" ||
+              txt === "خطا" ||
+              txt === "faux" ||
+              txt === "falsch" ||
+              txt === "falso"
+            ) {
+              trueIsCorrect = false;
+            }
+          }
+          opts =
+            targetLanguage === "ar"
+              ? [
+                  { optionText: "صحيح", isCorrect: trueIsCorrect },
+                  { optionText: "خطأ", isCorrect: !trueIsCorrect },
+                ]
+              : [
+                  { optionText: "True", isCorrect: trueIsCorrect },
+                  { optionText: "False", isCorrect: !trueIsCorrect },
+                ];
+        } else {
+          // single_choice or multiple_choice
+          const seenOptTexts = new Set<string>();
+          const rawOpts = Array.isArray(rawQ.options) ? rawQ.options : [];
+          for (const o of rawOpts) {
+            const txt =
+              typeof o.optionText === "string"
+                ? sanitizeQuizOptionText(o.optionText)
+                : "";
+            if (!txt) continue;
+            const normKey = txt.toLowerCase();
+            if (seenOptTexts.has(normKey)) continue;
+            seenOptTexts.add(normKey);
+            opts.push({ optionText: txt, isCorrect: Boolean(o.isCorrect) });
+          }
+
+          if (opts.length < 2) continue;
+
+          const correctCount = opts.filter((o) => o.isCorrect).length;
+          if (qType === "single_choice") {
+            if (correctCount === 0) continue;
+            if (correctCount > 1) {
+              // Ensure strictly ONE correct answer for single_choice
+              let keptFirst = false;
+              opts = opts.map((o) => {
+                if (o.isCorrect && !keptFirst) {
+                  keptFirst = true;
+                  return o;
+                }
+                return { ...o, isCorrect: false };
+              });
+            }
+          } else if (qType === "multiple_choice") {
+            if (correctCount === 0) continue;
+          }
+        }
+
+        const explanationText = (rawQ.explanation ?? "").trim();
+        if (
+          (qType === "short_answer" || qType === "essay") &&
+          explanationText.length < 3
+        ) {
+          continue;
+        }
+
+        const correctAnswerSummary =
+          opts.length > 0
+            ? opts
+                .filter((o) => o.isCorrect)
+                .map((o) => o.optionText)
+                .join("; ")
+            : explanationText;
+
+        const verifiedSource = verifyAndSanitizeSourceReference({
+          rawSourceReference: rawQ.sourceReference,
+          rawSourcePage:
+            typeof rawQ.sourcePage === "number" ? rawQ.sourcePage : null,
+          rawSourceExcerpt: rawQ.sourceExcerpt,
+          questionPrompt: cleanPrompt,
+          correctAnswerText: correctAnswerSummary,
+          documents: extractedDocs,
+        });
+
+        const assignedPoints =
+          pointsSchedule[collectedQuestions.length] ??
+          pointsSchedule[pointsSchedule.length - 1] ??
+          5;
+
+        collectedQuestions.push({
+          prompt: cleanPrompt,
+          questionType: qType,
+          difficulty: diff,
+          points: assignedPoints,
+          explanation: explanationText,
+          options: opts,
+          sourceReference: verifiedSource.sourceReference,
+          sourcePage: verifiedSource.pageNumber,
+          sourceExcerpt: verifiedSource.sourceExcerpt,
+          sourceMaterialName: verifiedSource.materialName,
+        });
+        seenPrompts.push(cleanPrompt);
+
+        if (collectedQuestions.length >= requestedCount) break;
+      }
+
+      if (collectedQuestions.length >= requestedCount) break;
+    }
+
+    // -------------------------------------------------------------------------
+    // STAGE 5: PREPARING & VALIDATING FINAL QUESTIONS
+    // -------------------------------------------------------------------------
+    emitStage(
+      "preparing_questions",
+      "Preparing questions...",
+      "Verifying answers, marks distribution, and source references",
+    );
+
+    if (collectedQuestions.length === 0) {
+      return {
+        ok: false,
+        status: 422,
+        errorCode: aiReportedInsufficientReason
+          ? "INSUFFICIENT_CONTENT"
+          : "INVALID_AI_RESPONSE",
+        error:
+          aiReportedInsufficientReason ||
+          "The selected document does not contain enough clear educational information to generate the requested questions.",
+      };
+    }
+
+    // If AI explicitly flagged insufficient content and couldn't reach the requested count, notify clearly
+    if (
+      aiReportedInsufficientReason &&
+      collectedQuestions.length < requestedCount
+    ) {
+      return {
+        ok: false,
+        status: 422,
+        errorCode: "INSUFFICIENT_CONTENT",
+        error: `Insufficient document content: ${aiReportedInsufficientReason} (The document only supports up to ${collectedQuestions.length} distinct question${collectedQuestions.length === 1 ? "" : "s"} — reduce Number of Questions to ${collectedQuestions.length} or select a fuller document.)`,
+      };
+    }
+
+    // Rebalance points across actual returned questions so totalMarks is respected
+    const finalQuestions = collectedQuestions.slice(0, requestedCount);
+    const finalPoints = distributePointsAcrossQuestions(
+      reqData.totalMarks,
+      finalQuestions.length,
+    );
+    for (let i = 0; i < finalQuestions.length; i++) {
+      finalQuestions[i]!.points = finalPoints[i] ?? finalQuestions[i]!.points;
+    }
+
+    const citations: AiCitation[] = extractedDocs.map((d) => ({
+      sourceTitle: d.fileName,
+      sourceType: d.kind,
+      excerpt: d.units[0]?.text.slice(0, 240) ?? "",
+      lessonId: null,
+    }));
+
+    const cleanQuizContent = formatCleanQuizQuestionsText(
+      finalQuestions,
+      forbiddenQuizContext,
+    );
+
+    const savedTurn = await persistAiConversationTurn({
+      conversationId: reqData.conversationId ?? null,
+      userId,
+      roleContext: "teacher",
+      courseId: reqData.courseId,
+      lessonId: reqData.lessonId ?? null,
+      mode: reqData.mode,
+      userMessage: reqData.prompt,
+      assistantMessage: cleanQuizContent,
+      citations,
+      structuredPayload: {
+        draftQuestions: finalQuestions,
+        requiresTeacherReview: true,
+        filesProcessed: extractedDocs.map((d) => d.fileName),
+      },
+    });
+
+    await logAiUsage({
+      userId,
+      roleContext: "teacher",
+      feature: `teacher:${reqData.mode}`,
+      provider: lastProviderUsed,
+      courseId: reqData.courseId,
+      promptChars: reqData.prompt.length,
+      responseChars: cleanQuizContent.length,
+      status: "success",
+    });
+
+    return {
+      ok: true,
+      data: {
+        conversationId: savedTurn.conversationId,
+        messageId: savedTurn.assistantMessageId,
+        content: cleanQuizContent,
+        citations,
+        draftQuestions: finalQuestions,
+        provider: lastProviderUsed,
+        requiresTeacherReview: true,
+        sourceSummary: {
+          filesProcessed: extractedDocs.map((d) => d.fileName),
+          totalWords,
+          usedOcr: extractedDocs.some((d) => d.usedOcr),
+        },
+      },
+    };
+  };
+
+  // Use the strict file-grounded pipeline whenever materialIds are selected OR in exam_generator mode
+  if (isStrictFileExamMode || (isQuestionMode && reqData.materialIds.length > 0)) {
+    if (reqData.streamStages) {
+      const encoder = new TextEncoder();
+      const stream = new ReadableStream<Uint8Array>({
+        async start(controller) {
+          const sendEvent = (event: ExamGenerationStreamEvent) => {
+            controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
+          };
+
+          try {
+            const outcome = await executeFileGroundedGeneration(
+              (stage, label, detail) => {
+                sendEvent({ type: "stage", stage, label, detail });
+              },
+            );
+
+            if (outcome.ok) {
+              sendEvent({ type: "result", ok: true, data: outcome.data });
+            } else {
+              sendEvent({
+                type: "result",
+                ok: false,
+                status: outcome.status,
+                errorCode: outcome.errorCode,
+                error: outcome.error,
+              });
+            }
+          } catch (err) {
+            sendEvent({
+              type: "result",
+              ok: false,
+              status: 500,
+              errorCode: "INTERNAL_ERROR",
+              error:
+                err instanceof Error && err.message
+                  ? err.message
+                  : "An unexpected server error occurred while generating questions.",
+            });
+          } finally {
+            controller.close();
+          }
+        },
+      });
+
+      return new Response(stream, {
+        status: 200,
+        headers: {
+          "Content-Type": "application/x-ndjson; charset=utf-8",
+          "Cache-Control": "no-cache, no-transform",
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
+    }
+
+    const outcome = await executeFileGroundedGeneration(() => {
+      // Non-streaming mode
+    });
+
+    if (!outcome.ok) {
+      return NextResponse.json(
+        {
+          ok: false,
+          errorCode: outcome.errorCode,
+          error: outcome.error,
+        },
+        { status: outcome.status },
+      );
+    }
+
+    return NextResponse.json({
+      ok: true,
+      data: outcome.data,
+    });
+  }
+
+  // ===========================================================================
+  // EXISTING TEACHER AI ASSISTANT WORKBENCH & ANALYTICS MODES
+  // (Preserved for /teacher/ai-assistant conversational & analytics features)
+  // ===========================================================================
+  if (!isQuestionMode && mediaParts.length === 0) {
+    const offTopicCheck = detectClearlyUnrelatedOffTopicPrompt(reqData.prompt);
     if (offTopicCheck.isOffTopic && offTopicCheck.redirectionMessage) {
       const savedOffTopicTurn = await persistAiConversationTurn({
-        conversationId: parsed.data.conversationId ?? null,
+        conversationId: reqData.conversationId ?? null,
         userId,
         roleContext: "teacher",
-        courseId: parsed.data.courseId,
-        lessonId: parsed.data.lessonId ?? null,
-        mode: parsed.data.mode,
-        userMessage: parsed.data.prompt,
+        courseId: reqData.courseId,
+        lessonId: reqData.lessonId ?? null,
+        mode: reqData.mode,
+        userMessage: reqData.prompt,
         assistantMessage: offTopicCheck.redirectionMessage,
         citations: [],
         structuredPayload: { offTopicRedirected: true },
@@ -190,10 +1551,10 @@ export async function POST(request: Request) {
       await logAiUsage({
         userId,
         roleContext: "teacher",
-        feature: `teacher:${parsed.data.mode}`,
+        feature: `teacher:${reqData.mode}`,
         provider: "learnix-scope-guard",
-        courseId: parsed.data.courseId,
-        promptChars: parsed.data.prompt.length,
+        courseId: reqData.courseId,
+        promptChars: reqData.prompt.length,
         responseChars: offTopicCheck.redirectionMessage.length,
         status: "success",
       });
@@ -213,225 +1574,34 @@ export async function POST(request: Request) {
     }
   }
 
-  // Gather rich, authorized course & student analytics context for the teacher
   const [grounded, resultsRes, enrollmentsRes, assignmentsRes] =
     await Promise.all([
       retrieveGroundedCourseContext({
-        courseId: parsed.data.courseId,
-        lessonId: parsed.data.lessonId ?? null,
-        query: parsed.data.prompt,
+        courseId: reqData.courseId,
+        lessonId: reqData.lessonId ?? null,
+        query: reqData.prompt,
         allowBroadCourseFallback: isQuestionMode,
       }),
       supabase
         .from("results")
         .select("student_id, score_percent, passed, exam_id")
-        .eq("course_id", parsed.data.courseId),
+        .eq("course_id", reqData.courseId),
       supabase
         .from("course_enrollments")
         .select("student_id, progress_percent, status, last_accessed_at")
-        .eq("course_id", parsed.data.courseId),
+        .eq("course_id", reqData.courseId),
       supabase
         .from("assignments")
         .select("id, title, max_points, due_at, is_published")
-        .eq("course_id", parsed.data.courseId)
+        .eq("course_id", reqData.courseId)
         .eq("is_published", true),
     ]);
-
-  // When specific materials are selected, pull both their indexed chunks AND actual uploaded Storage files
-  const materialIds = parsed.data.materialIds ?? [];
-  let selectedMaterialChunks: Array<{
-    sourceTitle: string;
-    content: string;
-    lessonId?: string | null;
-  }> = [];
-  if (materialIds.length > 0) {
-    const [materialsRes, selectedLessonsRes, assignmentMatsRes, materialChunksRes] =
-      await Promise.all([
-        supabase
-          .from("learning_resources")
-          .select(
-            "id, title, file_name, resource_type, storage_bucket, storage_path",
-          )
-          .eq("course_id", parsed.data.courseId)
-          .in("id", materialIds),
-        supabase
-          .from("lessons")
-          .select(
-            "id, title, content_type, summary, content_markdown, attachment_storage_path",
-          )
-          .eq("course_id", parsed.data.courseId)
-          .in("id", materialIds),
-        supabase
-          .from("assignment_materials")
-          .select("id, file_name, storage_bucket, storage_path")
-          .eq("course_id", parsed.data.courseId)
-          .in("id", materialIds),
-        supabase
-          .from("ai_document_chunks")
-          .select("id, source_title, source_type, content, lesson_id")
-          .in("course_id", [parsed.data.courseId])
-          .order("created_at", { ascending: false })
-          .limit(120),
-      ]);
-
-    const materials = materialsRes.data ?? [];
-    const selectedLessons = selectedLessonsRes.data ?? [];
-    const assignmentMats = assignmentMatsRes.data ?? [];
-    const materialFileNames = new Set(
-      materials.map((m) => m.file_name).filter(Boolean),
-    );
-    const selectedLessonIdSet = new Set(selectedLessons.map((l) => l.id));
-
-    const allChunks = materialChunksRes.data ?? [];
-    selectedMaterialChunks = allChunks
-      .filter(
-        (c) =>
-          materialFileNames.has(c.source_title) ||
-          (c.lesson_id && selectedLessonIdSet.has(c.lesson_id)),
-      )
-      .map((c) => ({
-        sourceTitle: c.source_title,
-        content: c.content,
-        lessonId: c.lesson_id ?? null,
-      }));
-
-    const downloadAndExtract = async (
-      buckets: string[],
-      path: string,
-      fallbackName: string,
-    ): Promise<string> => {
-      for (const bucket of buckets) {
-        try {
-          const { data: blob } = await supabase.storage
-            .from(bucket)
-            .download(path);
-          if (blob) {
-            const buf = Buffer.from(await blob.arrayBuffer());
-            const text = extractReadableTextFromUpload(fallbackName, buf).trim();
-            if (text.length > 0) return text.slice(0, 6000);
-          }
-        } catch {
-          // Try next bucket candidate
-        }
-      }
-      return "";
-    };
-
-    for (const les of selectedLessons) {
-      const lessonBody = [les.summary, les.content_markdown]
-        .filter(Boolean)
-        .join("\n\n")
-        .trim();
-      if (lessonBody) {
-        selectedMaterialChunks.push({
-          sourceTitle: les.title,
-          content: lessonBody.slice(0, 5000),
-          lessonId: les.id,
-        });
-      }
-      if (les.attachment_storage_path) {
-        const primaryBucket =
-          les.content_type === "presentation"
-            ? "course-presentations"
-            : les.content_type === "pdf"
-              ? "course-pdfs"
-              : "course-materials";
-        const fileName =
-          les.attachment_storage_path.split("/").pop() || `${les.title}.pdf`;
-        const extracted = await downloadAndExtract(
-          Array.from(
-            new Set([
-              primaryBucket,
-              "course-materials",
-              "course-pdfs",
-              "course-presentations",
-            ]),
-          ),
-          les.attachment_storage_path,
-          fileName,
-        );
-        if (extracted) {
-          selectedMaterialChunks.push({
-            sourceTitle: `${les.title} (${fileName})`,
-            content: extracted,
-            lessonId: les.id,
-          });
-        }
-      }
-    }
-
-    for (const mat of materials) {
-      if (mat.storage_path) {
-        const fileName =
-          mat.file_name || mat.storage_path.split("/").pop() || mat.title;
-        const extracted = await downloadAndExtract(
-          Array.from(
-            new Set([
-              mat.storage_bucket || "course-materials",
-              "course-materials",
-              "course-pdfs",
-              "course-presentations",
-            ]),
-          ),
-          mat.storage_path,
-          fileName,
-        );
-        if (extracted) {
-          selectedMaterialChunks.push({
-            sourceTitle: mat.title || fileName,
-            content: extracted,
-            lessonId: null,
-          });
-        }
-      }
-    }
-
-    for (const amat of assignmentMats) {
-      if (amat.storage_path) {
-        const fileName =
-          amat.file_name ||
-          amat.storage_path.split("/").pop() ||
-          "assignment-material";
-        const extracted = await downloadAndExtract(
-          [amat.storage_bucket || "assignment-attachments"],
-          amat.storage_path,
-          fileName,
-        );
-        if (extracted) {
-          selectedMaterialChunks.push({
-            sourceTitle: fileName,
-            content: extracted,
-            lessonId: null,
-          });
-        }
-      }
-    }
-
-    // For exam generation we must ground questions in real extracted content.
-    // If nothing readable could be extracted from the selected files, fail
-    // clearly instead of silently generating unrelated questions.
-    if (
-      parsed.data.mode === "exam_generator" &&
-      selectedMaterialChunks.length === 0
-    ) {
-      return NextResponse.json(
-        {
-          ok: false,
-          error:
-            "Could not extract readable educational content from the selected file(s). They may be scanned images or an unsupported format. Please upload text-based materials and retry.",
-        },
-        { status: 422 },
-      );
-    }
-  }
 
   const results = resultsRes.data ?? [];
   const enrollments = enrollmentsRes.data ?? [];
   const assignments = assignmentsRes.data ?? [];
 
-  const studentIds = Array.from(
-    new Set(enrollments.map((e) => e.student_id)),
-  );
+  const studentIds = Array.from(new Set(enrollments.map((e) => e.student_id)));
   const [profilesRes, submissionsRes] = await Promise.all([
     studentIds.length > 0
       ? supabase
@@ -507,125 +1677,82 @@ export async function POST(request: Request) {
         : null;
     const stuSubmittedIds = new Set(
       submissions
-        .filter(
-          (s) => s.student_id === enr.student_id && s.status !== "draft",
-        )
+        .filter((s) => s.student_id === enr.student_id && s.status !== "draft")
         .map((s) => s.assignment_id),
     );
     const missingCount = Math.max(0, assignments.length - stuSubmittedIds.size);
     return `- ${name}: progress ${Number(enr.progress_percent ?? 0)}%, quiz avg ${quizAvg !== null ? `${quizAvg}%` : "N/A"}, missing assignments: ${missingCount}`;
   });
 
-  const requestedCount =
-    parsed.data.mode === "question_replacement" ? 1 : parsed.data.questionCount;
-  const allowedTypes =
-    parsed.data.questionTypes && parsed.data.questionTypes.length > 0
-      ? parsed.data.questionTypes
-      : (["single_choice", "true_false", "short_answer"] as const);
-  const defaultPointsPerQuestion = parsed.data.totalMarks
-    ? Math.max(1, Number((parsed.data.totalMarks / requestedCount).toFixed(2)))
-    : 5;
-
-  const forbiddenQuizContext = {
-    courseCode: grounded.courseCode,
-    courseTitle: grounded.courseTitle,
-  };
-
-  const lessonAndDocCitations = grounded.citations.filter(
-    (c) => c.sourceType !== "course" && c.sourceType !== "course_metadata",
-  );
-
-  const prioritizedCitations =
-    selectedMaterialChunks.length > 0
-      ? selectedMaterialChunks.map((c) => ({
-          sourceTitle: c.sourceTitle,
-          sourceType: "selected_material",
-          excerpt: c.content.slice(0, 260),
-          lessonId: c.lessonId ?? null,
-        }))
-      : lessonAndDocCitations;
-
-  const fallbackQuestions: GeneratedDraftQuestion[] = isQuestionMode
-    ? buildGroundedDraftQuestions({
-        count: Math.min(requestedCount, 15),
-        difficultyMix: parsed.data.difficultyMix,
-        citations: prioritizedCitations,
-        prompt: parsed.data.prompt,
-        allowedTypes: [...allowedTypes],
-        pointsPerQuestion: defaultPointsPerQuestion,
-        forbiddenContext: forbiddenQuizContext,
-      })
-    : [];
-
   if (isQuestionMode) {
-    // Clean material context stripped of internal course code prefixes so the model focuses purely on educational content
-    const selectedMaterialsBlock = selectedMaterialChunks
-      .map(
-        (c, idx) =>
-          `Selected Uploaded Material ${idx + 1} (${c.sourceTitle}):\n${c.content.slice(0, 3500)}`,
-      )
-      .join("\n\n");
-
-    const cleanMaterialPassages = [
-      selectedMaterialsBlock,
-      ...(selectedMaterialChunks.length === 0
-        ? lessonAndDocCitations.map(
-            (c, idx) => `Passage ${idx + 1}:\n${c.excerpt}`,
-          )
-        : []),
-    ]
-      .filter(Boolean)
-      .join("\n\n");
+    const requestedCount =
+      reqData.mode === "question_replacement" ? 1 : reqData.questionCount;
+    const allowedTypes =
+      reqData.questionTypes && reqData.questionTypes.length > 0
+        ? reqData.questionTypes
+        : (["single_choice", "true_false", "short_answer"] as const);
+    const defaultPointsPerQuestion = reqData.totalMarks
+      ? Math.max(1, Number((reqData.totalMarks / requestedCount).toFixed(2)))
+      : 5;
+    const forbiddenQuizContext = {
+      courseCode: grounded.courseCode,
+      courseTitle: grounded.courseTitle,
+    };
 
     const jsonSystemInstruction = [
       "You are Learnix AI Assessment Architect.",
-      "Generate academically rigorous quiz questions grounded strictly in the teacher's selected uploaded materials and lesson content.",
-      "When supplied learning material covers the topic, rely strictly on those facts and do not invent unsupported claims. If no detailed passages cover the teacher's requested academic topic yet, generate accurate educational questions directly on the requested topic.",
-      'ALWAYS output ONLY a valid JSON object (never plain-text apologies or prose outside JSON) matching: {"questions": Array<{"prompt": string, "questionType": "single_choice"|"multiple_choice"|"true_false"|"short_answer"|"essay", "difficulty": "easy"|"medium"|"hard", "points": number, "explanation": string, "options": Array<{"optionText": string, "isCorrect": boolean}>}>}.',
-      "CRITICAL STUDENT-FACING QUIZ OUTPUT RULES:",
+      "Generate academically rigorous quiz questions grounded in the course materials provided below.",
+      'ALWAYS output ONLY a valid JSON object matching: {"questions": Array<{"prompt": string, "questionType": "single_choice"|"multiple_choice"|"true_false"|"short_answer"|"essay", "difficulty": "easy"|"medium"|"hard", "points": number, "explanation": string, "options": Array<{"optionText": string, "isCorrect": boolean}>, "sourceReference"?: string}>}.',
       `- Generate exactly ${requestedCount} question(s).`,
       `- Allowed questionType values: ${allowedTypes.join(", ")}.`,
       `- Default marks per question: ${defaultPointsPerQuestion}.`,
-      "- NEVER include course codes, subject codes, course names, subject names, or internal database IDs anywhere in `prompt` or `optionText`.",
-      "- NEVER add course titles, subject headers, or introductory descriptions before or between questions.",
-      "- Write ONLY the direct question text in `prompt` (do NOT prefix with 'Question 1:', 'Q1.', course names, or file names).",
-      "- Write ONLY the clean choice text in `optionText` (do NOT prefix with 'A.', 'B.', '1.', etc.).",
-      "- For single_choice: provide 4 clear, distinct options with exactly 1 isCorrect=true.",
-      "- For multiple_choice: provide 4 clear, distinct options with 2 or 3 isCorrect=true.",
-      '- For true_false: provide 2 options ("True" and "False") with 1 isCorrect=true.',
-      "- For short_answer or essay: options must be [] and explanation must describe the expected answer/rubric.",
-      `- Match the requested difficulty level (${parsed.data.difficultyMix}) and language of the teacher's instruction or supplied material.`,
-      parsed.data.existingQuestionPrompt
-        ? `- Do NOT repeat this question being replaced: "${parsed.data.existingQuestionPrompt}". Create a fresh alternative covering the same topic.`
+      "- NEVER include course codes, subject codes, course names, or internal IDs in `prompt` or `optionText`.",
+      "- Write ONLY the direct question text in `prompt` and clean choice text in `optionText`.",
+      "- For single_choice: 4 options with 1 isCorrect=true.",
+      "- For multiple_choice: 4 options with 2 or 3 isCorrect=true.",
+      '- For true_false: 2 options ("True" and "False") with 1 isCorrect=true.',
+      "- For short_answer or essay: options=[] and explanation describes the expected answer.",
+      `- Match the requested difficulty (${reqData.difficultyMix}) and language.`,
+      reqData.existingQuestionPrompt
+        ? `- Do NOT repeat this question being replaced: "${reqData.existingQuestionPrompt}".`
         : "",
     ]
       .filter(Boolean)
       .join("\n");
 
     const jsonUserPrompt = [
-      `Requested Difficulty: ${parsed.data.difficultyMix}`,
-      `Assessment Topic / Instruction: ${parsed.data.prompt}`,
-      selectedMaterialsBlock
-        ? `\nSelected Uploaded Materials (Primary Grounding Source):\n${selectedMaterialsBlock}`
-        : grounded.contextBlock
-          ? `\nLearning Material Content:\n${grounded.contextBlock}`
-          : cleanMaterialPassages
-            ? `\nLearning Material Content:\n${cleanMaterialPassages}`
-            : "\nLearning Material Content: Generate questions strictly aligned with the assessment topic above.",
+      `Requested Difficulty: ${reqData.difficultyMix}`,
+      `Instruction: ${reqData.prompt}`,
+      grounded.contextBlock
+        ? `\nCourse Materials:\n${grounded.contextBlock}`
+        : "\nCourse Materials: (No indexed materials uploaded yet.)",
     ].join("\n");
 
     const aiRes = await callServerAiProvider({
       systemInstruction: jsonSystemInstruction,
       userPrompt: jsonUserPrompt,
-      fallbackResponse: JSON.stringify({
-        questions: fallbackQuestions,
-      }),
+      fallbackResponse: "",
       jsonMode: true,
       mediaParts,
     });
 
-    let parsedQuestions = fallbackQuestions;
+    if (
+      aiRes.providerFailed ||
+      aiRes.provider === "provider-error-fallback" ||
+      aiRes.provider === "learnix-grounded-rag" ||
+      !aiRes.text.trim()
+    ) {
+      const mapped = mapProviderFailureMessage(
+        aiRes.errorCode,
+        aiRes.errorStatus,
+      );
+      return NextResponse.json(
+        { ok: false, errorCode: aiRes.errorCode, error: mapped.message },
+        { status: mapped.status },
+      );
+    }
 
+    let parsedQuestions: GeneratedDraftQuestion[] = [];
     try {
       const cleaned = aiRes.text
         .replace(/^```(?:json)?\s*/i, "")
@@ -639,11 +1766,12 @@ export async function POST(request: Request) {
           points?: number;
           explanation?: string;
           options?: Array<{ optionText?: string; isCorrect?: boolean }>;
+          sourceReference?: string;
         }>;
       };
 
-      if (Array.isArray(decoded.questions) && decoded.questions.length > 0) {
-        const sanitized: GeneratedDraftQuestion[] = decoded.questions
+      if (Array.isArray(decoded.questions)) {
+        parsedQuestions = decoded.questions
           .filter(
             (q) => typeof q.prompt === "string" && q.prompt.trim().length > 3,
           )
@@ -664,7 +1792,6 @@ export async function POST(request: Request) {
                 ? q.difficulty
                 : "medium"
             ) as GeneratedDraftQuestion["difficulty"];
-
             const cleanPrompt = sanitizeQuizQuestionPrompt(
               q.prompt!,
               forbiddenQuizContext,
@@ -707,33 +1834,46 @@ export async function POST(request: Request) {
                   : defaultPointsPerQuestion,
               explanation: (q.explanation ?? "").trim(),
               options: opts,
+              sourceReference: q.sourceReference?.trim() || null,
             };
           })
           .filter((q) => q.prompt.length > 3);
-
-        if (sanitized.length > 0) {
-          parsedQuestions = sanitized;
-        }
       }
     } catch {
-      // Keep sanitized fallbackQuestions if JSON parsing failed
+      return NextResponse.json(
+        {
+          ok: false,
+          errorCode: "INVALID_AI_RESPONSE",
+          error: "The AI returned an invalid question format. Please retry.",
+        },
+        { status: 502 },
+      );
     }
 
-    // Format visible quiz content strictly as sequential questions and A/B/C/D options ONLY
-    // (no course codes, no subject names, no AI introductions, no filler text between questions)
+    if (parsedQuestions.length === 0) {
+      return NextResponse.json(
+        {
+          ok: false,
+          errorCode: "INVALID_AI_RESPONSE",
+          error: "No valid questions were returned by the AI provider.",
+        },
+        { status: 502 },
+      );
+    }
+
     const cleanQuizContent = formatCleanQuizQuestionsText(
       parsedQuestions,
       forbiddenQuizContext,
     );
 
     const savedTurn = await persistAiConversationTurn({
-      conversationId: parsed.data.conversationId ?? null,
+      conversationId: reqData.conversationId ?? null,
       userId,
       roleContext: "teacher",
-      courseId: parsed.data.courseId,
-      lessonId: parsed.data.lessonId ?? null,
-      mode: parsed.data.mode,
-      userMessage: parsed.data.prompt,
+      courseId: reqData.courseId,
+      lessonId: reqData.lessonId ?? null,
+      mode: reqData.mode,
+      userMessage: reqData.prompt,
       assistantMessage: cleanQuizContent,
       citations: grounded.citations,
       structuredPayload: {
@@ -745,10 +1885,10 @@ export async function POST(request: Request) {
     await logAiUsage({
       userId,
       roleContext: "teacher",
-      feature: `teacher:${parsed.data.mode}`,
+      feature: `teacher:${reqData.mode}`,
       provider: aiRes.provider,
-      courseId: parsed.data.courseId,
-      promptChars: parsed.data.prompt.length,
+      courseId: reqData.courseId,
+      promptChars: reqData.prompt.length,
       responseChars: cleanQuizContent.length,
       status: "success",
     });
@@ -780,7 +1920,7 @@ export async function POST(request: Request) {
 
   const userPrompt = [
     `Course: ${grounded.courseCode} — ${grounded.courseTitle}`,
-    `Mode: ${parsed.data.mode}`,
+    `Mode: ${reqData.mode}`,
     `Live Class Summary: ${enrollments.length} enrolled students, avg course completion ${avgProgress}%, ${results.length} quiz attempts, avg quiz score ${avgScore}%, ${assignments.length} published assignments.`,
     rosterDigest.length > 0
       ? `\nAuthorized Student Performance Snapshot:\n${rosterDigest.join("\n")}`
@@ -789,11 +1929,11 @@ export async function POST(request: Request) {
       ? `\nCourse Materials:\n${grounded.contextBlock}`
       : "\nCourse Materials: (No indexed lesson markdown or PDF chunks yet.)",
     `\n${platformHelp.contextBlock}`,
-    `\nTeacher Question / Instruction: ${parsed.data.prompt}`,
+    `\nTeacher Question / Instruction: ${reqData.prompt}`,
   ].join("\n");
 
   const fallbackResponse = buildTeacherFallbackMarkdown({
-    mode: parsed.data.mode,
+    mode: reqData.mode,
     courseTitle: grounded.courseTitle,
     avgScore,
     avgProgress,
@@ -811,13 +1951,13 @@ export async function POST(request: Request) {
   });
 
   const savedTurn = await persistAiConversationTurn({
-    conversationId: parsed.data.conversationId ?? null,
+    conversationId: reqData.conversationId ?? null,
     userId,
     roleContext: "teacher",
-    courseId: parsed.data.courseId,
-    lessonId: parsed.data.lessonId ?? null,
-    mode: parsed.data.mode,
-    userMessage: parsed.data.prompt,
+    courseId: reqData.courseId,
+    lessonId: reqData.lessonId ?? null,
+    mode: reqData.mode,
+    userMessage: reqData.prompt,
     assistantMessage: aiResult.text,
     citations: grounded.citations,
     structuredPayload: { requiresTeacherReview: true },
@@ -826,10 +1966,10 @@ export async function POST(request: Request) {
   await logAiUsage({
     userId,
     roleContext: "teacher",
-    feature: `teacher:${parsed.data.mode}`,
+    feature: `teacher:${reqData.mode}`,
     provider: aiResult.provider,
-    courseId: parsed.data.courseId,
-    promptChars: parsed.data.prompt.length,
+    courseId: reqData.courseId,
+    promptChars: reqData.prompt.length,
     responseChars: aiResult.text.length,
     status: "success",
   });
@@ -846,104 +1986,6 @@ export async function POST(request: Request) {
       requiresTeacherReview: true,
     },
   });
-}
-
-function buildGroundedDraftQuestions(params: {
-  count: number;
-  difficultyMix: string;
-  citations: Array<{ sourceTitle: string; excerpt: string }>;
-  prompt: string;
-  allowedTypes: Array<GeneratedDraftQuestion["questionType"]>;
-  pointsPerQuestion: number;
-  forbiddenContext: { courseCode?: string | null; courseTitle?: string | null };
-}): GeneratedDraftQuestion[] {
-  const difficulties: Array<"easy" | "medium" | "hard"> =
-    params.difficultyMix === "foundational" || params.difficultyMix === "easy"
-      ? ["easy", "easy", "medium"]
-      : params.difficultyMix === "advanced" || params.difficultyMix === "hard"
-        ? ["medium", "hard", "hard"]
-        : ["easy", "medium", "hard"];
-
-  const types =
-    params.allowedTypes.length > 0
-      ? params.allowedTypes
-      : (["single_choice", "true_false", "short_answer"] as const);
-
-  const cleanTopic =
-    sanitizeQuizQuestionPrompt(params.prompt, params.forbiddenContext)
-      .replace(/^generate\s+(?:a\s+)?(?:quiz|questions?|exam)[^:]*[:\-]?\s*/i, "")
-      .slice(0, 75)
-      .trim() || "the core concept covered in the lesson material";
-
-  const items: GeneratedDraftQuestion[] = [];
-  for (let i = 0; i < params.count; i++) {
-    const src = params.citations[i % Math.max(1, params.citations.length)];
-    const cleanExcerpt = src
-      ? sanitizeQuizOptionText(src.excerpt).slice(0, 120).trim()
-      : "";
-    const diff = difficulties[i % difficulties.length] ?? "medium";
-    const qType = types[i % types.length] ?? "single_choice";
-
-    if (qType === "true_false") {
-      items.push({
-        prompt: cleanExcerpt
-          ? `Does the following statement accurately reflect the lesson material: "${cleanExcerpt}"?`
-          : `Is the primary principle of ${cleanTopic} applied to improve accuracy and consistency?`,
-        questionType: "true_false",
-        difficulty: diff,
-        points: params.pointsPerQuestion,
-        explanation: "Verify against lesson material before publishing.",
-        options: [
-          { optionText: "True", isCorrect: true },
-          { optionText: "False", isCorrect: false },
-        ],
-      });
-    } else if (qType === "short_answer" || qType === "essay") {
-      items.push({
-        prompt: `Explain the key principles of ${cleanTopic} and provide one practical example.`,
-        questionType: qType,
-        difficulty: diff,
-        points: params.pointsPerQuestion,
-        explanation:
-          "Rubric: Check conceptual accuracy against the lesson material, clarity, and relevance of the example.",
-        options: [],
-      });
-    } else {
-      items.push({
-        prompt: `Which statement best describes ${cleanTopic}?`,
-        questionType: qType,
-        difficulty: diff,
-        points: params.pointsPerQuestion,
-        explanation: "Grounded in the supplied lesson material.",
-        options: [
-          {
-            optionText:
-              cleanExcerpt ||
-              `It defines the structured rules and core workflow of ${cleanTopic}.`,
-            isCorrect: true,
-          },
-          {
-            optionText:
-              qType === "multiple_choice"
-                ? `It supports systematic validation and practical implementation of ${cleanTopic}.`
-                : "It ignores structured validation and relies on arbitrary assumptions.",
-            isCorrect: qType === "multiple_choice",
-          },
-          {
-            optionText:
-              "It eliminates the need for structured organization or verification.",
-            isCorrect: false,
-          },
-          {
-            optionText:
-              "It applies only to unrelated visual styling tasks.",
-            isCorrect: false,
-          },
-        ],
-      });
-    }
-  }
-  return items;
 }
 
 function buildTeacherFallbackMarkdown(params: {

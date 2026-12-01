@@ -1,10 +1,8 @@
 import { NextResponse } from "next/server";
 
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import {
-  chunkDocumentText,
-  extractReadableTextFromUpload,
-} from "@/services/ai/engine";
+import { chunkDocumentText } from "@/services/ai/engine";
+import { extractStructuredDocumentContent } from "@/services/ai/file-extractor";
 import { requireRole } from "@/services/db/utils";
 
 const MAX_UPLOAD_BYTES = 15 * 1024 * 1024; // 15 MB
@@ -82,18 +80,28 @@ export async function POST(request: Request) {
   }
 
   const arrayBuffer = await file.arrayBuffer();
-  const extracted = extractReadableTextFromUpload(
-    file.name,
-    Buffer.from(arrayBuffer),
-  );
-  const chunks = chunkDocumentText(extracted);
+  const extraction = await extractStructuredDocumentContent({
+    fileName: file.name,
+    mimeType: file.type,
+    buffer: Buffer.from(arrayBuffer),
+    enableOcr: true,
+  });
+
+  if (!extraction.ok) {
+    return NextResponse.json(
+      { ok: false, error: extraction.error },
+      { status: 422 },
+    );
+  }
+
+  const chunks = chunkDocumentText(extraction.fullAnnotatedText);
 
   if (chunks.length === 0) {
     return NextResponse.json(
       {
         ok: false,
         error:
-          "Could not extract readable text from this file. Ensure the PDF contains selectable text rather than scanned images only.",
+          "Could not extract readable text from this file. Ensure the document contains readable educational text.",
       },
       { status: 422 },
     );

@@ -50,10 +50,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { UploadProgress } from "@/components/ui/upload-progress";
 import { getNowDateTimeLocalString, isoToDateTimeLocalString } from "@/lib/date-validation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
-import { useGlobalLoading } from "@/components/feedback/global-loading-provider";
 import type { TableRow as DbTableRow } from "@/services/db/utils";
 import {
   teacherDeleteAssignmentAction,
@@ -79,7 +79,21 @@ interface PendingMaterialUpload {
 export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const { run } = useGlobalLoading();
+
+  // Loading Global State
+  const [loadingState, setLoadingState] = useState<{
+    isOpen: boolean;
+    progress: number;
+    isCompleted: boolean;
+    title: string;
+    description: string;
+  }>({
+    isOpen: false,
+    progress: 0,
+    isCompleted: false,
+    title: "",
+    description: "",
+  });
 
   const [activeTab, setActiveTab] = useState<
     "overview" | "submissions"
@@ -102,6 +116,12 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
   const [pendingMaterials, setPendingMaterials] = useState<PendingMaterialUpload[]>([]);
   const [uploadingMaterial, setUploadingMaterial] = useState(false);
   const [creatingAssignment, setCreatingAssignment] = useState(false);
+
+  // Form Errors
+  const [assignTitleError, setAssignTitleError] = useState<string | null>(null);
+  const [assignDescriptionError, setAssignDescriptionError] = useState<string | null>(null);
+  const [assignDueAtError, setAssignDueAtError] = useState<string | null>(null);
+  const [assignMaterialsError, setAssignMaterialsError] = useState<string | null>(null);
 
   // File & submission preview modal
   const [previewTarget, setPreviewTarget] = useState<{
@@ -165,7 +185,6 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
     courseTitleMap,
   ]);
 
-  // Grades Overview rows per enrolled student (combining assignments + exams + Message action)
   const studentGradesOverview = useMemo(() => {
     const filteredEnrollments = data.courseEnrollments.filter(
       (e) => courseFilter === "all" || e.courseId === courseFilter,
@@ -232,7 +251,6 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
     courseTitleMap,
   ]);
 
-  // Summary metrics
   const totalSubmissions = data.assignmentSubmissions.length;
   const gradedSubmissions = data.assignmentSubmissions.filter((s) => s.is_grade_published).length;
   const pendingSubmissions = data.assignmentSubmissions.filter(
@@ -253,6 +271,13 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
   // -------------------------------------------------------------------------
   // Handlers
   // -------------------------------------------------------------------------
+  function clearAssignmentErrors() {
+    setAssignTitleError(null);
+    setAssignDescriptionError(null);
+    setAssignDueAtError(null);
+    setAssignMaterialsError(null);
+  }
+
   function openNewAssignmentModal() {
     if (data.courses.length === 0) {
       toast.error("Create a course first before creating an assignment.");
@@ -270,6 +295,7 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
     setAssignAllowLate(true);
     setAssignIsPublished(true);
     setPendingMaterials([]);
+    clearAssignmentErrors();
     setAssignmentModalOpen(true);
   }
 
@@ -286,6 +312,7 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
     setAssignAllowLate(a.allow_late_submissions);
     setAssignIsPublished(a.is_published);
     setPendingMaterials([]);
+    clearAssignmentErrors();
     setAssignmentModalOpen(true);
   }
 
@@ -293,66 +320,96 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
     const files = Array.from(e.target.files ?? []);
     if (files.length === 0 || !assignCourseId) return;
 
+    // Clear error if files are selected
+    setAssignMaterialsError(null);
+
     const safeNames = files.map((f) => f.name.replace(/[^a-zA-Z0-9._-]/g, "_"));
 
-    await run(
-      {
-        operation: "Uploading material files",
-        successTitle: "Material files uploaded",
-        errorTitle: "Upload failed",
-      },
-      async () => {
-        const supabase = createSupabaseBrowserClient();
-        const uploadedBatch: PendingMaterialUpload[] = [];
+    setLoadingState({
+      isOpen: true,
+      progress: 0,
+      isCompleted: false,
+      title: "Uploading Materials",
+      description: `Uploading ${files.length} file(s)...`,
+    });
 
-        for (let i = 0; i < files.length; i++) {
-          const file = files[i];
-          if (!file) continue;
-          if (file.size > 100 * 1024 * 1024) {
-            throw new Error(`"${file.name}" exceeds the 100 MB limit.`);
-          }
-          const storagePath = `${assignCourseId}/materials/${Date.now()}_${Math.random()
-            .toString(36)
-            .slice(2, 7)}_${safeNames[i]}`;
+    const interval = setInterval(() => {
+      setLoadingState((prev) => ({
+        ...prev,
+        progress: prev.progress >= 90 ? 90 : prev.progress + 10,
+      }));
+    }, 300);
 
-          const { error } = await supabase.storage
-            .from("assignment-attachments")
-            .upload(storagePath, file, {
-              upsert: false,
-              contentType: file.type || "application/octet-stream",
-            });
+    setUploadingMaterial(true);
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const uploadedBatch: PendingMaterialUpload[] = [];
 
-          if (error) {
-            throw new Error(`Failed to upload "${file.name}": ${error.message}`);
-          }
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        if (!file) continue;
+        if (file.size > 100 * 1024 * 1024) {
+          throw new Error(`"${file.name}" exceeds the 100 MB limit.`);
+        }
+        const storagePath = `${assignCourseId}/materials/${Date.now()}_${Math.random()
+          .toString(36)
+          .slice(2, 7)}_${safeNames[i]}`;
 
-          uploadedBatch.push({
-            storageBucket: "assignment-attachments",
-            storagePath,
-            fileName: file.name,
-            fileSizeBytes: file.size,
-            mimeType: file.type || "application/octet-stream",
+        const { error } = await supabase.storage
+          .from("assignment-attachments")
+          .upload(storagePath, file, {
+            upsert: false,
+            contentType: file.type || "application/octet-stream",
           });
+
+        if (error) {
+          throw new Error(`Failed to upload "${file.name}": ${error.message}`);
         }
 
-        if (uploadedBatch.length > 0) {
-          setPendingMaterials((prev) => [...prev, ...uploadedBatch]);
-          toast.success(`${uploadedBatch.length} material file(s) uploaded.`);
-        }
-      },
-    );
+        uploadedBatch.push({
+          storageBucket: "assignment-attachments",
+          storagePath,
+          fileName: file.name,
+          fileSizeBytes: file.size,
+          mimeType: file.type || "application/octet-stream",
+        });
+      }
 
-    e.target.value = "";
+      if (uploadedBatch.length > 0) {
+        setPendingMaterials((prev) => [...prev, ...uploadedBatch]);
+        toast.success(`${uploadedBatch.length} material file(s) uploaded.`);
+      }
+
+      clearInterval(interval);
+      setLoadingState((prev) => ({ ...prev, progress: 100, isCompleted: true }));
+      setTimeout(() => setLoadingState((prev) => ({ ...prev, isOpen: false })), 1000);
+    } catch (error: any) {
+      clearInterval(interval);
+      setLoadingState((prev) => ({ ...prev, isOpen: false }));
+      toast.error(error.message || "Upload failed");
+    } finally {
+      setUploadingMaterial(false);
+      e.target.value = "";
+    }
   }
 
   async function handleSaveAssignment() {
+    clearAssignmentErrors();
+    let hasErrors = false;
+
     if (!assignTitle.trim()) {
-      toast.error("Assignment title is required.");
-      return;
+      setAssignTitleError("Assignment title is required.");
+      hasErrors = true;
     }
     if (!assignDescription.trim()) {
-      toast.error("Description is required.");
-      return;
+      setAssignDescriptionError("Description is required.");
+      hasErrors = true;
+    }
+
+    // Materials validation: Required for new assignments
+    if (!editingAssignmentId && pendingMaterials.length === 0) {
+      setAssignMaterialsError("Please upload at least one material file for the assignment.");
+      hasErrors = true;
     }
 
     if (assignDueAt) {
@@ -361,59 +418,75 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
         editingOriginalDueAt &&
         Math.abs(new Date(editingOriginalDueAt).getTime() - chosen.getTime()) < 60_000;
       if (!isSameHistorical && chosen.getTime() < Date.now() - 60_000) {
-        toast.error("Due date cannot be in the past.");
-        return;
+        setAssignDueAtError("Due date cannot be in the past.");
+        hasErrors = true;
       }
     }
 
-    await run(
-      {
-        operation: "Saving assignment",
-        successTitle: editingAssignmentId ? "Assignment updated" : "Assignment saved",
-        errorTitle: "Save failed",
-      },
-      async () => {
-        const res = await teacherSaveAssignmentAction({
-          id: editingAssignmentId,
-          courseId: assignCourseId,
-          lessonId: null,
-          title: assignTitle,
-          description: assignDescription,
-          instructions: assignInstructions || undefined,
-          rubric: assignRubric || undefined,
-          maxPoints: Number(assignMaxPoints) || 100,
-          dueAt: assignDueAt ? new Date(assignDueAt).toISOString() : null,
-          allowLateSubmissions: assignAllowLate,
-          submissionTypes: ["text", "file"],
-          newMaterials: pendingMaterials,
-          isPublished: assignIsPublished,
-        });
+    if (hasErrors) return;
 
-        if (!res.ok) throw new Error(res.error);
+    setCreatingAssignment(true);
+    startTransition(async () => {
+      const res = await teacherSaveAssignmentAction({
+        id: editingAssignmentId,
+        courseId: assignCourseId,
+        lessonId: null,
+        title: assignTitle,
+        description: assignDescription,
+        instructions: assignInstructions || undefined,
+        rubric: assignRubric || undefined,
+        maxPoints: Number(assignMaxPoints) || 100,
+        dueAt: assignDueAt ? new Date(assignDueAt).toISOString() : null,
+        allowLateSubmissions: assignAllowLate,
+        submissionTypes: ["text", "file"],
+        newMaterials: pendingMaterials,
+        isPublished: assignIsPublished,
+      });
 
-        toast.success(
-          editingAssignmentId
-            ? "Assignment updated."
-            : `Assignment "${assignTitle}" saved.`,
-        );
-        setAssignmentModalOpen(false);
-        router.refresh();
-      },
-    );
+      if (!res.ok) {
+        setCreatingAssignment(false);
+        toast.error(res.error);
+        return;
+      }
+
+      toast.success(
+        editingAssignmentId
+          ? "Assignment updated."
+          : `Assignment "${assignTitle}" saved.`,
+      );
+      setAssignmentModalOpen(false);
+      setCreatingAssignment(false);
+      router.refresh();
+    });
   }
 
   async function handleDeleteMaterial(materialId: string, courseId: string) {
+    setLoadingState({
+      isOpen: true,
+      progress: 50,
+      isCompleted: false,
+      title: "Removing Material",
+      description: "Please wait while we remove this material...",
+    });
+
     startTransition(async () => {
       const res = await teacherDeleteAssignmentMaterialAction({
         materialId,
         courseId,
       });
       if (!res.ok) {
+        setLoadingState((prev) => ({ ...prev, isOpen: false }));
         toast.error(res.error);
         return;
       }
+      
+      setLoadingState((prev) => ({ ...prev, progress: 100, isCompleted: true }));
       toast.success("Material removed (version archived).");
-      router.refresh();
+      
+      setTimeout(() => {
+        setLoadingState((prev) => ({ ...prev, isOpen: false }));
+        router.refresh();
+      }, 1000);
     });
   }
 
@@ -421,16 +494,32 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
     if (!confirm(`Delete assignment "${a.title}" and all its submissions?`)) {
       return;
     }
+
+    setLoadingState({
+      isOpen: true,
+      progress: 50,
+      isCompleted: false,
+      title: "Deleting Assignment",
+      description: "Please wait while we delete this assignment and its submissions...",
+    });
+
     const res = await teacherDeleteAssignmentAction({
       assignmentId: a.id,
       courseId: a.course_id,
     });
     if (!res.ok) {
+      setLoadingState((prev) => ({ ...prev, isOpen: false }));
       toast.error(res.error);
       return;
     }
+    
+    setLoadingState((prev) => ({ ...prev, progress: 100, isCompleted: true }));
     toast.success("Assignment deleted.");
-    router.refresh();
+    
+    setTimeout(() => {
+      setLoadingState((prev) => ({ ...prev, isOpen: false }));
+      router.refresh();
+    }, 1000);
   }
 
   async function handleRunAiGrading(sub: TeacherGradingData["assignmentSubmissions"][number]) {
@@ -460,7 +549,6 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
         `AI suggested ${json.data.suggestedPoints}/${sub.maxPoints} pts. Review and approve to publish.`,
       );
 
-      // Open approval dialog immediately with fresh AI suggestions
       const updatedSub = {
         ...sub,
         aiSuggestedGrade: json.data.suggestedPoints,
@@ -575,7 +663,6 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
         </div>
       </div>
 
-      {/* TABS */}
       <div className="flex flex-wrap gap-2">
         <Button
           variant={activeTab === "overview" ? "gold" : "outline"}
@@ -595,7 +682,6 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
         </Button>
       </div>
 
-      {/* TAB 1: GRADES OVERVIEW (Students, Grades & Messaging Action) */}
       {activeTab === "overview" && (
         <div className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -700,7 +786,6 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
         </div>
       )}
 
-      {/* TAB 2: ASSIGNMENTS, MATERIALS & STUDENT SUBMISSIONS */}
       {activeTab === "submissions" && (
         <div className="space-y-6">
           {assignmentsWithSubmissions.length === 0 ? (
@@ -751,7 +836,6 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
                   </CardHeader>
 
                   <CardContent className="space-y-4">
-                    {/* Uploaded Assignment Materials */}
                     {(a.materials.length > 0 || a.attachment_storage_path) && (
                       <div className="rounded-xl border border-border/70 bg-muted/30 p-3">
                         <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-foreground">
@@ -821,7 +905,6 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
                       </div>
                     )}
 
-                    {/* Student Submissions Table */}
                     {a.submissions.length === 0 ? (
                       <div className="py-6 text-center text-xs text-muted-foreground">
                         No student submissions yet for this assignment.
@@ -1022,7 +1105,6 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
         </div>
       )}
 
-      {/* Assignment Authoring & Materials Modal */}
       <Dialog open={assignmentModalOpen} onOpenChange={setAssignmentModalOpen}>
         <DialogContent className="max-h-[88dvh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
@@ -1059,20 +1141,36 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
                 <Label>Title *</Label>
                 <Input
                   value={assignTitle}
-                  onChange={(e) => setAssignTitle(e.target.value)}
+                  onChange={(e) => {
+                    setAssignTitle(e.target.value);
+                    if (assignTitleError) setAssignTitleError(null);
+                  }}
                   placeholder="e.g. Module 2 Practical Assignment"
-                  required
+                  className={cn(assignTitleError && "border-destructive")}
                 />
+                {assignTitleError && (
+                  <p className="text-[11px] font-medium text-destructive">
+                    {assignTitleError}
+                  </p>
+                )}
               </div>
               <div className="space-y-2 sm:col-span-2">
                 <Label>Description *</Label>
                 <Textarea
                   value={assignDescription}
-                  onChange={(e) => setAssignDescription(e.target.value)}
+                  onChange={(e) => {
+                    setAssignDescription(e.target.value);
+                    if (assignDescriptionError) setAssignDescriptionError(null);
+                  }}
                   rows={3}
                   placeholder="Explain the objective and deliverables..."
-                  required
+                  className={cn(assignDescriptionError && "border-destructive")}
                 />
+                {assignDescriptionError && (
+                  <p className="text-[11px] font-medium text-destructive">
+                    {assignDescriptionError}
+                  </p>
+                )}
               </div>
               <div className="space-y-2 sm:col-span-2">
                 <Label>Instructions</Label>
@@ -1099,26 +1197,41 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
                   type="datetime-local"
                   min={getNowDateTimeLocalString()}
                   value={assignDueAt}
-                  onChange={(e) => setAssignDueAt(e.target.value)}
+                  onChange={(e) => {
+                    setAssignDueAt(e.target.value);
+                    if (assignDueAtError) setAssignDueAtError(null);
+                  }}
+                  className={cn(assignDueAtError && "border-destructive")}
                 />
+                {assignDueAtError && (
+                  <p className="text-[11px] font-medium text-destructive">
+                    {assignDueAtError}
+                  </p>
+                )}
               </div>
             </div>
 
-            {/* Assignment Materials Upload */}
             <div className="space-y-2 rounded-xl border border-border/80 bg-muted/30 p-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <Label className="text-xs font-semibold">Assignment Materials</Label>
+                  <Label className="text-xs font-semibold">
+                    Assignment Materials *
+                  </Label>
                   <p className="text-[11px] text-muted-foreground">
                     Upload PDF, Word, PowerPoint, Excel, video, or image files for students to
                     preview and download.
                   </p>
                 </div>
-                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-semibold hover:border-emerald-500">
+                <label className={cn(
+                  "inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition",
+                  assignMaterialsError 
+                    ? "border-destructive bg-destructive/5 text-destructive hover:bg-destructive/10"
+                    : "border-border bg-background hover:border-emerald-500"
+                )}>
                   {uploadingMaterial ? (
                     <Loader2 className="size-3.5 animate-spin" />
                   ) : (
-                    <Upload className="size-3.5 text-emerald-500" />
+                    <Upload className={cn("size-3.5", assignMaterialsError ? "text-destructive" : "text-emerald-500")} />
                   )}
                   <span>{uploadingMaterial ? "Uploading..." : "Upload Files"}</span>
                   <input
@@ -1131,6 +1244,13 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
                   />
                 </label>
               </div>
+
+              {/* إظهار رسالة الخطأ هنا بشكل واضح */}
+              {assignMaterialsError && (
+                <p className="text-[11px] font-medium text-destructive mt-1">
+                  {assignMaterialsError}
+                </p>
+              )}
 
               {(existingMaterialsForEditing.length > 0 || pendingMaterials.length > 0) && (
                 <div className="mt-2 flex flex-wrap gap-2">
@@ -1195,7 +1315,6 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
         </DialogContent>
       </Dialog>
 
-      {/* In-App Submission & Material Preview Modal */}
       <Dialog
         open={Boolean(previewTarget)}
         onOpenChange={(open) => {
@@ -1241,7 +1360,6 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
         </DialogContent>
       </Dialog>
 
-      {/* Grading & AI Approval Dialog */}
       <Dialog open={gradingDialogOpen} onOpenChange={setGradingDialogOpen}>
         <DialogContent className="max-h-[88dvh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
@@ -1365,6 +1483,23 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
                   : "Save Unpublished Draft"}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* GLOBAL LOADING DIALOG */}
+      <Dialog
+        open={loadingState.isOpen}
+        onOpenChange={(open) =>
+          !open && setLoadingState((prev) => ({ ...prev, isOpen: false }))
+        }
+      >
+        <DialogContent className="sm:max-w-md border-border/50 bg-background/95 backdrop-blur-sm">
+          <UploadProgress
+            progress={loadingState.progress}
+            isCompleted={loadingState.isCompleted}
+            title={loadingState.title}
+            description={loadingState.description}
+          />
         </DialogContent>
       </Dialog>
     </div>

@@ -32,7 +32,7 @@ import {
   Target,
   Users,
 } from "lucide-react";
-
+import {useState, useEffect } from "react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { useLocale } from "@/components/i18n/locale-provider";
 import { useTheme } from "@/components/theme/theme-provider";
@@ -99,7 +99,11 @@ export function LandingPageContent() {
   const { t, locale } = useLocale();
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === "dark";
-
+  
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+  setMounted(true);
+    }, []);
   const contactSchema = useMemo(
     () => buildContactSchema(t.contact.form.validation),
     [t.contact.form.validation],
@@ -180,17 +184,19 @@ export function LandingPageContent() {
         {/* 1. HERO SECTION */}
         <section className="relative flex min-h-screen w-full items-center overflow-hidden">
           
-          <div className="absolute inset-0 z-0">
+            <div className="absolute inset-0 z-0">
+            {mounted && (
             <Image
-              src={heroImageSrc}
-              alt="Learnix Background"
-              fill
-              priority
-              quality={100}
-              className="object-cover object-center"
+            src={heroImageSrc}
+            alt="Learnix Background"
+            fill
+            priority
+            quality={100}
+            className="object-cover object-center"
             />
+            )}
             <div className="absolute inset-0 bg-gradient-to-r from-white/90 via-white/70 to-transparent rtl:bg-gradient-to-l dark:from-[#0a1f1d] dark:via-[#0a1f1d]/80 dark:to-transparent" />
-          </div>
+            </div>
 
           <div className="relative z-10 w-full px-8 sm:px-12 lg:px-20 xl:px-24 pt-20 pb-32">
             <div className="flex flex-col items-start gap-6 max-w-2xl">
