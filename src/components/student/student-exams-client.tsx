@@ -46,13 +46,18 @@ export function StudentExamsClient({ data }: StudentExamsClientProps) {
   const t = getStudentDictionary(locale);
   const [activeTab, setActiveTab] = useState<"available" | "history">("available");
 
+  // ✅ تحصين البيانات ضد أي قيم غير معرّفة (Undefined)
+  const safeExams = data?.exams || [];
+  const safeAttempts = data?.attempts || [];
+  const safeEnrolledCourses = data?.enrolledCourses || [];
+
   const courseExamGroups = useMemo(() => {
     const enrolledList =
-      data.enrolledCourses && data.enrolledCourses.length > 0
-        ? data.enrolledCourses
+      safeEnrolledCourses.length > 0
+        ? safeEnrolledCourses
         : Array.from(
             new Map(
-              data.exams.map((e) => [
+              safeExams.map((e) => [
                 e.course_id,
                 {
                   id: e.course_id,
@@ -64,9 +69,9 @@ export function StudentExamsClient({ data }: StudentExamsClientProps) {
           );
 
     return enrolledList.map((course) => {
-      const courseExams = data.exams.filter((e) => e.course_id === course.id);
+      const courseExams = safeExams.filter((e) => e.course_id === course.id);
       const completedExamsCount = courseExams.filter(
-        (e) => !e.activeAttemptId && e.attemptsUsed > 0,
+        (e) => !e.activeAttemptId && (e.attemptsUsed || 0) > 0,
       ).length;
       const inProgressExamsCount = courseExams.filter((e) => Boolean(e.activeAttemptId)).length;
 
@@ -78,7 +83,7 @@ export function StudentExamsClient({ data }: StudentExamsClientProps) {
         inProgressExamsCount,
       };
     });
-  }, [data.enrolledCourses, data.exams]);
+  }, [safeEnrolledCourses, safeExams]);
 
   function getExamStatusBadge(exam: StudentExamsCenterData["exams"][number]) {
     if (exam.activeAttemptId) {
@@ -91,11 +96,11 @@ export function StudentExamsClient({ data }: StudentExamsClientProps) {
       return (
         <Badge variant={exam.latestResult.passed ? "gold" : "destructive"}>
           {exam.latestResult.passed ? "Passed" : "Completed"} (
-          {Number(exam.latestResult.score_percent).toFixed(1)}%)
+          {Number(exam.latestResult.score_percent || 0).toFixed(1)}%)
         </Badge>
       );
     }
-    if (exam.attemptsUsed > 0) {
+    if ((exam.attemptsUsed || 0) > 0) {
       return <Badge variant="outline">Submitted</Badge>;
     }
     if (exam.availabilityStatus === "upcoming") {
@@ -117,14 +122,14 @@ export function StudentExamsClient({ data }: StudentExamsClientProps) {
           size="sm"
           onClick={() => setActiveTab("available")}
         >
-          {t.exams.tabAvailable} ({data.exams.length})
+          {t.exams.tabAvailable} ({safeExams.length})
         </Button>
         <Button
           variant={activeTab === "history" ? "gold" : "outline"}
           size="sm"
           onClick={() => setActiveTab("history")}
         >
-          {t.exams.tabHistory} ({data.attempts.length})
+          {t.exams.tabHistory} ({safeAttempts.length})
         </Button>
       </div>
 
@@ -177,7 +182,9 @@ export function StudentExamsClient({ data }: StudentExamsClientProps) {
                     ) : (
                       <div className="flex flex-col gap-4">
                         {group.exams.map((exam) => {
-                          const canStartNew = exam.attemptsUsed < exam.max_attempts;
+                          const attemptsUsed = exam.attemptsUsed || 0;
+                          const maxAttempts = exam.max_attempts || 1;
+                          const canStartNew = attemptsUsed < maxAttempts;
                           return (
                             <div
                               key={exam.id}
@@ -215,31 +222,31 @@ export function StudentExamsClient({ data }: StudentExamsClientProps) {
                               <div className="flex w-full flex-1 items-center justify-evenly gap-2 border-y border-border py-3 md:border-x md:border-y-0 md:py-0">
                                 <div className="text-center">
                                   <p className="text-sm font-semibold text-foreground">
-                                    {exam.questionCount}
+                                    {exam.questionCount || 0}
                                   </p>
                                   <p className="text-[10px] text-muted-foreground">Qs</p>
                                 </div>
                                 <div className="text-center">
                                   <p className="text-sm font-semibold text-foreground">
-                                    {exam.duration_minutes}m
+                                    {exam.duration_minutes || 0}m
                                   </p>
                                   <p className="text-[10px] text-muted-foreground">Dur</p>
                                 </div>
                                 <div className="text-center">
                                   <p className="text-sm font-semibold text-foreground">
-                                    {Number(exam.total_points)}
+                                    {Number(exam.total_points || 0)}
                                   </p>
                                   <p className="text-[10px] text-muted-foreground">Marks</p>
                                 </div>
                                 <div className="text-center">
                                   <p className="text-sm font-semibold text-foreground">
-                                    {Number(exam.passing_score)}%
+                                    {Number(exam.passing_score || 0)}%
                                   </p>
                                   <p className="text-[10px] text-muted-foreground">Pass</p>
                                 </div>
                                 <div className="text-center">
                                   <p className="text-sm font-semibold text-foreground">
-                                    {exam.attemptsUsed} / {exam.max_attempts}
+                                    {attemptsUsed} / {maxAttempts}
                                   </p>
                                   <p className="text-[10px] text-muted-foreground">Att</p>
                                 </div>
@@ -333,7 +340,7 @@ export function StudentExamsClient({ data }: StudentExamsClientProps) {
       {activeTab === "history" && (
         <Card className={DARK_GLASS_CARD}>
           <CardContent className="pt-6">
-            {data.attempts.length === 0 ? (
+            {safeAttempts.length === 0 ? (
               <EmptyState
                 icon={FileCheck2}
                 title={t.common.noRecordsTitle}
@@ -352,7 +359,7 @@ export function StudentExamsClient({ data }: StudentExamsClientProps) {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {data.attempts.map((att) => (
+                  {safeAttempts.map((att) => (
                     <TableRow key={att.id} className="border-border hover:bg-muted/50">
                       <TableCell>
                         <p className="font-semibold text-foreground">{att.examTitle}</p>
@@ -368,11 +375,11 @@ export function StudentExamsClient({ data }: StudentExamsClientProps) {
                       </TableCell>
                       <TableCell className="font-mono text-xs">
                         {att.result
-                          ? `${Number(att.result.score_percent).toFixed(1)}%`
+                          ? `${Number(att.result.score_percent || 0).toFixed(1)}%`
                           : "Pending Review"}
                       </TableCell>
                       <TableCell className="font-mono text-xs text-muted-foreground">
-                        {att.started_at.slice(0, 16).replace("T", " ")}
+                        {att.started_at ? att.started_at.slice(0, 16).replace("T", " ") : "N/A"}
                       </TableCell>
                       <TableCell className="text-right">
                         <Button

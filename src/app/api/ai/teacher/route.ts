@@ -676,7 +676,7 @@ export async function POST(request: Request) {
         fileName: params.displayName,
         mimeType: resolvedMime,
         buffer: downloadedBuffer,
-        enableOcr: true,
+        enableOcr: false,
       });
 
       if (!extracted.ok) {
