@@ -355,8 +355,7 @@ export async function POST(request: Request) {
 
   const reqData = parsed.data;
 
-  // ✅ FIX #1: إذا لم تُرسل materialIds لكن تم تحديد lessonId، استخدم lessonId كـ material افتراضي
-  // هذا يسمح للـ Client القديم (الذي يعتمد على lessonId فقط) بالعمل مع الـ file-grounded pipeline
+  // ✅ FIX: إذا لم تُرسل materialIds لكن تم تحديد lessonId، استخدم lessonId كـ material افتراضي
   if (reqData.materialIds.length === 0 && reqData.lessonId) {
     reqData.materialIds = [reqData.lessonId];
   }

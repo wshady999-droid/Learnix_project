@@ -1,0 +1,10 @@
+{
+  "functions": {
+    "app/api/ai/teacher/route.ts": {
+      "maxDuration": 60
+    },
+    "app/api/ai/ingest/route.ts": {
+      "maxDuration": 60
+    }
+  }
+}

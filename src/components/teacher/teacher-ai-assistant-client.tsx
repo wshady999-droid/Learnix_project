@@ -152,7 +152,6 @@ interface ChatTurn {
   draftQuestions?: GeneratedDraftQuestion[];
 }
 
-// ✅ FIX #2: نوع لحدث NDJSON القادم من الـ Server أثناء الـ streaming
 type StreamEvent =
   | { type: "stage"; stage: string; label: string; detail?: string }
   | {
@@ -378,7 +377,6 @@ export function TeacherAiAssistantClient({
     "balanced" | "foundational" | "advanced"
   >("balanced");
 
-  // ✅ FIX #3: حالة اختيار الملفات (material IDs) — تُرسل للـ Server
   const [selectedMaterialIds, setSelectedMaterialIds] = useState<string[]>([]);
 
   const [promptInput, setPromptInput] = useState("");
@@ -389,7 +387,6 @@ export function TeacherAiAssistantClient({
   const [approvedIndices, setApprovedIndices] = useState<number[]>([]);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  // ✅ FIX #4: حالة عرض مراحل التوليد أثناء الـ streaming
   const [currentStage, setCurrentStage] = useState<{
     stage: string;
     label: string;
@@ -455,7 +452,6 @@ export function TeacherAiAssistantClient({
     [coursesData.courses, selectedCourseId],
   );
 
-  // ✅ FIX #5: إعادة ضبط الملفات المختارة عند تغيير الكورس
   useEffect(() => {
     setSelectedMaterialIds([]);
   }, [selectedCourseId]);
@@ -554,7 +550,6 @@ export function TeacherAiAssistantClient({
     }
   }
 
-  // ✅ FIX #6: تبديل اختيار ملف (lesson أو indexed doc) لإرساله في materialIds
   function toggleMaterial(id: string) {
     setSelectedMaterialIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
@@ -761,7 +756,6 @@ export function TeacherAiAssistantClient({
     });
   }
 
-  // ✅ FIX #7: قراءة NDJSON streaming من الـ Server وعرض المراحل
   async function consumeNdjsonStream(
     res: Response,
     optimisticId: string,
@@ -878,7 +872,6 @@ export function TeacherAiAssistantClient({
 
     if (!prompt && !override?.prompt && !override?.audioAttachment) return;
 
-    // ✅ FIX #8: تحديد materialIds المرسلة
     const effectiveMaterialIds =
       override?.materialIds ??
       (selectedMaterialIds.length > 0
@@ -887,7 +880,6 @@ export function TeacherAiAssistantClient({
           ? [selectedLessonId]
           : []);
 
-    // ✅ FIX #9: إذا كان mode يتطلب ملفات ولم يتم اختيار أي ملف، أظهر خطأ واضح
     const needsFiles =
       effectiveMode === "exam_generator" ||
       effectiveMode === "pdf_questions" ||
@@ -925,7 +917,6 @@ export function TeacherAiAssistantClient({
     setLoading(true);
     setApprovedIndices([]);
 
-    // ✅ FIX #10: استخدم streaming فقط عندما يكون هناك ملفات (file-grounded mode)
     const useStreaming =
       effectiveMaterialIds.length > 0 &&
       ["exam_generator", "pdf_questions", "lesson_questions", "question_generator"].includes(
@@ -944,7 +935,6 @@ export function TeacherAiAssistantClient({
           prompt,
           questionCount: Number(questionCount) || 5,
           difficultyMix,
-          // ✅ FIX #11: إرسال الحقول الناقصة التي يتوقعها الـ Server
           materialIds: effectiveMaterialIds,
           streamStages: useStreaming,
           questionTypes: ["single_choice", "true_false", "short_answer"],
@@ -953,29 +943,26 @@ export function TeacherAiAssistantClient({
         }),
       });
 
-      // ✅ FIX #12: تعامل مع NDJSON streaming
       if (useStreaming) {
         const contentType = res.headers.get("content-type") ?? "";
         if (contentType.includes("application/x-ndjson")) {
           await consumeNdjsonStream(res, optimisticId);
           return;
         }
-        // Fallback: لو الـ Server رجّع JSON عادي (مثلاً في حالة خطأ قبل الـ streaming)
       }
 
-      const json = (await res.json()) as {
-        ok: boolean;
-        error?: string;
-        data?: {
-          conversationId?: string | null;
-          content: string;
-          citations: AiCitation[];
-          draftQuestions: GeneratedDraftQuestion[];
-        };
-      };
+      // ✅ تعديل: التعامل الآمن مع الـ Response لمنع خطأ "Unexpected end of JSON input"
+      const responseText = await res.text();
+      let json: any = null;
+      
+      try {
+        json = responseText ? JSON.parse(responseText) : null;
+      } catch (e) {
+        console.error("Failed to parse JSON response:", responseText);
+      }
 
-      if (!res.ok || !json.ok || !json.data) {
-        const msg = json.error ?? "AI generation failed.";
+      if (!res.ok || !json || !json.ok || !json.data) {
+        const msg = json?.error ?? "AI generation failed. The server might have timed out or returned an empty response.";
         setErrorBanner(msg);
         toast.error(msg);
         setLocalTurns((prev) => prev.filter((t) => t.id !== optimisticId));
@@ -1464,7 +1451,6 @@ export function TeacherAiAssistantClient({
                 );
               })}
 
-              {/* ✅ FIX #13: عرض مراحل الـ streaming أثناء التوليد */}
               {loading && currentStage && (
                 <div className="flex gap-3.5 justify-start">
                   <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl border border-emerald-400/35 bg-emerald-500/15 text-emerald-400">
@@ -1487,7 +1473,7 @@ export function TeacherAiAssistantClient({
         </div>
       </div>
 
-      {/* Composer — مع اختيار الملفات + إرسال materialIds */}
+      {/* Composer */}
       <div className="shrink-0 border-t border-border bg-card px-4 py-3 backdrop-blur-md sm:px-6">
         <div className="mx-auto w-full max-w-4xl space-y-2.5">
           {errorBanner && (
@@ -1521,29 +1507,28 @@ export function TeacherAiAssistantClient({
                 </button>
               );
             })}
-{courseDocs.map((doc: any) => {
-  // بنحاول نقرأ اسم الملف من أي حقل محتمل
-  const docName = doc.fileName || doc.sourceTitle || doc.title || doc.name || "Document";
-  const key = `ingest:${selectedCourseId}:${docName}`;
-  const active = selectedMaterialIds.includes(key);
-  
-  return (
-    <button
-      key={key}
-      type="button"
-      onClick={() => toggleMaterial(key)}
-      className={cn(
-        "rounded-full border px-2.5 py-0.5 text-[11px] transition-colors",
-        active
-          ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-300"
-          : "border-border bg-card text-muted-foreground hover:border-emerald-400/35 hover:text-foreground",
-      )}
-    >
-      <FileText className="mr-1 inline size-2.5" />
-      {docName}
-    </button>
-  );
-})}
+            {courseDocs.map((doc: any) => {
+              // ✅ التعديل هنا: حماية الكود للتعامل مع أي شكل للبيانات
+              const docName = doc.fileName || doc.sourceTitle || doc.title || doc.name || "Document";
+              const key = `ingest:${selectedCourseId}:${docName}`;
+              const active = selectedMaterialIds.includes(key);
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => toggleMaterial(key)}
+                  className={cn(
+                    "rounded-full border px-2.5 py-0.5 text-[11px] transition-colors",
+                    active
+                      ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-300"
+                      : "border-border bg-card text-muted-foreground hover:border-emerald-400/35 hover:text-foreground",
+                  )}
+                >
+                  <FileText className="mr-1 inline size-2.5" />
+                  {docName}
+                </button>
+              );
+            })}
             {courseLessons.length === 0 && courseDocs.length === 0 && (
               <span className="text-[11px] text-muted-foreground">
                 No lessons or files yet — upload a PDF below.
@@ -1807,4 +1792,4 @@ export function TeacherAiAssistantClient({
       </div>
     </div>
   );
-} 
+}
