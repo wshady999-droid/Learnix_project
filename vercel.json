@@ -1,0 +1,8 @@
+{
+  "functions": {
+    "app/api/ai/teacher/route.ts": {
+      "maxDuration": 60,
+      "includeFiles": "node_modules/@napi-rs/canvas/**"
+    }
+  }
+}

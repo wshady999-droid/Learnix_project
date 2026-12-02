@@ -7,7 +7,13 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   
-  serverExternalPackages: ["onnxruntime-web", "rtmlib-ts", "pdf-parse", "pdfjs-dist"],
+  serverExternalPackages: [
+    "onnxruntime-web", 
+    "rtmlib-ts", 
+    "pdf-parse", 
+    "pdfjs-dist",
+    "@napi-rs/canvas" // <--- تمت الإضافة هنا
+  ],
   
   images: {
     formats: ["image/avif", "image/webp"],
