@@ -50,7 +50,7 @@ import {
   sanitizeQuizQuestionPrompt,
 } from "@/lib/quiz-format";
 import { cn } from "@/lib/utils";
-import { aiDeleteConversationAction } from "@/services/ai/actions"; // <-- تمت الإضافة
+import { aiDeleteConversationAction } from "@/services/ai/actions";
 import type { AiCitation } from "@/services/ai/engine";
 import type { AiWorkspaceHistoryData } from "@/services/ai/queries";
 import { teacherSaveQuestionAction } from "@/services/teacher/actions";
@@ -151,6 +151,35 @@ interface ChatTurn {
   citations?: AiCitation[];
   draftQuestions?: GeneratedDraftQuestion[];
 }
+
+// ✅ FIX #2: نوع لحدث NDJSON القادم من الـ Server أثناء الـ streaming
+type StreamEvent =
+  | { type: "stage"; stage: string; label: string; detail?: string }
+  | {
+      type: "result";
+      ok: true;
+      data: {
+        conversationId: string;
+        messageId: string | null;
+        content: string;
+        citations: AiCitation[];
+        draftQuestions: GeneratedDraftQuestion[];
+        provider: string;
+        requiresTeacherReview: boolean;
+        sourceSummary?: {
+          filesProcessed: string[];
+          totalWords: number;
+          usedOcr: boolean;
+        };
+      };
+    }
+  | {
+      type: "result";
+      ok: false;
+      status: number;
+      errorCode?: string;
+      error: string;
+    };
 
 function renderInlineMarkdown(text: string): React.ReactNode[] {
   const tokens = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g);
@@ -349,13 +378,23 @@ export function TeacherAiAssistantClient({
     "balanced" | "foundational" | "advanced"
   >("balanced");
 
+  // ✅ FIX #3: حالة اختيار الملفات (material IDs) — تُرسل للـ Server
+  const [selectedMaterialIds, setSelectedMaterialIds] = useState<string[]>([]);
+
   const [promptInput, setPromptInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [uploadingPdf, setUploadingPdf] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [approvedIndices, setApprovedIndices] = useState<number[]>([]);
-  const [deletingId, setDeletingId] = useState<string | null>(null); // <-- تمت الإضافة
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  // ✅ FIX #4: حالة عرض مراحل التوليد أثناء الـ streaming
+  const [currentStage, setCurrentStage] = useState<{
+    stage: string;
+    label: string;
+    detail?: string;
+  } | null>(null);
 
   const [activeConversationId, setActiveConversationId] = useState<
     string | null
@@ -416,6 +455,11 @@ export function TeacherAiAssistantClient({
     [coursesData.courses, selectedCourseId],
   );
 
+  // ✅ FIX #5: إعادة ضبط الملفات المختارة عند تغيير الكورس
+  useEffect(() => {
+    setSelectedMaterialIds([]);
+  }, [selectedCourseId]);
+
   function selectConversation(convId: string) {
     const conv = history.conversations.find((c) => c.id === convId);
     if (conv) {
@@ -448,9 +492,9 @@ export function TeacherAiAssistantClient({
     setErrorBanner(null);
     setHistoryOpen(false);
     setApprovedIndices([]);
+    setSelectedMaterialIds([]);
   }
 
-  // <-- تمت الإضافة: دالة الحذف
   async function handleDeleteConversation(
     e: React.MouseEvent,
     convId: string,
@@ -508,6 +552,13 @@ export function TeacherAiAssistantClient({
       setUploadingPdf(false);
       e.target.value = "";
     }
+  }
+
+  // ✅ FIX #6: تبديل اختيار ملف (lesson أو indexed doc) لإرساله في materialIds
+  function toggleMaterial(id: string) {
+    setSelectedMaterialIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
   }
 
   async function startVoiceRecording() {
@@ -710,6 +761,95 @@ export function TeacherAiAssistantClient({
     });
   }
 
+  // ✅ FIX #7: قراءة NDJSON streaming من الـ Server وعرض المراحل
+  async function consumeNdjsonStream(
+    res: Response,
+    optimisticId: string,
+  ): Promise<void> {
+    const reader = res.body?.getReader();
+    if (!reader) {
+      throw new Error("Streaming not supported by browser.");
+    }
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let finalResult: Extract<StreamEvent, { type: "result" }> | null = null;
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+        try {
+          const evt = JSON.parse(trimmed) as StreamEvent;
+          if (evt.type === "stage") {
+            setCurrentStage({
+              stage: evt.stage,
+              label: evt.label,
+              detail: evt.detail,
+            });
+          } else if (evt.type === "result") {
+            finalResult = evt;
+          }
+        } catch {
+          // Ignore malformed line
+        }
+      }
+    }
+
+    // Process remaining buffer
+    if (buffer.trim()) {
+      try {
+        const evt = JSON.parse(buffer.trim()) as StreamEvent;
+        if (evt.type === "stage") {
+          setCurrentStage({
+            stage: evt.stage,
+            label: evt.label,
+            detail: evt.detail,
+          });
+        } else if (evt.type === "result") {
+          finalResult = evt;
+        }
+      } catch {
+        // Ignore
+      }
+    }
+
+    setCurrentStage(null);
+
+    if (!finalResult) {
+      throw new Error("AI stream ended without a final result.");
+    }
+
+    if (!finalResult.ok) {
+      const msg = finalResult.error || "AI generation failed.";
+      setErrorBanner(msg);
+      toast.error(msg);
+      setLocalTurns((prev) => prev.filter((t) => t.id !== optimisticId));
+      return;
+    }
+
+    if (finalResult.data.conversationId) {
+      setActiveConversationId(finalResult.data.conversationId);
+    }
+
+    setLocalTurns((prev) => [
+      ...prev,
+      {
+        id: `ai-${Date.now()}`,
+        sender: "assistant",
+        content: finalResult.data.content,
+        citations: finalResult.data.citations ?? [],
+        draftQuestions: finalResult.data.draftQuestions ?? [],
+      },
+    ]);
+    router.refresh();
+  }
+
   async function handleGenerate(override?: {
     mode?: TeacherAiMode;
     prompt?: string;
@@ -720,6 +860,7 @@ export function TeacherAiAssistantClient({
       mimeType: string;
       base64Data: string;
     };
+    materialIds?: string[];
   }) {
     if (!selectedCourseId) {
       toast.error("Create and select a course first.");
@@ -736,6 +877,29 @@ export function TeacherAiAssistantClient({
     }
 
     if (!prompt && !override?.prompt && !override?.audioAttachment) return;
+
+    // ✅ FIX #8: تحديد materialIds المرسلة
+    const effectiveMaterialIds =
+      override?.materialIds ??
+      (selectedMaterialIds.length > 0
+        ? selectedMaterialIds
+        : selectedLessonId !== "all"
+          ? [selectedLessonId]
+          : []);
+
+    // ✅ FIX #9: إذا كان mode يتطلب ملفات ولم يتم اختيار أي ملف، أظهر خطأ واضح
+    const needsFiles =
+      effectiveMode === "exam_generator" ||
+      effectiveMode === "pdf_questions" ||
+      effectiveMode === "lesson_questions";
+
+    if (needsFiles && effectiveMaterialIds.length === 0) {
+      const msg =
+        "Please select at least one course file or lesson before generating questions.";
+      setErrorBanner(msg);
+      toast.error(msg);
+      return;
+    }
 
     const optimisticUserContent = override?.audioAttachment
       ? override.prompt &&
@@ -761,6 +925,13 @@ export function TeacherAiAssistantClient({
     setLoading(true);
     setApprovedIndices([]);
 
+    // ✅ FIX #10: استخدم streaming فقط عندما يكون هناك ملفات (file-grounded mode)
+    const useStreaming =
+      effectiveMaterialIds.length > 0 &&
+      ["exam_generator", "pdf_questions", "lesson_questions", "question_generator"].includes(
+        effectiveMode,
+      );
+
     try {
       const res = await fetch("/api/ai/teacher", {
         method: "POST",
@@ -773,9 +944,25 @@ export function TeacherAiAssistantClient({
           prompt,
           questionCount: Number(questionCount) || 5,
           difficultyMix,
+          // ✅ FIX #11: إرسال الحقول الناقصة التي يتوقعها الـ Server
+          materialIds: effectiveMaterialIds,
+          streamStages: useStreaming,
+          questionTypes: ["single_choice", "true_false", "short_answer"],
+          examLanguage: "auto",
           audioAttachment: override?.audioAttachment ?? null,
         }),
       });
+
+      // ✅ FIX #12: تعامل مع NDJSON streaming
+      if (useStreaming) {
+        const contentType = res.headers.get("content-type") ?? "";
+        if (contentType.includes("application/x-ndjson")) {
+          await consumeNdjsonStream(res, optimisticId);
+          return;
+        }
+        // Fallback: لو الـ Server رجّع JSON عادي (مثلاً في حالة خطأ قبل الـ streaming)
+      }
+
       const json = (await res.json()) as {
         ok: boolean;
         error?: string;
@@ -810,13 +997,17 @@ export function TeacherAiAssistantClient({
         },
       ]);
       router.refresh();
-    } catch {
-      const msg = "Failed to reach Learnix AI Teacher backend.";
+    } catch (err) {
+      const msg =
+        err instanceof Error && err.message
+          ? err.message
+          : "Failed to reach Learnix AI Teacher backend.";
       setErrorBanner(msg);
       toast.error(msg);
       setLocalTurns((prev) => prev.filter((t) => t.id !== optimisticId));
     } finally {
       setLoading(false);
+      setCurrentStage(null);
     }
   }
 
@@ -959,7 +1150,7 @@ export function TeacherAiAssistantClient({
                   history.conversations.map((conv) => {
                     const isActive = activeConversationId === conv.id;
                     return (
-                      <div // <-- تم التعديل: من button إلى div
+                      <div
                         key={conv.id}
                         onClick={() => selectConversation(conv.id)}
                         className={cn(
@@ -976,7 +1167,6 @@ export function TeacherAiAssistantClient({
                           >
                             {conv.title}
                           </p>
-                          {/* <-- تمت الإضافة: زر الحذف */}
                           <button
                             type="button"
                             disabled={deletingId === conv.id}
@@ -1178,66 +1368,88 @@ export function TeacherAiAssistantClient({
                                             >
                                               {dq.difficulty}
                                             </Badge>
-                                            <Badge
-                                              variant="outline"
-                                              className="border-border bg-white/5"
-                                            >
-                                              {dq.points} pts
-                                            </Badge>
                                           </div>
-
-                                          {imported ? (
-                                            <Badge
-                                              variant="gold"
-                                              className="gap-1"
-                                            >
-                                              <CheckCircle2 className="size-3" />
-                                              Imported to Quiz
-                                            </Badge>
-                                          ) : (
-                                            <Button
-                                              variant="gold"
-                                              size="sm"
-                                              disabled={isPending}
-                                              onClick={() =>
-                                                handleApproveAndImportQuestion(
-                                                  dq,
-                                                  idx,
-                                                  turn.id,
-                                                )
-                                              }
-                                            >
-                                              <Plus className="size-3.5" />
-                                              <span>Approve & Import</span>
-                                            </Button>
-                                          )}
-                                        </div>
-
-                                        <p className="font-semibold text-foreground">
-                                          Question {idx + 1}:{" "}
-                                          {sanitizeQuizQuestionPrompt(dq.prompt)}
-                                        </p>
-                                        {dq.options.length > 0 && (
-                                          <ul className="space-y-1 pl-2 text-xs text-muted-foreground">
-                                            {dq.options.map((opt, oIdx) => (
-                                              <li
-                                                key={oIdx}
-                                                className={
-                                                  opt.isCorrect
-                                                    ? "font-semibold text-emerald-400"
-                                                    : ""
+                                          <div className="flex items-center gap-2">
+                                            <span className="text-xs text-muted-foreground">
+                                              {dq.points} pt
+                                            </span>
+                                            {imported ? (
+                                              <Badge
+                                                variant="outline"
+                                                className="border-emerald-400/30 bg-emerald-500/10 text-[10px] text-emerald-300"
+                                              >
+                                                <CheckCircle2 className="mr-1 size-2.5" />
+                                                Imported
+                                              </Badge>
+                                            ) : (
+                                              <Button
+                                                type="button"
+                                                variant="gold"
+                                                size="sm"
+                                                onClick={() =>
+                                                  handleApproveAndImportQuestion(
+                                                    dq,
+                                                    idx,
+                                                    turn.id,
+                                                  )
                                                 }
                                               >
-                                                {getOptionLetter(oIdx)}.{" "}
-                                                {sanitizeQuizOptionText(
-                                                  opt.optionText,
-                                                )}{" "}
-                                                {opt.isCorrect
-                                                  ? "(Correct)"
-                                                  : ""}
+                                                <Plus className="size-3" />
+                                                Approve & Import
+                                              </Button>
+                                            )}
+                                          </div>
+                                        </div>
+                                        <p className="text-sm font-medium text-foreground">
+                                          {sanitizeQuizQuestionPrompt(
+                                            dq.prompt,
+                                            {
+                                              courseCode:
+                                                selectedCourse?.code ?? null,
+                                              courseTitle:
+                                                selectedCourse?.title ?? null,
+                                            },
+                                          )}
+                                        </p>
+                                        {dq.options.length > 0 && (
+                                          <ul className="space-y-1 ps-4 text-xs">
+                                            {dq.options.map((o, oi) => (
+                                              <li
+                                                key={oi}
+                                                className={cn(
+                                                  "flex items-start gap-1.5",
+                                                  o.isCorrect
+                                                    ? "font-medium text-emerald-300"
+                                                    : "text-muted-foreground",
+                                                )}
+                                              >
+                                                <span className="font-mono">
+                                                  {getOptionLetter(oi)}.
+                                                </span>
+                                                <span>
+                                                  {sanitizeQuizOptionText(
+                                                    o.optionText,
+                                                  )}
+                                                </span>
                                               </li>
                                             ))}
                                           </ul>
+                                        )}
+                                        {dq.explanation && (
+                                          <p className="rounded-md bg-white/5 px-2 py-1.5 text-xs text-muted-foreground">
+                                            <span className="font-semibold text-foreground">
+                                              Explanation:
+                                            </span>{" "}
+                                            {dq.explanation}
+                                          </p>
+                                        )}
+                                        {dq.sourceReference && (
+                                          <p className="text-[10px] text-muted-foreground">
+                                            Source: {dq.sourceReference}
+                                            {dq.sourceMaterialName
+                                              ? ` (${dq.sourceMaterialName})`
+                                              : ""}
+                                          </p>
                                         )}
                                       </div>
                                     );
@@ -1248,23 +1460,25 @@ export function TeacherAiAssistantClient({
                         </div>
                       )}
                     </div>
-
-                    {isUser && (
-                      <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground">
-                        <User className="size-4" aria-hidden="true" />
-                      </div>
-                    )}
                   </div>
                 );
               })}
 
-              {loading && (
-                <div className="flex items-start gap-3.5">
+              {/* ✅ FIX #13: عرض مراحل الـ streaming أثناء التوليد */}
+              {loading && currentStage && (
+                <div className="flex gap-3.5 justify-start">
                   <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl border border-emerald-400/35 bg-emerald-500/15 text-emerald-400">
                     <Loader2 className="size-4 animate-spin" />
                   </div>
-                  <div className="rounded-2xl border border-border bg-card px-4 py-3 text-xs text-muted-foreground backdrop-blur-md">
-                    Analyzing course data & generating response...
+                  <div className="max-w-[85%] space-y-1.5 rounded-2xl border border-border bg-card px-4 py-3.5 shadow-2xs backdrop-blur-md">
+                    <p className="text-sm font-semibold text-foreground">
+                      {currentStage.label}
+                    </p>
+                    {currentStage.detail && (
+                      <p className="text-xs text-muted-foreground">
+                        {currentStage.detail}
+                      </p>
+                    )}
                   </div>
                 </div>
               )}
@@ -1273,310 +1487,319 @@ export function TeacherAiAssistantClient({
         </div>
       </div>
 
-      <div className="shrink-0 border-t border-border bg-card px-4 py-3 backdrop-blur-xl sm:px-6">
+      {/* Composer — مع اختيار الملفات + إرسال materialIds */}
+      <div className="shrink-0 border-t border-border bg-card px-4 py-3 backdrop-blur-md sm:px-6">
         <div className="mx-auto w-full max-w-4xl space-y-2.5">
           {errorBanner && (
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-destructive/50 bg-destructive/15 px-3.5 py-2 text-xs text-destructive">
-              <div className="flex items-center gap-2">
-                <AlertCircle className="size-4 shrink-0" />
-                <span>{errorBanner}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setErrorBanner(null)}
-                className="rounded p-0.5 hover:bg-destructive/20"
-                aria-label="Dismiss error"
-              >
-                <X className="size-3.5" />
-              </button>
+            <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive-foreground">
+              <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
+              <span>{errorBanner}</span>
             </div>
           )}
 
-          {courseDocs.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] text-muted-foreground">
-                Course RAG Documents:
-              </span>
-              {courseDocs.slice(0, 4).map((doc) => (
-                <Badge
-                  key={doc.sourceTitle}
-                  variant="outline"
-                  className="max-w-48 truncate border-border bg-card text-[10px]"
-                >
-                  <FileText className="mr-1 size-2.5 shrink-0 text-emerald-400" />
-                  <span className="truncate">{doc.sourceTitle}</span>
-                </Badge>
-              ))}
-            </div>
-          )}
-
-          <div className={DARK_GLASS_COMPOSER}>
-            {isRecordingVoice && (
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-400/35 bg-emerald-500/10 px-3 py-2 text-xs">
-                <div className="flex min-w-0 items-center gap-2">
-                  <span className="size-2.5 shrink-0 animate-pulse rounded-full bg-rose-500" />
-                  <span className="font-semibold text-emerald-300">
-                    Recording voice message •{" "}
-                    {Math.floor(recordingSeconds / 60)}:
-                    {String(recordingSeconds % 60).padStart(2, "0")}
-                  </span>
-                  {spokenTranscript && (
-                    <span className="truncate text-muted-foreground">
-                      — &ldquo;{spokenTranscript}&rdquo;
-                    </span>
+          {/* اختيار الملفات */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-medium text-muted-foreground">
+              Files:
+            </span>
+            {courseLessons.map((les) => {
+              const active = selectedMaterialIds.includes(les.id);
+              return (
+                <button
+                  key={les.id}
+                  type="button"
+                  onClick={() => toggleMaterial(les.id)}
+                  className={cn(
+                    "rounded-full border px-2.5 py-0.5 text-[11px] transition-colors",
+                    active
+                      ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-300"
+                      : "border-border bg-card text-muted-foreground hover:border-emerald-400/35 hover:text-foreground",
                   )}
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={cancelVoiceRecording}
-                    className="h-7 border-border px-2.5 text-xs"
-                  >
-                    <Trash2 className="size-3.5 text-rose-400" />
-                    <span>Cancel</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="gold"
-                    size="sm"
-                    onClick={() => void finishAndSendVoicePrompt()}
-                    className="h-7 px-2.5 text-xs"
-                  >
-                    <Send className="size-3.5" />
-                    <span>Send Voice</span>
-                  </Button>
-                </div>
-              </div>
+                >
+                  <BookOpen className="mr-1 inline size-2.5" />
+                  {les.title}
+                </button>
+              );
+            })}
+{courseDocs.map((doc: any) => {
+  // بنحاول نقرأ اسم الملف من أي حقل محتمل
+  const docName = doc.fileName || doc.sourceTitle || doc.title || doc.name || "Document";
+  const key = `ingest:${selectedCourseId}:${docName}`;
+  const active = selectedMaterialIds.includes(key);
+  
+  return (
+    <button
+      key={key}
+      type="button"
+      onClick={() => toggleMaterial(key)}
+      className={cn(
+        "rounded-full border px-2.5 py-0.5 text-[11px] transition-colors",
+        active
+          ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-300"
+          : "border-border bg-card text-muted-foreground hover:border-emerald-400/35 hover:text-foreground",
+      )}
+    >
+      <FileText className="mr-1 inline size-2.5" />
+      {docName}
+    </button>
+  );
+})}
+            {courseLessons.length === 0 && courseDocs.length === 0 && (
+              <span className="text-[11px] text-muted-foreground">
+                No lessons or files yet — upload a PDF below.
+              </span>
             )}
+          </div>
 
+          <div className={cn(DARK_GLASS_COMPOSER)}>
             <textarea
-              rows={2}
-              dir="auto"
               value={promptInput}
-              disabled={loading || isRecordingVoice}
               onChange={(e) => setPromptInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  void handleGenerate();
-                }
-              }}
-              placeholder="Ask about student performance, missing work, difficult topics, generate quizzes, or send a voice message..."
-              className="max-h-40 min-h-[48px] w-full resize-none bg-transparent px-2 py-1 text-sm text-foreground outline-none placeholder:text-muted-foreground/80 disabled:cursor-not-allowed disabled:opacity-60"
+              placeholder="Ask about student performance, generate exam questions, or upload a PDF..."
+              rows={2}
+              className="w-full resize-none bg-transparent px-2 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+              dir="auto"
+              disabled={loading}
             />
 
-            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <div className="flex flex-wrap items-center gap-1.5">
+                {/* Mode selector */}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
-                      disabled={loading}
-                      className={cn(
-                        "h-8 max-w-52 gap-1.5 rounded-xl px-2.5 text-xs sm:max-w-64",
-                        DARK_GLASS_PILL,
-                      )}
+                      className={cn("h-7 px-2 text-[11px]", DARK_GLASS_PILL)}
                     >
-                      <BookOpen className="size-3.5 shrink-0 text-emerald-400" />
-                      <span className="truncate">
-                        {selectedCourse
-                          ? selectedCourse.title
-                          : "Select Course Context"}
-                      </span>
-                      <ChevronDown className="size-3 shrink-0 opacity-60" />
+                      <Sparkles className="size-3 text-emerald-400" />
+                      {mode.replace(/_/g, " ")}
+                      <ChevronDown className="size-3" />
                     </Button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent
-                    align="start"
-                    className="w-72 border-border bg-popover backdrop-blur-xl"
-                  >
-                    <DropdownMenuLabel>Course Context</DropdownMenuLabel>
+                  <DropdownMenuContent align="start">
+                    <DropdownMenuLabel>AI Mode</DropdownMenuLabel>
                     <DropdownMenuSeparator />
                     <DropdownMenuRadioGroup
-                      value={selectedCourseId}
-                      onValueChange={(val) => {
-                        setSelectedCourseId(val);
-                        setSelectedLessonId("all");
-                      }}
+                      value={mode}
+                      onValueChange={(v) => setMode(v as TeacherAiMode)}
                     >
-                      {coursesData.courses.map((c) => (
-                        <DropdownMenuRadioItem key={c.id} value={c.id}>
-                          <span className="truncate">{c.title}</span>
+                      <DropdownMenuRadioItem value="performance_analyzer">
+                        Performance Analyzer
+                      </DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="weakness_detector">
+                        Weakness Detector
+                      </DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="learning_recommendations">
+                        Learning Recommendations
+                      </DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="teaching_plan">
+                        Teaching Plan
+                      </DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="assignment_assistant">
+                        Assignment Assistant
+                      </DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="question_generator">
+                        Question Generator
+                      </DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="pdf_questions">
+                        PDF Questions
+                      </DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="lesson_questions">
+                        Lesson Questions
+                      </DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="exam_generator">
+                        Exam Generator
+                      </DropdownMenuRadioItem>
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+
+                {/* Question count */}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className={cn("h-7 px-2 text-[11px]", DARK_GLASS_PILL)}
+                    >
+                      {questionCount} Qs
+                      <ChevronDown className="size-3" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start">
+                    <DropdownMenuLabel>Question Count</DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuRadioGroup
+                      value={questionCount}
+                      onValueChange={setQuestionCount}
+                    >
+                      {["1", "3", "5", "10", "15", "20", "30"].map((n) => (
+                        <DropdownMenuRadioItem key={n} value={n}>
+                          {n} questions
                         </DropdownMenuRadioItem>
                       ))}
                     </DropdownMenuRadioGroup>
                   </DropdownMenuContent>
                 </DropdownMenu>
 
+                {/* Difficulty */}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
-                      disabled={loading}
-                      className={cn(
-                        "h-8 max-w-52 gap-1.5 rounded-xl px-2.5 text-xs sm:max-w-64",
-                        DARK_GLASS_PILL,
-                      )}
+                      className={cn("h-7 px-2 text-[11px]", DARK_GLASS_PILL)}
                     >
-                      <Sparkles className="size-3.5 shrink-0 text-emerald-400" />
-                      <span className="truncate">
-                        {mode.replace(/_/g, " ")}
-                      </span>
-                      <ChevronDown className="size-3 shrink-0 opacity-60" />
+                      {difficultyMix}
+                      <ChevronDown className="size-3" />
                     </Button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent
-                    align="start"
-                    className="w-64 border-border bg-popover backdrop-blur-xl"
-                  >
-                    <DropdownMenuLabel>AI Mode</DropdownMenuLabel>
+                  <DropdownMenuContent align="start">
+                    <DropdownMenuLabel>Difficulty</DropdownMenuLabel>
                     <DropdownMenuSeparator />
                     <DropdownMenuRadioGroup
-                      value={mode}
-                      onValueChange={(val) => setMode(val as TeacherAiMode)}
+                      value={difficultyMix}
+                      onValueChange={(v) =>
+                        setDifficultyMix(
+                          v as "balanced" | "foundational" | "advanced",
+                        )
+                      }
                     >
-                      <DropdownMenuRadioItem value="performance_analyzer">
-                        Performance Analyzer
+                      <DropdownMenuRadioItem value="balanced">
+                        Balanced
                       </DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="weakness_detector">
-                        Difficult Topics Detector
+                      <DropdownMenuRadioItem value="foundational">
+                        Foundational
                       </DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="assignment_assistant">
-                        Assignment Assistant
-                      </DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="learning_recommendations">
-                        Teaching Recommendations
-                      </DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="exam_generator">
-                        AI Quiz Generator
-                      </DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="question_generator">
-                        AI Question Generator
-                      </DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="pdf_questions">
-                        PDF Question Generator
-                      </DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="lesson_questions">
-                        Lesson Question Generator
-                      </DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="teaching_plan">
-                        Teaching Plan Assistant
+                      <DropdownMenuRadioItem value="advanced">
+                        Advanced
                       </DropdownMenuRadioItem>
                     </DropdownMenuRadioGroup>
                   </DropdownMenuContent>
                 </DropdownMenu>
 
-                {courseLessons.length > 0 && (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={loading}
-                        className={cn(
-                          "h-8 max-w-44 gap-1.5 rounded-xl px-2.5 text-xs",
-                          DARK_GLASS_PILL,
-                        )}
-                      >
-                        <BookOpen className="size-3.5 shrink-0 text-emerald-400" />
-                        <span className="truncate">
-                          {selectedLessonId === "all"
-                            ? "All Lessons"
-                            : courseLessons.find(
-                                (l) => l.id === selectedLessonId,
-                              )?.title || "Select Lesson"}
-                        </span>
-                        <ChevronDown className="size-3 shrink-0 opacity-60" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent
-                      align="start"
-                      className="w-64 border-border bg-popover backdrop-blur-xl"
+                {/* Lesson selector */}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className={cn("h-7 px-2 text-[11px]", DARK_GLASS_PILL)}
                     >
-                      <DropdownMenuLabel>Target Lesson</DropdownMenuLabel>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuRadioGroup
-                        value={selectedLessonId}
-                        onValueChange={setSelectedLessonId}
-                      >
-                        <DropdownMenuRadioItem value="all">
-                          All Course Lessons & PDFs
+                      <BookOpen className="size-3 text-emerald-400" />
+                      {selectedLessonId === "all"
+                        ? "All Lessons"
+                        : (courseLessons.find((l) => l.id === selectedLessonId)
+                            ?.title ?? "Lesson")}
+                      <ChevronDown className="size-3" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start">
+                    <DropdownMenuLabel>Lesson Context</DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuRadioGroup
+                      value={selectedLessonId}
+                      onValueChange={setSelectedLessonId}
+                    >
+                      <DropdownMenuRadioItem value="all">
+                        All Lessons
+                      </DropdownMenuRadioItem>
+                      {courseLessons.map((les) => (
+                        <DropdownMenuRadioItem key={les.id} value={les.id}>
+                          {les.title}
                         </DropdownMenuRadioItem>
-                        {courseLessons.map((l) => (
-                          <DropdownMenuRadioItem key={l.id} value={l.id}>
-                            {l.position}. {l.title}
-                          </DropdownMenuRadioItem>
-                        ))}
-                      </DropdownMenuRadioGroup>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                )}
+                      ))}
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuContent>
+                </DropdownMenu>
 
-                <div className="relative">
+                {/* Upload PDF */}
+                <label
+                  className={cn(
+                    "inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border px-2 text-[11px] transition-colors",
+                    DARK_GLASS_PILL,
+                    uploadingPdf && "pointer-events-none opacity-50",
+                  )}
+                >
+                  {uploadingPdf ? (
+                    <Loader2 className="size-3 animate-spin" />
+                  ) : (
+                    <Upload className="size-3" />
+                  )}
+                  Upload PDF
                   <input
                     type="file"
-                    accept=".pdf,.txt,.md"
-                    disabled={uploadingPdf || loading}
+                    accept=".pdf,.docx,.pptx,.txt,.md"
                     onChange={handleUploadPdf}
-                    className="absolute inset-0 cursor-pointer opacity-0"
-                    title="Upload Course PDF"
+                    className="hidden"
+                    disabled={uploadingPdf}
                   />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={uploadingPdf || loading}
-                    className={cn(
-                      "h-8 gap-1.5 rounded-xl px-2.5 text-xs",
-                      DARK_GLASS_PILL,
-                    )}
-                  >
-                    {uploadingPdf ? (
-                      <Loader2 className="size-3.5 animate-spin text-emerald-400" />
-                    ) : (
-                      <Upload className="size-3.5 text-emerald-400" />
-                    )}
-                    <span className="hidden sm:inline">Upload PDF</span>
-                  </Button>
-                </div>
+                </label>
               </div>
 
               <div className="flex items-center gap-1.5">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={loading || isRecordingVoice}
-                  onClick={() => void startVoiceRecording()}
-                  title="Send Voice Message to AI Assistant"
-                  className={cn("h-8 rounded-xl px-2.5 text-xs", DARK_GLASS_PILL)}
-                >
-                  <Mic className="size-3.5 text-emerald-400" />
-                  <span className="hidden sm:inline">Voice</span>
-                </Button>
-
-                <Button
-                  type="button"
-                  variant="gold"
-                  size="sm"
-                  disabled={loading || isRecordingVoice || !promptInput.trim()}
-                  onClick={() => void handleGenerate()}
-                  className="h-8 rounded-xl px-3.5"
-                >
-                  {loading ? (
-                    <Loader2 className="size-4 animate-spin" />
-                  ) : (
-                    <Send className="size-3.5" />
-                  )}
-                  <span>Ask AI</span>
-                </Button>
+                {isRecordingVoice ? (
+                  <>
+                    <span className="flex items-center gap-1 text-[11px] text-destructive">
+                      <span className="size-2 animate-pulse rounded-full bg-destructive" />
+                      {recordingSeconds}s
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 px-2 text-[11px]"
+                      onClick={cancelVoiceRecording}
+                    >
+                      <X className="size-3" />
+                      Cancel
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="gold"
+                      size="sm"
+                      className="h-7 px-2 text-[11px]"
+                      onClick={() => void finishAndSendVoicePrompt()}
+                    >
+                      <Send className="size-3" />
+                      Send Voice
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      className="size-7"
+                      onClick={() => void startVoiceRecording()}
+                      disabled={loading}
+                      title="Record voice message"
+                    >
+                      <Mic className="size-3" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="gold"
+                      size="sm"
+                      className="h-7 px-3 text-[11px]"
+                      onClick={() => void handleGenerate()}
+                      disabled={loading || !selectedCourseId}
+                    >
+                      {loading ? (
+                        <Loader2 className="size-3 animate-spin" />
+                      ) : (
+                        <Send className="size-3" />
+                      )}
+                      Send
+                    </Button>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -1584,4 +1807,4 @@ export function TeacherAiAssistantClient({
       </div>
     </div>
   );
-}
+} 
