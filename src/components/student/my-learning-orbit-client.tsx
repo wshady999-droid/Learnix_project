@@ -214,7 +214,7 @@ export function MyLearningOrbitClient({ data }: MyLearningOrbitClientProps) {
             </Button>
             {firstIncompleteLesson && (
               <Button asChild variant="gold" size="sm">
-                <Link href={`/student/courses/${firstIncompleteLesson.id}`}>
+                <Link href={`/student/lessons/${firstIncompleteLesson.id}`}>
                   <PlayCircle className="size-4" />
                   <span>
                     {completedLessonIds.size > 0
@@ -707,3 +707,4 @@ export function MyLearningOrbitClient({ data }: MyLearningOrbitClientProps) {
     </div>
   );
 }
+

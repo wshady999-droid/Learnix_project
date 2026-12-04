@@ -188,7 +188,7 @@ export async function studentUpdateLessonProgressAction(
 
   revalidatePath("/student");
   revalidatePath("/student/courses");
-  revalidatePath(`/student/courses/${parsed.data.lessonId}`);
+  revalidatePath(`/student/lessons/${parsed.data.lessonId}`);
   revalidatePath("/student/performance");
   revalidatePath("/student/motivation");
   return { ok: true, data: { courseProgressPercent } };
@@ -270,7 +270,7 @@ export async function studentSaveLessonNoteAction(
     return { ok: false, error: error?.message ?? "Failed to save note." };
   }
 
-  revalidatePath(`/student/courses/${parsed.data.lessonId}`);
+  revalidatePath(`/student/lessons/${parsed.data.lessonId}`);
   return { ok: true, data: { noteId: data.id } };
 }
 

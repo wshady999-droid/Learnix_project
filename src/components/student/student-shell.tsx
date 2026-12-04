@@ -19,6 +19,7 @@ import {
   Sparkles,
   Star,
   User,
+  Video,
 } from "lucide-react";
 
 import { LanguageSelector } from "@/components/i18n/language-selector";
@@ -90,6 +91,13 @@ export function StudentShell({
             href: "/student/my-learning",
             icon: Orbit,
             extraActivePrefixes: ["/student/courses/"],
+            mobilePrimary: true,
+          },
+          {
+            id: "student-meetings",
+            label: "Online Meetings",
+            href: "/student/meetings",
+            icon: Video,
             mobilePrimary: true,
           },
           {

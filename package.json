@@ -16,6 +16,8 @@
     "provision:admins": "node --env-file=.env.local scripts/provision-admins.mjs"
   },
   "dependencies": {
+    "@daily-co/daily-js": "^0.95.0",
+    "@daily-co/daily-react": "^0.26.1",
     "@hookform/resolvers": "7.0.8",
     "@napi-rs/canvas": "^1.2.1",
     "@supabase/ssr": "0.12.7",

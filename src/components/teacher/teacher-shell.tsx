@@ -18,6 +18,7 @@ import {
   Sparkles,
   Star,
   User,
+  Video,
   Users,
 } from "lucide-react";
 
@@ -90,6 +91,13 @@ export function TeacherShell({
             label: teacherT.nav.students,
             href: "/teacher/students",
             icon: Users,
+            mobilePrimary: true,
+          },
+          {
+            id: "teacher-meetings",
+            label: "Online Meetings",
+            href: "/teacher/meetings",
+            icon: Video,
             mobilePrimary: true,
           },
         ],

@@ -406,7 +406,7 @@ export function StudentLessonViewerClient({
           <div className="flex items-center justify-between gap-2">
             {data.previousLessonId ? (
               <Button asChild variant="outline" size="sm">
-                <Link href={`/student/courses/${data.previousLessonId}`}>
+                <Link href={`/student/lessons/${data.previousLessonId}`}>
                   <ArrowLeft className="size-3.5" />
                   <span>{t.lessonViewer.previousLesson}</span>
                 </Link>
@@ -706,3 +706,4 @@ export function StudentLessonViewerClient({
     </div>
   );
 }
+

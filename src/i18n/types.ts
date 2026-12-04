@@ -251,4 +251,23 @@ export interface Dictionary {
     termsSubtitle: string;
     termsSections: readonly { title: string; body: string }[];
   };
+  meetings: {
+    title: string;
+    emptyTitle: string;
+    emptyDescription: string;
+    formTitle: string;
+    titleLabel: string;
+    descriptionLabel: string;
+    startLabel: string;
+    endLabel: string;
+    saveDraft: string;
+    persistencePending: string;
+    permissionDenied: string;
+    noDevices: string;
+    screenShareUnsupported: string;
+    participantsTitle: string;
+    noParticipants: string;
+    emptyLiveTitle: string;
+    emptyLiveDescription: string;
+  };
 }
