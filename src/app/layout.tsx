@@ -7,6 +7,8 @@ import { GlobalLoadingProvider } from "@/components/feedback/global-loading-prov
 import { PreferencesScript } from "@/components/theme/preferences-script";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
+import { SWRegistration } from "@/components/pwa/sw-registration";
+import { PWAInstallProvider } from "@/components/pwa/pwa-install-button";
 
 import "./globals.css";
 
@@ -87,7 +89,10 @@ export default function RootLayout({
         <ThemeProvider>
           <LocaleProvider>
             <GlobalLoadingProvider>
-              {children}
+              <SWRegistration />
+              <PWAInstallProvider>
+                {children}
+              </PWAInstallProvider>
               <Toaster />
             </GlobalLoadingProvider>
           </LocaleProvider>

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <!-- Background circle with brand color -->
+  <circle cx="256" cy="256" r="256" fill="#20B89A"/>
+  
+  <!-- Learnix wordmark area - simplified representation -->
+  <text x="256" y="280" font-family="system-ui, -apple-system, sans-serif" font-size="96" font-weight="800" fill="white" text-anchor="middle" letter-spacing="-2">Learnix</text>
+  
+  <!-- Accent line -->
+  <rect x="156" y="310" width="200" height="6" rx="3" fill="#C99A22"/>
+</svg>

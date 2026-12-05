@@ -31,6 +31,7 @@ import { NotificationBell } from "@/components/shared/notification-bell";
 import { AppSidebar, AppTopbar, MobileBottomNav } from "@/components/navigation/app-navigation";
 import { SidebarProvider } from "@/components/navigation/sidebar-provider";
 import { Button } from "@/components/ui/button";
+import { PWAInstallButton } from "@/components/pwa/pwa-install-button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -201,24 +202,26 @@ export function StudentShell({
                 <GlobalSearchTrigger />
                 <NotificationBell />
                 <LanguageSelector />
+              </div>
+            }
+            endActions={
+              <div className="hidden md:flex items-center">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button
                       variant="outline"
                       size="sm"
-                      className="gap-2 bg-white/60 backdrop-blur-md dark:bg-black/40"
+                      className="gap-2 rounded-full bg-white/20 backdrop-blur-md dark:bg-[#121a19]"
                     >
                       {studentAvatarUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src={studentAvatarUrl}
                           alt={studentName}
                           className="size-5 rounded-full object-cover"
                         />
                       ) : (
-                        <GraduationCap
-                          className="size-4 text-emerald-600 dark:text-gold-foreground"
-                          aria-hidden="true"
-                        />
+                        <GraduationCap className="size-4 text-emerald-500" aria-hidden="true" />
                       )}
                       <span className="hidden max-w-32 truncate sm:inline">{studentName}</span>
                     </Button>
@@ -246,6 +249,10 @@ export function StudentShell({
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
+                    <DropdownMenuItem asChild>
+                      <PWAInstallButton variant="default" showLabel={true} className="w-full justify-start" />
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
                     <DropdownMenuItem
                       variant="destructive"
                       disabled={signingOut}
@@ -259,11 +266,16 @@ export function StudentShell({
               </div>
             }
             mobileActions={
-              <div className="flex items-center gap-2 md:hidden">
+              <div className="flex items-center gap-1.5 md:hidden">
+                <GlobalSearchTrigger />
+                <NotificationBell />
+                <LanguageSelector />
+                <ThemeSwitcher />
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="sm" className="h-8 w-8 gap-0 bg-white/60 backdrop-blur-md dark:bg-black/40">
+                    <Button variant="outline" size="sm" className="h-8 w-8 gap-0 rounded-full bg-white/20 backdrop-blur-md dark:bg-[#121a19]">
                       {studentAvatarUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src={studentAvatarUrl}
                           alt={studentName}
@@ -271,7 +283,7 @@ export function StudentShell({
                         />
                       ) : (
                         <GraduationCap
-                          className="size-4 text-emerald-600 dark:text-gold-foreground"
+                          className="size-4 text-emerald-500"
                           aria-hidden="true"
                         />
                       )}
@@ -300,6 +312,10 @@ export function StudentShell({
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
+                    <DropdownMenuItem asChild>
+                      <PWAInstallButton variant="default" showLabel={true} className="w-full justify-start" />
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
                     <DropdownMenuItem
                       variant="destructive"
                       disabled={signingOut}
@@ -310,10 +326,6 @@ export function StudentShell({
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
-                <ThemeSwitcher />
-                <LanguageSelector />
-                <NotificationBell />
-                <GlobalSearchTrigger />
               </div>
             }
           />

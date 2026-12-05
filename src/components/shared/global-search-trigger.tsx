@@ -106,10 +106,13 @@ export function GlobalSearchTrigger() {
         size="sm"
         aria-label="Global Search"
         onClick={() => setOpen(true)}
-        className="gap-1.5"
+        className="
+          gap-2 rounded-full bg-white/20 backdrop-blur-md dark:bg-[#121a19] 
+          w-[130px] sm:w-[180px] lg:w-[240px] justify-start px-3
+        "
       >
-        <Search className="size-4" />
-        <span className="hidden lg:inline text-xs text-muted-foreground">
+        <Search className="size-4 shrink-0 text-muted-foreground" />
+        <span className="text-xs text-muted-foreground font-normal truncate">
           Search...
         </span>
       </Button>

@@ -303,4 +303,20 @@ export interface Dictionary {
     typeAnnouncement: string;
     typeSystem: string;
   };
+  pwa: {
+    installButton: string;
+    installing: string;
+    installPromptTitle: string;
+    installPromptDescription: string;
+    installPromptDescriptionIOS: string;
+    alreadyInstalled: string;
+    installFailed: string;
+    installDismissed: string;
+    notSupported: string;
+    installUnavailable: string;
+    offlineTitle: string;
+    offlineDescription: string;
+    updateAvailable: string;
+    updateButton: string;
+  };
 }

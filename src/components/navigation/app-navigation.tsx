@@ -118,13 +118,13 @@ export function AppSidebar({ sections, activeItemId, onSelectItem, footerSlot }:
       <aside
         aria-label="Primary sidebar"
         className={cn(
-          "sticky top-0 hidden h-dvh shrink-0 flex-col border-e border-sidebar-border bg-background/90 text-sidebar-foreground backdrop-blur-md md:flex dark:bg-[#0a1f1d] dark:backdrop-blur-none",
+          "sticky top-0 hidden h-dvh shrink-0 flex-col border-e border-sidebar-border bg-background/60 text-sidebar-foreground backdrop-blur-md md:flex dark:bg-[#0a1f1d]/70 dark:backdrop-blur-md",
           "w-64 transition-[width] duration-200 ease-standard compact:w-17",
         )}
       >
-        <div className="flex h-16 items-center justify-between border-b border-sidebar-border px-4 compact:justify-center compact:px-2">
-          <Link
-            href={`/${currentRole}`} // <-- التعديل هنا: يروح للداشبورد
+        <div className="flex h-16 items-center justify-between px-4 compact:justify-center compact:px-2">
+            <Link
+            href={`/${currentRole}`}
             aria-label="Go to dashboard"
             className="rounded-md focus-visible:outline-2 focus-visible:outline-ring"
           >
@@ -235,7 +235,7 @@ export function MobileNavDrawer({ sections, activeItemId, onSelectItem }: Mobile
         <SheetHeader className="border-b border-border px-4 py-3.5 text-start">
           <SheetTitle asChild>
             <Link
-              href={`/${currentRole}`} // <-- التعديل هنا
+              href={`/${currentRole}`}
               aria-label="Go to dashboard"
               className="inline-block"
             >
@@ -337,6 +337,7 @@ interface AppTopbarProps {
   title?: string;
   subtitle?: string;
   actions?: React.ReactNode;
+  endActions?: React.ReactNode;
   mobileActions?: React.ReactNode;
 }
 
@@ -347,10 +348,11 @@ export function AppTopbar({
   title = "Learnix Foundation",
   subtitle,
   actions,
+  endActions,
   mobileActions,
 }: AppTopbarProps) {
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-border bg-background/90 px-4 backdrop-blur-md sm:px-6 lg:px-8 dark:bg-[#0a1f1d] dark:backdrop-blur-none">
+    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 bg-transparent px-4 sm:px-6 lg:px-8">
       <div className="flex min-w-0 items-center gap-3">
         <MobileNavDrawer
           sections={sections}
@@ -371,9 +373,10 @@ export function AppTopbar({
         </div>
         {mobileActions}
       </div>
-      <div className="hidden sm:flex items-center gap-2">
+      <div className="hidden sm:flex items-center gap-2 [&_button]:!rounded-full">
         {actions}
         <ThemeSwitcher />
+        {endActions}
       </div>
     </header>
   );

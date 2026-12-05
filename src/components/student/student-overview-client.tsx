@@ -132,31 +132,31 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
         </Button>
       </div>
 
-      {/* 1. KPI Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {/* 1. KPI Cards - تم التعديل لتصبح 2x2 في الموبايل */}
+      <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
         {kpiCards.map((item) => {
           const Icon = item.icon;
           return (
             <Link key={item.label} href={item.href} className="block">
               <Card
                 className={cn(
-                  "group relative overflow-hidden",
+                  "group relative overflow-hidden h-full",
                   KPI_HOVER_CARD,
                   item.highlight &&
                     "border-emerald-400/35 shadow-[0_0_24px_rgba(16,185,129,0.12)]",
                 )}
               >
-                <CardContent className="flex items-center justify-between p-4">
-                  <div>
-                    <p className="text-xs font-medium text-muted-foreground transition-colors duration-300 group-hover:text-gold-foreground">
+                <CardContent className="flex items-center justify-between p-3 md:p-4">
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-muted-foreground transition-colors duration-300 group-hover:text-gold-foreground truncate">
                       {item.label}
                     </p>
-                    <p className="mt-1 text-xl font-bold text-foreground transition-transform duration-300 group-hover:translate-x-0.5">
+                    <p className="mt-1 text-lg md:text-xl font-bold text-foreground transition-transform duration-300 group-hover:translate-x-0.5">
                       {item.value}
                     </p>
                   </div>
-                  <div className="rounded-full border border-emerald-400/25 bg-emerald-500/15 p-2.5 text-gold-foreground transition-all duration-300 group-hover:scale-110 group-hover:border-emerald-400/60 group-hover:bg-emerald-500/25 group-hover:text-gold-foreground">
-                    <Icon className="size-5" />
+                  <div className="shrink-0 rounded-full border border-emerald-400/25 bg-emerald-500/15 p-1.5 md:p-2.5 text-gold-foreground transition-all duration-300 group-hover:scale-110 group-hover:border-emerald-400/60 group-hover:bg-emerald-500/25 group-hover:text-gold-foreground">
+                    <Icon className="size-4 md:size-5" />
                   </div>
                 </CardContent>
               </Card>
@@ -181,7 +181,7 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
               asChild
               variant="outline"
               size="sm"
-              className="border-border bg-muted/60 text-foreground hover:bg-card"
+              className="border-border bg-muted/60 text-foreground hover:bg-card hidden sm:inline-flex"
             >
               <Link href="/student/my-learning">{t.nav.courses}</Link>
             </Button>

@@ -34,6 +34,7 @@ import {
 } from "@/components/navigation/app-navigation";
 import { SidebarProvider } from "@/components/navigation/sidebar-provider";
 import { Button } from "@/components/ui/button";
+import { PWAInstallButton } from "@/components/pwa/pwa-install-button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -192,23 +193,30 @@ export function TeacherShell({
   return (
     <SidebarProvider>
       <div className="relative flex min-h-dvh w-full bg-transparent text-foreground">
-        
+
         <div className="fixed inset-0 z-[-1] bg-[url('/student-light.png')] bg-cover bg-center bg-no-repeat bg-fixed dark:bg-[url('/student-dark.png')]" />
-        
+
         <AppSidebar sections={sections} />
         <div className="flex min-w-0 flex-1 flex-col">
           <AppTopbar
             sections={sections}
-            // هنا استخدمنا الدالة عشان تطبع الجملة حسب اللغة
             title={`${getWelcomeMessage(locale)} ${teacherName}`}
             actions={
               <div className="hidden md:flex items-center gap-2">
                 <GlobalSearchTrigger />
                 <NotificationBell />
                 <LanguageSelector />
+              </div>
+            }
+            endActions={
+              <div className="hidden md:flex items-center">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="sm" className="gap-2 bg-white/20 backdrop-blur-md dark:bg-[#121a19]">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="gap-2 rounded-full bg-white/20 backdrop-blur-md dark:bg-[#121a19]"
+                    >
                       {teacherAvatarUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
@@ -242,6 +250,10 @@ export function TeacherShell({
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
+                    <DropdownMenuItem asChild>
+                      <PWAInstallButton variant="default" showLabel={true} className="w-full justify-start" />
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
                     <DropdownMenuItem
                       variant="destructive"
                       disabled={signingOut}
@@ -257,10 +269,18 @@ export function TeacherShell({
               </div>
             }
             mobileActions={
-              <div className="flex items-center gap-2 md:hidden">
+              <div className="flex items-center gap-1.5 md:hidden">
+                <GlobalSearchTrigger />
+                <NotificationBell />
+                <LanguageSelector />
+                <ThemeSwitcher />
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="sm" className="h-8 w-8 gap-0 bg-white/20 backdrop-blur-md dark:bg-[#121a19]">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-8 w-8 gap-0 rounded-full bg-white/20 backdrop-blur-md dark:bg-[#121a19]"
+                    >
                       {teacherAvatarUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
@@ -291,6 +311,10 @@ export function TeacherShell({
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
+                    <DropdownMenuItem asChild>
+                      <PWAInstallButton variant="default" showLabel={true} className="w-full justify-start" />
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
                     <DropdownMenuItem
                       variant="destructive"
                       disabled={signingOut}
@@ -303,10 +327,6 @@ export function TeacherShell({
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
-                <ThemeSwitcher />
-                <LanguageSelector />
-                <NotificationBell />
-                <GlobalSearchTrigger />
               </div>
             }
           />

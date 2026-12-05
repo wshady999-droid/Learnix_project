@@ -10,6 +10,7 @@ import { useLocale } from "@/components/i18n/locale-provider";
 import { BrandLogo } from "@/components/shared/brand-logo";
 import { ThemeSwitcher } from "@/components/theme/theme-switcher";
 import { Button } from "@/components/ui/button";
+import { PWAInstallButton } from "@/components/pwa/pwa-install-button";
 import {
   Sheet,
   SheetContent,
@@ -136,17 +137,14 @@ export function PublicNavbar({ overlayHero = false }: PublicNavbarProps) {
     { id: "contact", label: t.nav.contact, href: "/#contact" },
   ] as const;
 
-  // التعديل الجديد: شفاف تماماً في الأعلى، ويصبح له خلفية عند التمرير
+  // شفاف تماماً في الأعلى، ويصبح له خلفية عند التمرير
   const headerClasses = cn(
     "z-40 w-full transition-all duration-300",
     overlayHero ? "fixed top-0 inset-x-0" : "sticky top-0",
     overlayHero
       ? scrolled
-        // عند التمرير: خلفية مع ضبابية
-        ? "border-b border-gray-200 bg-white/90 backdrop-blur-md shadow-sm dark:border-[#1A453B] dark:bg-[#09251F]/95 dark:shadow-lg" 
-        // في الأعلى: شفاف تماماً (بدون خلفية ولا حواف)
-        : "border-b border-transparent bg-transparent" 
-      // للصفحات الأخرى غير الرئيسية
+        ? "border-b border-gray-200 bg-white/90 backdrop-blur-md shadow-sm dark:border-[#1A453B] dark:bg-[#09251F]/95 dark:shadow-lg"
+        : "border-b border-transparent bg-transparent"
       : "border-b border-gray-200 bg-white/90 backdrop-blur-md dark:border-[#1A453B] dark:bg-[#09251F]/95",
   );
 
@@ -166,10 +164,6 @@ export function PublicNavbar({ overlayHero = false }: PublicNavbarProps) {
           >
             <BrandLogo className="text-[#09251F] dark:text-white" />
           </Link>
-          <span
-            aria-hidden="true"
-            className="hidden h-6 w-px bg-gray-300 dark:bg-white/15 lg:inline-block"
-          />
         </div>
 
         <nav
@@ -203,15 +197,19 @@ export function PublicNavbar({ overlayHero = false }: PublicNavbarProps) {
           })}
         </nav>
 
-        <div className="flex items-center gap-2.5">
-          <div className="[&_button]:border-gray-300 [&_button]:bg-gray-50 [&_button]:text-gray-700 [&_button:hover]:border-[#20B89A] [&_button:hover]:bg-gray-100 [&_svg]:!text-[#20B89A] dark:[&_button]:border-[#1A453B] dark:[&_button]:bg-[#12352D]/80 dark:[&_button]:text-white">
-            <LanguageSelector />
-          </div>
-          <div className="[&_button]:border-gray-300 [&_button]:bg-gray-50 [&_button]:text-gray-700 [&_button:hover]:border-[#20B89A] [&_button:hover]:bg-gray-100 [&_svg]:!text-[#20B89A] dark:[&_button]:border-[#1A453B] dark:[&_button]:bg-[#12352D]/80 dark:[&_button]:text-white">
-            <ThemeSwitcher />
-          </div>
+          <div className="flex items-center gap-2.5">
+            <div className="[&_button]:border-gray-300 [&_button]:bg-gray-50 [&_button]:text-gray-700 [&_button:hover]:border-[#20B89A] [&_button:hover]:bg-gray-100 [&_svg]:!text-[#20B89A] dark:[&_button]:border-[#1A453B] dark:[&_button]:bg-[#12352D]/80 dark:[&_button]:text-white">
+              <LanguageSelector />
+            </div>
+            <div className="[&_button]:border-gray-300 [&_button]:bg-gray-50 [&_button]:text-gray-700 [&_button:hover]:border-[#20B89A] [&_button:hover]:bg-gray-100 [&_svg]:!text-[#20B89A] dark:[&_button]:border-[#1A453B] dark:[&_button]:bg-[#12352D]/80 dark:[&_button]:text-white">
+              <ThemeSwitcher />
+            </div>
 
-          <div className="hidden items-center gap-2.5 sm:flex">
+            <div className="hidden items-center gap-2 sm:flex">
+              <PWAInstallButton variant="header" showLabel={false} className="h-10" />
+            </div>
+
+            <div className="hidden items-center gap-2.5 sm:flex">
             <Link
               href="/login"
               className="inline-flex h-10 items-center justify-center rounded-full border border-gray-300 bg-white/80 px-6 text-xs font-semibold text-[#09251F] transition-all duration-200 hover:border-[#20B89A] hover:bg-gray-50 dark:border-[#20B89A]/50 dark:bg-transparent dark:text-white dark:hover:border-[#20B89A] dark:hover:bg-[#20B89A]/10"
@@ -280,6 +278,7 @@ export function PublicNavbar({ overlayHero = false }: PublicNavbarProps) {
               </nav>
 
               <div className="flex flex-col gap-2.5 border-t border-gray-200 p-4 dark:border-[#1A453B]">
+                <PWAInstallButton variant="default" showLabel={true} className="w-full justify-start" />
                 <Link
                   href="/login"
                   onClick={() => setMobileMenuOpen(false)}

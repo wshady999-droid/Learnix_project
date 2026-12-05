@@ -5,25 +5,20 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
-  Pie,
-  PieChart,
   ResponsiveContainer,
-  Tooltip as RechartsTooltip,
+  Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
 import {
-  BookCheck,
+  Bell,
   BookOpen,
   ClipboardCheck,
-  FileText,
+  FileCheck2,
   GraduationCap,
-  Layers,
-  ShieldCheck,
-  Star,
-  UserCheck,
-  UserX,
+  MessageSquare,
+  Plus,
+  TrendingUp,
   Users,
 } from "lucide-react";
 
@@ -38,114 +33,58 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { getTeacherDictionary } from "@/i18n/teacher-dictionaries";
 import { getAdminDictionary } from "@/i18n/admin-dictionaries";
 import { cn } from "@/lib/utils";
+import type { TeacherOverviewData } from "@/services/teacher/queries";
 import type { AdminOverviewData } from "@/services/admin/queries";
 
-interface AdminOverviewClientProps {
-  data: AdminOverviewData;
+interface TeacherOverviewClientProps {
+  data: TeacherOverviewData;
 }
 
-export function AdminOverviewClient({ data }: AdminOverviewClientProps) {
+export function TeacherOverviewClient({ data }: TeacherOverviewClientProps) {
   const { locale } = useLocale();
-  const adminT = getAdminDictionary(locale);
+  const t = getTeacherDictionary(locale);
 
   const kpiCards = [
     {
-      label: adminT.overview.totalStudents,
-      value: data.totalStudents,
-      icon: GraduationCap,
-      href: "/admin/users",
-    },
-    {
-      label: adminT.overview.totalTeachers,
-      value: data.totalTeachers,
-      icon: Users,
-      href: "/admin/users",
-    },
-    {
-      label: adminT.overview.totalCourses,
-      value: data.totalCourses,
+      label: t.overview.assignedCourses,
+      value: data.assignedCoursesCount,
       icon: BookOpen,
-      href: "/admin/courses",
+      highlight: true,
     },
     {
-      label: "Published Courses",
-      value: data.publishedCourses,
-      icon: BookCheck,
-      href: "/admin/courses",
+      label: t.overview.enrolledStudents,
+      value: data.enrolledStudentsCount,
+      icon: Users,
     },
     {
-      label: "Enrollments",
-      value: data.totalEnrollments,
-      icon: Layers,
-      href: "/admin/analytics",
+      label: t.overview.recentSubmissions,
+      value: data.pendingSubmissionsCount,
+      icon: FileCheck2,
     },
     {
-      label: "Assignments",
-      value: data.totalAssignments,
-      icon: FileText,
-      href: "/admin/analytics",
+      label: t.overview.averagePerformance,
+      value: `${data.averageStudentPerformance}%`,
+      icon: TrendingUp,
     },
-    {
-      label: "Quizzes",
-      value: data.totalExaminations,
-      icon: ClipboardCheck,
-      href: "/admin/analytics",
-    },
-    {
-      label: "Reviews",
-      value: data.totalReviews,
-      icon: Star,
-      href: "/admin/reviews",
-    },
-    {
-      label: adminT.overview.activeUsers,
-      value: data.activeUsers,
-      icon: UserCheck,
-      href: "/admin/users",
-    },
-    {
-      label: "Suspended Users",
-      value: data.suspendedUsers,
-      icon: UserX,
-      href: "/admin/users",
-      highlight: data.suspendedUsers > 0,
-    },
-  ] as const;
-
-  const platformBarData = [
-    { name: "Students", count: data.totalStudents },
-    { name: "Teachers", count: data.totalTeachers },
-    { name: "Courses", count: data.totalCourses },
-    { name: "Enrollments", count: data.totalEnrollments },
-    { name: "Assignments", count: data.totalAssignments },
-    { name: "Quizzes", count: data.totalExaminations },
   ];
 
-  const completionPieData = [
-    {
-      name: adminT.common.active,
-      value: data.activeEnrollments,
-      color: "#10b981",
-    },
-    { name: "Completed", value: data.completedEnrollments, color: "#34d399" },
-    { name: "Dropped", value: data.droppedEnrollments, color: "#64748b" },
-  ];
+  const chartData = data.courses.map((course) => ({
+    name: course.title.slice(0, 18),
+    students: course.enrolledCount,
+    avgScore: course.averageExamScore,
+  }));
 
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-end gap-2">
         <Button asChild variant="gold" size="sm">
-          <Link href="/admin/users">{adminT.nav.users}</Link>
+          <Link href="/teacher/courses?action=new">
+            <Plus className="size-4" />
+            <span>{t.courses.createCourse}</span>
+          </Link>
         </Button>
         <Button
           asChild
@@ -153,230 +92,399 @@ export function AdminOverviewClient({ data }: AdminOverviewClientProps) {
           size="sm"
           className="bg-white/20 backdrop-blur-md dark:bg-[#121a19]"
         >
-          <Link href="/admin/reviews">Reviews Moderation</Link>
-        </Button>
-        <Button
-          asChild
-          variant="outline"
-          size="sm"
-          className="bg-white/20 backdrop-blur-md dark:bg-[#121a19]"
-        >
-          <Link href="/admin/analytics">{adminT.nav.analytics}</Link>
+          <Link href="/teacher/exams">{t.exams.createExam}</Link>
         </Button>
       </div>
 
-      {/* 10 Live KPI Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        {kpiCards.map((kpi) => {
-          const Icon = kpi.icon;
+      {/* 4 KPI Metric Cards */}
+      <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
+        {kpiCards.map((item) => {
+          const Icon = item.icon;
           return (
-            <Link key={kpi.label} href={kpi.href} className="group block">
-              <Card
-                className={cn(
-                  "h-full border-border/50 bg-white/30 backdrop-blur-md transition-all duration-150 group-hover:-translate-y-0.5 group-hover:border-emerald-500/50 group-hover:shadow-md dark:bg-[#121a19] dark:backdrop-blur-none",
-                  "highlight" in kpi &&
-                    kpi.highlight &&
-                    "border-destructive/40 shadow-sm",
-                )}
-              >
-                <CardContent className="flex items-center justify-between gap-4 pt-1">
-                  <div className="space-y-1">
-                    <p className="text-xs font-medium text-muted-foreground">
-                      {kpi.label}
-                    </p>
-                    <p className="text-2xl font-bold tracking-tight text-foreground">
-                      {kpi.value}
-                    </p>
-                  </div>
-                  <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 transition-all duration-300 group-hover:scale-110 dark:bg-emerald-900/30 dark:text-emerald-400">
-                    <Icon className="size-4" aria-hidden="true" />
-                  </span>
-                </CardContent>
-              </Card>
-            </Link>
+            <Card
+              key={item.label}
+              className={cn(
+                "group relative overflow-hidden bg-white/30 backdrop-blur-md transition-all duration-300 ease-in-out hover:-translate-y-1 hover:shadow-lg dark:bg-[#121a19] dark:backdrop-blur-none",
+                item.highlight
+                  ? "border-emerald-500/50 shadow-sm shadow-emerald-500/10"
+                  : "border-border/50",
+              )}
+            >
+              <CardContent className="flex items-center justify-between p-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-muted-foreground transition-colors group-hover:text-foreground truncate">
+                    {item.label}
+                  </p>
+                  <p className="mt-1 text-lg font-bold text-foreground">
+                    {item.value}
+                  </p>
+                </div>
+                <div className="shrink-0 rounded-full bg-emerald-100 p-1.5 md:p-2 text-emerald-600 transition-all duration-300 group-hover:scale-110 dark:bg-emerald-900/30 dark:text-emerald-400">
+                  <Icon className="size-3.5 md:size-4" />
+                </div>
+              </CardContent>
+            </Card>
           );
         })}
       </div>
 
-      {/* Analytics Charts */}
-      <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr]">
-        <Card className="border-border/50 bg-white/30 backdrop-blur-md dark:bg-[#121a19] dark:backdrop-blur-none">
+      {/* Course Performance Chart + Notifications */}
+      <div className="grid gap-6 lg:grid-cols-12">
+        <Card className="border-border/50 bg-white/30 backdrop-blur-md lg:col-span-8 dark:bg-[#121a19] dark:backdrop-blur-none">
           <CardHeader>
             <CardTitle className="text-base">
-              {adminT.overview.activityChartTitle}
+              {t.overview.performanceChartTitle}
             </CardTitle>
             <CardDescription>
-              {adminT.overview.activityChartDescription}
+              {t.overview.performanceChartDescription}
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="h-64 w-full">
-              <ResponsiveContainer
-                width="100%"
-                height="100%"
-                minWidth={0}
-                minHeight={240}
-              >
-                <BarChart
-                  data={platformBarData}
-                  margin={{ top: 8, right: 12, left: -12, bottom: 0 }}
-                >
-                  <CartesianGrid
-                    strokeDasharray="3 3"
-                    stroke="rgba(115,115,115,0.2)"
-                  />
-                  <XAxis
-                    dataKey="name"
-                    stroke="var(--muted-foreground)"
-                    fontSize={11}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    stroke="var(--muted-foreground)"
-                    fontSize={11}
-                    tickLine={false}
-                    allowDecimals={false}
-                  />
-                  <RechartsTooltip
-                    cursor={{ fill: "rgba(16, 185, 129, 0.1)" }}
-                    contentStyle={{
-                      backgroundColor: "var(--popover)",
-                      borderColor: "var(--border)",
-                      borderRadius: "0.625rem",
-                      color: "var(--popover-foreground)",
-                      fontSize: "12px",
-                    }}
-                  />
-                  <Bar dataKey="count" fill="#10b981" radius={[6, 6, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border-border/50 bg-white/30 backdrop-blur-md dark:bg-[#121a19] dark:backdrop-blur-none">
-          <CardHeader>
-            <CardTitle className="text-base">
-              {adminT.overview.completionChartTitle}
-            </CardTitle>
-            <CardDescription>
-              {adminT.overview.completionChartDescription}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {data.totalEnrollments === 0 ? (
-              <div className="flex h-64 flex-col items-center justify-center text-center text-xs text-muted-foreground">
-                <p className="font-semibold text-foreground">
-                  0 {adminT.analytics.enrollmentsLabel}
-                </p>
-                <p className="mt-1 max-w-xs">
-                  {adminT.common.noRecordsDescription}
-                </p>
-              </div>
+            {chartData.length === 0 ? (
+              <EmptyState
+                icon={GraduationCap}
+                title={t.common.noRecordsTitle}
+                description={t.common.noRecordsDescription}
+              />
             ) : (
-              <div className="h-64 w-full">
+              <div className="h-72 w-full">
                 <ResponsiveContainer
                   width="100%"
                   height="100%"
                   minWidth={0}
-                  minHeight={240}
+                  minHeight={260}
                 >
-                  <PieChart>
-                    <Pie
-                      data={completionPieData}
-                      dataKey="value"
-                      nameKey="name"
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={52}
-                      outerRadius={80}
-                      paddingAngle={3}
-                    >
-                      {completionPieData.map((entry) => (
-                        <Cell key={entry.name} fill={entry.color} />
-                      ))}
-                    </Pie>
-                    <RechartsTooltip
-                      contentStyle={{
-                        backgroundColor: "var(--popover)",
-                        borderColor: "var(--border)",
-                        borderRadius: "0.625rem",
-                        color: "var(--popover-foreground)",
-                        fontSize: "12px",
-                      }}
+                  <BarChart data={chartData}>
+                    <CartesianGrid
+                      strokeDasharray="3 3"
+                      stroke="rgba(115,115,115,0.2)"
                     />
-                  </PieChart>
+                    <XAxis dataKey="name" fontSize={12} />
+                    <YAxis fontSize={12} />
+                    <Tooltip cursor={{ fill: "rgba(16, 185, 129, 0.1)" }} />
+                    <Bar
+                      dataKey="students"
+                      name={t.overview.enrolledStudents}
+                      fill="#10b981"
+                      radius={[6, 6, 0, 0]}
+                    />
+                    <Bar
+                      dataKey="avgScore"
+                      name={t.overview.averagePerformance}
+                      fill="#34d399"
+                      radius={[6, 6, 0, 0]}
+                    />
+                  </BarChart>
                 </ResponsiveContainer>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="border-border/50 bg-white/30 backdrop-blur-md lg:col-span-4 dark:bg-[#121a19] dark:backdrop-blur-none">
+          <CardHeader className="flex flex-row items-center justify-between gap-2">
+            <div>
+              <CardTitle className="text-base">
+                {t.overview.notificationsSectionTitle}
+              </CardTitle>
+              <CardDescription>
+                {data.unreadNotificationsCount} unread alerts
+              </CardDescription>
+            </div>
+            <Button asChild variant="ghost" size="sm">
+              <Link href="/notifications">View All</Link>
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {data.notifications.length === 0 ? (
+              <EmptyState
+                icon={Bell}
+                title={t.common.noRecordsTitle}
+                description={t.common.noRecordsDescription}
+              />
+            ) : (
+              <div className="space-y-3">
+                {data.notifications.slice(0, 5).map((notif) => (
+                  <div
+                    key={notif.recipientId}
+                    className="rounded-lg border border-border/50 bg-white/20 p-3 text-xs backdrop-blur-md dark:bg-[#1a2624] dark:backdrop-blur-none"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-foreground">
+                        {notif.title}
+                      </span>
+                      <Badge
+                        className={cn(
+                          "px-2 py-0.5",
+                          notif.isRead
+                            ? "border-border bg-transparent text-foreground"
+                            : "border-transparent bg-emerald-500 text-white dark:text-white",
+                        )}
+                      >
+                        {notif.category}
+                      </Badge>
+                    </div>
+                    <p className="mt-1 line-clamp-2 text-muted-foreground">
+                      {notif.body}
+                    </p>
+                    <p className="mt-1.5 font-mono text-[11px] text-muted-foreground">
+                      {notif.createdAt.slice(0, 16).replace("T", " ")}
+                    </p>
+                  </div>
+                ))}
               </div>
             )}
           </CardContent>
         </Card>
       </div>
 
-      {/* Recent Audit Events */}
-      <Card className="border-border/50 bg-white/30 backdrop-blur-md dark:bg-[#121a19] dark:backdrop-blur-none">
-        <CardHeader className="flex flex-row items-center justify-between">
-          <div>
-            <CardTitle className="text-base">
-              {adminT.overview.recentAuditTitle}
-            </CardTitle>
-            <CardDescription>
-              {adminT.overview.recentAuditDescription}
-            </CardDescription>
-          </div>
-          <Button
-            asChild
-            variant="outline"
-            size="sm"
-            className="bg-white/20 backdrop-blur-md dark:bg-[#121a19]"
-          >
-            <Link href="/admin/security">{adminT.nav.security}</Link>
-          </Button>
-        </CardHeader>
-        <CardContent>
-          {data.recentAuditLogs.length === 0 ? (
-            <EmptyState
-              icon={ShieldCheck}
-              title={adminT.common.noRecordsTitle}
-              description={adminT.common.noRecordsDescription}
-            />
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow className="border-border/50">
-                  <TableHead>{adminT.security.actionCol}</TableHead>
-                  <TableHead>{adminT.security.entityCol}</TableHead>
-                  <TableHead>{adminT.security.ipDeviceCol}</TableHead>
-                  <TableHead className="text-end">
-                    {adminT.security.timestampCol}
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {data.recentAuditLogs.map((log) => (
-                  <TableRow key={log.id} className="border-border/50">
-                    <TableCell>
-                      <Badge className="border border-emerald-500/20 bg-emerald-500/10 font-mono text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400">
-                        {log.action}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="font-mono text-xs text-muted-foreground">
-                      {log.entity_type}
-                      {log.entity_id ? ` (${log.entity_id.slice(0, 8)}…)` : ""}
-                    </TableCell>
-                    <TableCell className="max-w-xs truncate text-xs text-muted-foreground">
-                      {log.ip_address || log.user_agent || "Server"}
-                    </TableCell>
-                    <TableCell className="text-end font-mono text-xs text-muted-foreground">
-                      {log.created_at.replace("T", " ").slice(0, 19)}
-                    </TableCell>
-                  </TableRow>
+      {/* Recent Student Messages, Active Quizzes, Recent Submissions */}
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Card className="border-border/50 bg-white/30 backdrop-blur-md dark:bg-[#121a19] dark:backdrop-blur-none">
+          <CardHeader className="flex flex-row items-center justify-between gap-2">
+            <div>
+              <CardTitle className="text-base">Recent Messages</CardTitle>
+              <CardDescription>Latest student conversations</CardDescription>
+            </div>
+            <Button asChild variant="ghost" size="sm">
+              <Link href="/messages">Open Chat</Link>
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {data.recentMessages.length === 0 ? (
+              <EmptyState
+                icon={MessageSquare}
+                title={t.common.noRecordsTitle}
+                description={t.common.noRecordsDescription}
+              />
+            ) : (
+              <div className="space-y-2.5">
+                {data.recentMessages.map((msg) => (
+                  <Link
+                    key={msg.id}
+                    href="/messages"
+                    className="block rounded-lg border border-border/50 bg-white/20 p-3 text-xs backdrop-blur-md transition-colors hover:border-emerald-500/40 dark:bg-[#1a2624] dark:backdrop-blur-none"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-foreground">
+                        {msg.senderName}
+                      </span>
+                      <span className="font-mono text-[11px] text-muted-foreground">
+                        {msg.createdAt.slice(0, 16).replace("T", " ")}
+                      </span>
+                    </div>
+                    <p className="mt-1 line-clamp-2 text-muted-foreground">
+                      {msg.body || "Sent an attachment"}
+                    </p>
+                  </Link>
                 ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="border-border/50 bg-white/30 backdrop-blur-md dark:bg-[#121a19] dark:backdrop-blur-none">
+          <CardHeader className="flex flex-row items-center justify-between gap-2">
+            <div>
+              <CardTitle className="text-base">
+                {t.overview.examsSectionTitle}
+              </CardTitle>
+              <CardDescription>
+                {t.overview.examsSectionDescription}
+              </CardDescription>
+            </div>
+            <Button asChild variant="ghost" size="sm">
+              <Link href="/teacher/exams">Manage</Link>
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {data.upcomingExams.length === 0 ? (
+              <EmptyState
+                icon={ClipboardCheck}
+                title={t.common.noRecordsTitle}
+                description={t.common.noRecordsDescription}
+              />
+            ) : (
+              <div className="space-y-2.5">
+                {data.upcomingExams.slice(0, 6).map((exam) => (
+                  <div
+                    key={exam.id}
+                    className="flex items-center justify-between rounded-lg border border-border/50 bg-white/20 p-3 text-xs backdrop-blur-md dark:bg-[#1a2624] dark:backdrop-blur-none"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-foreground">
+                        {exam.title}
+                      </p>
+                      <p className="text-muted-foreground">
+                        {exam.duration_minutes} min •{" "}
+                        {Number(exam.total_points)} pts
+                      </p>
+                    </div>
+                    <Badge
+                      className={cn(
+                        "px-2 py-0.5",
+                        exam.status === "published"
+                          ? "border-transparent bg-emerald-500 text-white dark:text-white"
+                          : "border-border bg-transparent text-foreground",
+                      )}
+                    >
+                      {exam.status}
+                    </Badge>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="border-border/50 bg-white/30 backdrop-blur-md dark:bg-[#121a19] dark:backdrop-blur-none">
+          <CardHeader className="flex flex-row items-center justify-between gap-2">
+            <div>
+              <CardTitle className="text-base">
+                {t.overview.submissionsSectionTitle}
+              </CardTitle>
+              <CardDescription>
+                {data.pendingSubmissionsCount} awaiting review
+              </CardDescription>
+            </div>
+            <Button asChild variant="ghost" size="sm">
+              <Link href="/teacher/assignments">Grade</Link>
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {data.recentSubmissions.length === 0 ? (
+              <EmptyState
+                icon={FileCheck2}
+                title={t.common.noRecordsTitle}
+                description={t.common.noRecordsDescription}
+              />
+            ) : (
+              <div className="space-y-2.5">
+                {data.recentSubmissions.slice(0, 6).map((sub) => (
+                  <div
+                    key={`${sub.kind}-${sub.id}`}
+                    className="flex items-center justify-between rounded-lg border border-border/50 bg-white/20 p-3 text-xs backdrop-blur-md dark:bg-[#1a2624] dark:backdrop-blur-none"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-foreground">
+                        {sub.studentName} — {sub.title}
+                      </p>
+                      <p className="font-mono text-[11px] text-muted-foreground">
+                        {sub.submittedAt.slice(0, 16).replace("T", " ")}
+                      </p>
+                    </div>
+                    <Badge variant="outline" className="bg-transparent">
+                      {sub.scoreLabel}
+                    </Badge>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+export function AdminOverviewClient({ data }: { data: AdminOverviewData }) {
+  const { locale } = useLocale();
+  const t = getAdminDictionary(locale);
+
+  const kpiCards = [
+    {
+      label: t.overview.totalStudents,
+      value: data.totalStudents,
+      icon: Users,
+    },
+    {
+      label: t.overview.totalTeachers,
+      value: data.totalTeachers,
+      icon: GraduationCap,
+    },
+    {
+      label: t.overview.totalCourses,
+      value: data.totalCourses,
+      icon: BookOpen,
+    },
+    {
+      label: t.overview.pendingTeacherRequests,
+      value: data.pendingTeacherRequests,
+      icon: ClipboardCheck,
+    },
+    {
+      label: t.overview.activeUsers,
+      value: data.activeUsers,
+      icon: MessageSquare,
+    },
+    {
+      label: t.overview.completionRate,
+      value: `${data.completionRatePercent}%`,
+      icon: TrendingUp,
+    },
+  ];
+
+  return (
+    <div className="space-y-8">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+        {kpiCards.map((kpi, index) => (
+          <Card key={index} className="bg-white/20 backdrop-blur-md dark:bg-[#121a19]">
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-4">
+                <div className="flex size-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <kpi.icon className="size-6" aria-hidden="true" />
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-muted-foreground">{kpi.label}</p>
+                  <p className="text-2xl font-bold text-foreground">{kpi.value}</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      <div className="space-y-4">
+        <h3 className="text-lg font-semibold text-foreground">{t.overview.title}</h3>
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <Card className="bg-white/20 backdrop-blur-md dark:bg-[#121a19]">
+            <CardContent className="pt-6">
+              <p className="text-sm font-medium text-muted-foreground">{t.overview.totalCourses}</p>
+              <p className="text-2xl font-bold text-foreground">{data.totalCourses}</p>
+            </CardContent>
+          </Card>
+          <Card className="bg-white/20 backdrop-blur-md dark:bg-[#121a19]">
+            <CardContent className="pt-6">
+              <p className="text-sm font-medium text-muted-foreground">{t.overview.totalExaminations}</p>
+              <p className="text-2xl font-bold text-foreground">{data.totalExaminations}</p>
+            </CardContent>
+          </Card>
+          <Card className="bg-white/20 backdrop-blur-md dark:bg-[#121a19]">
+            <CardContent className="pt-6">
+              <p className="text-sm font-medium text-muted-foreground">{t.overview.platformActivityCount}</p>
+              <p className="text-2xl font-bold text-foreground">{data.platformActivityCount}</p>
+            </CardContent>
+          </Card>
+          <Card className="bg-white/20 backdrop-blur-md dark:bg-[#121a19]">
+            <CardContent className="pt-6">
+              <p className="text-sm font-medium text-muted-foreground">{t.overview.completionRate}</p>
+              <p className="text-2xl font-bold text-foreground">{data.completionRatePercent}%</p>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      <div className="space-y-4">
+        <h3 className="text-lg font-semibold text-foreground">{t.overview.recentAuditTitle}</h3>
+        <div className="grid gap-4 md:grid-cols-2">
+          <Card className="bg-white/20 backdrop-blur-md dark:bg-[#121a19]">
+            <CardContent className="pt-6">
+              <p className="text-sm font-medium text-muted-foreground">{t.overview.recentAuditDescription}</p>
+              <p className="text-2xl font-bold text-foreground">{data.recentAuditLogs.length}</p>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
     </div>
   );
 }

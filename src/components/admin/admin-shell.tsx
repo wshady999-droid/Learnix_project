@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ThemeSwitcher } from "@/components/theme/theme-switcher";
 import {
+  Award,
   BarChart3,
   Bell,
   BookOpen,
@@ -29,6 +30,7 @@ import {
 } from "@/components/navigation/app-navigation";
 import { SidebarProvider } from "@/components/navigation/sidebar-provider";
 import { Button } from "@/components/ui/button";
+import { PWAInstallButton } from "@/components/pwa/pwa-install-button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -175,9 +177,17 @@ export function AdminShell({
                 <GlobalSearchTrigger />
                 <NotificationBell />
                 <LanguageSelector />
+              </div>
+            }
+            endActions={
+              <div className="hidden md:flex items-center">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="sm" className="gap-2 bg-white/20 backdrop-blur-md dark:bg-[#121a19]">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="gap-2 rounded-full bg-white/20 backdrop-blur-md dark:bg-[#121a19]"
+                    >
                       {adminAvatarUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
@@ -195,8 +205,9 @@ export function AdminShell({
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-56">
                     <DropdownMenuLabel className="space-y-0.5">
-                      <p className="truncate text-xs font-semibold text-foreground">
-                        {adminName}
+                      <p className="flex items-center gap-1.5 truncate text-xs font-semibold text-foreground">
+                        <Award className="size-3.5 text-emerald-500" />
+                        <span>{adminName}</span>
                       </p>
                       <p className="truncate font-mono text-[11px] text-muted-foreground">
                         {adminEmail}
@@ -208,6 +219,10 @@ export function AdminShell({
                         <Settings className="size-4" aria-hidden="true" />
                         <span>{authT.common.profileSettingsLink}</span>
                       </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem asChild>
+                      <PWAInstallButton variant="default" showLabel={true} className="w-full justify-start" />
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
@@ -225,10 +240,18 @@ export function AdminShell({
               </div>
             }
             mobileActions={
-              <div className="flex items-center gap-2 md:hidden">
+              <div className="flex items-center gap-1.5 md:hidden">
+                <GlobalSearchTrigger />
+                <NotificationBell />
+                <LanguageSelector />
+                <ThemeSwitcher />
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="sm" className="h-8 w-8 gap-0 bg-white/20 backdrop-blur-md dark:bg-[#121a19]">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-8 w-8 gap-0 rounded-full bg-white/20 backdrop-blur-md dark:bg-[#121a19]"
+                    >
                       {adminAvatarUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
@@ -243,8 +266,9 @@ export function AdminShell({
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-56">
                     <DropdownMenuLabel className="space-y-0.5">
-                      <p className="truncate text-xs font-semibold text-foreground">
-                        {adminName}
+                      <p className="flex items-center gap-1.5 truncate text-xs font-semibold text-foreground">
+                        <Award className="size-3.5 text-emerald-500" />
+                        <span>{adminName}</span>
                       </p>
                       <p className="truncate font-mono text-[11px] text-muted-foreground">
                         {adminEmail}
@@ -256,6 +280,10 @@ export function AdminShell({
                         <Settings className="size-4" aria-hidden="true" />
                         <span>{authT.common.profileSettingsLink}</span>
                       </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem asChild>
+                      <PWAInstallButton variant="default" showLabel={true} className="w-full justify-start" />
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
@@ -270,10 +298,6 @@ export function AdminShell({
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
-                <ThemeSwitcher />
-                <LanguageSelector />
-                <NotificationBell />
-                <GlobalSearchTrigger />
               </div>
             }
           />

@@ -15,6 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import type { RealtimeChannel } from "@supabase/supabase-js";
 import {
   sharedDeleteNotificationAction,
   sharedMarkNotificationReadAction,
@@ -41,6 +42,8 @@ export function NotificationBell() {
   const [isPending, startTransition] = useTransition();
   const [deleteAllConfirm, setDeleteAllConfirm] = useState(false);
   const userIdRef = useRef<string | null>(null);
+  const channelRef = useRef<RealtimeChannel | null>(null);
+  const channelNameRef = useRef<string | null>(null);
 
   const loadNotifications = useCallback(async () => {
     const supabase = createSupabaseBrowserClient();
@@ -93,14 +96,16 @@ export function NotificationBell() {
   useEffect(() => {
     let active = true;
     const supabase = createSupabaseBrowserClient();
-    let channel: ReturnType<typeof supabase.channel> | null = null;
 
     async function init() {
       const uid = await loadNotifications();
       if (!active || !uid) return;
 
-      channel = supabase
-        .channel(`learnix-notifications-bell-${uid}`)
+      const channelName = `learnix-notifications-bell-${uid}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      channelNameRef.current = channelName;
+
+      const channel = supabase
+        .channel(channelName)
         .on(
           "postgres_changes",
           {
@@ -115,17 +120,26 @@ export function NotificationBell() {
             }
           },
         )
-        .subscribe();
+        .subscribe((status) => {
+          if (status === "SUBSCRIBED") {
+            channelRef.current = channel;
+          } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+            if (active) {
+              channelRef.current = null;
+            }
+          }
+        });
     }
 
-    const timer = window.setTimeout(() => {
-      void init();
-    }, 0);
+    void init();
 
     return () => {
       active = false;
-      window.clearTimeout(timer);
-      if (channel) {
+      const channel = channelRef.current;
+      const name = channelNameRef.current;
+      channelRef.current = null;
+      channelNameRef.current = null;
+      if (channel && name) {
         void supabase.removeChannel(channel);
       }
     };
@@ -182,11 +196,11 @@ export function NotificationBell() {
           variant="outline"
           size="sm"
           aria-label="Notifications"
-          className="relative"
+          className="relative size-9 rounded-full p-0"
         >
           <Bell className="size-4" />
           {unreadCount > 0 && (
-            <span className="absolute -top-1.5 -right-1.5 flex size-4 items-center justify-center rounded-full bg-gold-primary font-mono text-[10px] font-bold text-white">
+            <span className="absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full bg-gold-primary font-mono text-[10px] font-bold text-white">
               {unreadCount > 9 ? "9+" : unreadCount}
             </span>
           )}
