@@ -49,12 +49,20 @@ export function PWAInstallButton({
 }: PWAInstallButtonProps) {
   const { t } = useLocale();
   const deferredPrompt = useRef<BeforeInstallPromptEvent | null>(null);
+  const [mounted, setMounted] = useState(false);
   const [showButton, setShowButton] = useState(false);
-  const [isInstalled, setIsInstalled] = useState(getInitialInstalled);
-  const [isIOS] = useState(getInitialIOS);
+  const [isInstalled, setIsInstalled] = useState(false);
+  const [isIOS, setIsIOS] = useState(false);
   const [installState, setInstallState] = useState<"idle" | "prompting" | "installed" | "dismissed" | "unsupported">("idle");
-  const [isStandalone] = useState(getInitialStandalone);
+  const [isStandalone, setIsStandalone] = useState(false);
   const [hasPromptSupport, setHasPromptSupport] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+    setIsIOS(getInitialIOS());
+    setIsStandalone(getInitialStandalone());
+    setIsInstalled(getInitialInstalled());
+  }, []);
 
   // Listen for beforeinstallprompt event
   useEffect(() => {
@@ -81,18 +89,6 @@ export function PWAInstallButton({
       window.removeEventListener("appinstalled", handleAppInstalled);
     };
   }, []);
-
-  // Check if already installed via localStorage (fallback) - run once on mount
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const installed = localStorage.getItem("learnix-pwa-installed") === "true";
-      if (installed && !isInstalled) {
-        setIsInstalled(true);
-        setShowButton(false);
-        setInstallState("installed");
-      }
-    }
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleInstallClick = useCallback(async () => {
     // If we have a deferred prompt, use it
@@ -132,6 +128,10 @@ export function PWAInstallButton({
   }, [isIOS]);
 
   // Don't render if already installed and running in standalone mode
+  if (!mounted) {
+    return null;
+  }
+
   if (isInstalled && isStandalone) {
     return null;
   }
