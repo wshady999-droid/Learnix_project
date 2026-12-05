@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 
@@ -9,6 +10,8 @@ import { ThemeProvider } from "@/components/theme/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { SWRegistration } from "@/components/pwa/sw-registration";
 import { PWAInstallProvider } from "@/components/pwa/pwa-install-button";
+
+import { SUPPORTED_LOCALES, type Locale, DEFAULT_LOCALE } from "@/lib/preferences";
 
 import "./globals.css";
 
@@ -61,18 +64,19 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  // The root layout has no dynamic [locale] segment (Next.js passes params as Promise<{}>), so the
-  // document locale was always resolved to "en" here; the client LocaleProvider applies the user's
-  // actual locale/direction at runtime. Behavior is unchanged; only the invalid `params` type was removed.
-  const locale = "en";
+  // Read locale from cookie for SSR hydration match
+  const cookieStore = await cookies();
+  const cookieLocale = cookieStore.get("learnix-locale")?.value;
+  const locale: Locale = (SUPPORTED_LOCALES as readonly string[]).includes(cookieLocale || "")
+    ? (cookieLocale as Locale)
+    : DEFAULT_LOCALE;
 
-  // الشرط: العربية فقط هي RTL
-  const dir = (locale as string) === "ar" ? "rtl" : "ltr";
+  const dir = locale === "ar" ? "rtl" : "ltr";
 
   return (
     <html
@@ -87,7 +91,7 @@ export default function RootLayout({
       </head>
       <body className="flex min-h-full flex-col bg-background text-foreground">
         <ThemeProvider>
-          <LocaleProvider>
+          <LocaleProvider initialLocale={locale}>
             <GlobalLoadingProvider>
               <SWRegistration />
               <PWAInstallProvider>

@@ -2,6 +2,8 @@
  * Client-side UI preferences persisted in localStorage.
  * The same keys are read by the inline boot script (see `PreferencesScript`)
  * so the correct theme, sidebar state, and language/direction are applied before first paint.
+ * 
+ * Also provides cookie utilities for SSR locale detection.
  */
 
 export const THEMES = ["light", "dark", "system"] as const;
@@ -17,6 +19,7 @@ export type SidebarState = (typeof SIDEBAR_STATES)[number];
 export const DEFAULT_SIDEBAR_STATE: SidebarState = "expanded";
 
 export const LOCALE_STORAGE_KEY = "learnix-locale";
+export const LOCALE_COOKIE_KEY = "learnix-locale";
 export const SUPPORTED_LOCALES = ["en", "ar", "de", "it", "fr"] as const;
 export type Locale = (typeof SUPPORTED_LOCALES)[number];
 export const DEFAULT_LOCALE: Locale = "en";

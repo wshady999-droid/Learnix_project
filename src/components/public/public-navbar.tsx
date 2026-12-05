@@ -197,19 +197,15 @@ export function PublicNavbar({ overlayHero = false }: PublicNavbarProps) {
           })}
         </nav>
 
-          <div className="flex items-center gap-2.5">
-            <div className="[&_button]:border-gray-300 [&_button]:bg-gray-50 [&_button]:text-gray-700 [&_button:hover]:border-[#20B89A] [&_button:hover]:bg-gray-100 [&_svg]:!text-[#20B89A] dark:[&_button]:border-[#1A453B] dark:[&_button]:bg-[#12352D]/80 dark:[&_button]:text-white">
-              <LanguageSelector />
-            </div>
-            <div className="[&_button]:border-gray-300 [&_button]:bg-gray-50 [&_button]:text-gray-700 [&_button:hover]:border-[#20B89A] [&_button:hover]:bg-gray-100 [&_svg]:!text-[#20B89A] dark:[&_button]:border-[#1A453B] dark:[&_button]:bg-[#12352D]/80 dark:[&_button]:text-white">
-              <ThemeSwitcher />
-            </div>
+        <div className="flex items-center gap-2.5">
+          <div className="[&_button]:border-gray-300 [&_button]:bg-gray-50 [&_button]:text-gray-700 [&_button:hover]:border-[#20B89A] [&_button:hover]:bg-gray-100 [&_svg]:!text-[#20B89A] dark:[&_button]:border-[#1A453B] dark:[&_button]:bg-[#12352D]/80 dark:[&_button]:text-white">
+            <LanguageSelector />
+          </div>
+          <div className="[&_button]:border-gray-300 [&_button]:bg-gray-50 [&_button]:text-gray-700 [&_button:hover]:border-[#20B89A] [&_button:hover]:bg-gray-100 [&_svg]:!text-[#20B89A] dark:[&_button]:border-[#1A453B] dark:[&_button]:bg-[#12352D]/80 dark:[&_button]:text-white">
+            <ThemeSwitcher />
+          </div>
 
-            <div className="hidden items-center gap-2 sm:flex">
-              <PWAInstallButton variant="header" showLabel={false} className="h-10" />
-            </div>
-
-            <div className="hidden items-center gap-2.5 sm:flex">
+          <div className="hidden items-center gap-2.5 sm:flex">
             <Link
               href="/login"
               className="inline-flex h-10 items-center justify-center rounded-full border border-gray-300 bg-white/80 px-6 text-xs font-semibold text-[#09251F] transition-all duration-200 hover:border-[#20B89A] hover:bg-gray-50 dark:border-[#20B89A]/50 dark:bg-transparent dark:text-white dark:hover:border-[#20B89A] dark:hover:bg-[#20B89A]/10"

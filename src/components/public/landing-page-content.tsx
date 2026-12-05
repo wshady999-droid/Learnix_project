@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { IBM_Plex_Sans_Arabic } from "next/font/google";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -57,6 +58,14 @@ import {
 import { Input, Textarea } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import type { Dictionary } from "@/i18n";
+
+const arabicFont = IBM_Plex_Sans_Arabic({
+  subsets: ["arabic"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-arabic",
+  display: "swap",
+  preload: false,
+});
 
 const useIsoLayoutEffect =
   typeof window !== "undefined" ? useLayoutEffect : useEffect;
@@ -216,7 +225,9 @@ export function LandingPageContent() {
   ]);
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[#FAF9F4] text-[#0a1f1d] dark:bg-[#0a1f1d] dark:text-[#FAF9F4]">
+    <div
+      className={`${arabicFont.variable} flex min-h-dvh flex-col bg-[#FAF9F4] text-[#0a1f1d] lg:rtl:[font-family:var(--font-arabic),sans-serif] lg:rtl:[&_*]:!tracking-normal lg:rtl:[&_h2]:!leading-snug dark:bg-[#0a1f1d] dark:text-[#FAF9F4]`}
+    >
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[#FFFFFF] focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-[#0a1f1d] focus:shadow-lg dark:focus:bg-[#12352D] dark:focus:text-[#FAF9F4]"
@@ -253,28 +264,28 @@ export function LandingPageContent() {
             {/* text-start / items-start: شمال في الإنجليزي وباقي اللغات LTR، ويمين في العربي تلقائيًا */}
             <div
               ref={heroContentRef}
-              className="flex w-full max-w-2xl flex-col items-start gap-4 text-start sm:gap-6 sm:text-left"
+              className="flex w-full max-w-2xl flex-col items-start gap-4 text-start sm:gap-6"
             >
-              <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-1.5 text-xs font-bold tracking-wider text-emerald-600 uppercase backdrop-blur-sm dark:text-emerald-400">
+              <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-1.5 text-xs font-bold tracking-wider text-emerald-600 uppercase backdrop-blur-sm lg:rtl:text-sm dark:text-emerald-400">
                 <GraduationCap className="size-4" />
                 <span>{t.hero.eyebrow || "AI-Powered Learning"}</span>
               </div>
 
-              <h1 className="text-[length:calc(2.25rem*var(--hs,1))] leading-[1.15] font-extrabold tracking-tight text-[#0a1f1d] sm:text-5xl sm:leading-none lg:text-6xl dark:text-white">
+              <h1 className="text-[length:calc(2.25rem*var(--hs,1))] leading-[1.15] font-extrabold tracking-tight text-[#0a1f1d] sm:text-5xl sm:leading-none lg:text-6xl lg:rtl:font-bold lg:rtl:leading-[1.35] dark:text-white">
                 {t.hero.headlineStart || "Elevate Understanding"} <br />
                 <span className="text-emerald-500">
                   {t.hero.headlineHighlight || "with Learnix"}
                 </span>
               </h1>
 
-              <p className="max-w-lg text-[length:calc(1.125rem*var(--hs,1))] leading-relaxed text-gray-700 sm:text-xl sm:leading-7 dark:text-gray-300">
+              <p className="max-w-lg text-[length:calc(1.125rem*var(--hs,1))] leading-relaxed text-gray-700 sm:text-xl sm:leading-7 lg:rtl:leading-loose dark:text-gray-300">
                 {t.hero.description || "Smart courses. Better learning."}
               </p>
 
               <div className="flex flex-wrap items-center justify-start gap-4 pt-4">
                 <Link
                   href="/signup"
-                  className="inline-flex h-12 items-center justify-center rounded-full bg-emerald-500 px-8 text-sm font-bold text-white transition-all hover:bg-emerald-600 hover:shadow-lg dark:bg-emerald-400 dark:text-[#0a1f1d] dark:hover:bg-emerald-300"
+                  className="inline-flex h-12 items-center justify-center rounded-full bg-emerald-500 px-8 text-sm font-bold text-white transition-all hover:bg-emerald-600 hover:shadow-lg lg:rtl:text-base dark:bg-emerald-400 dark:text-[#0a1f1d] dark:hover:bg-emerald-300"
                 >
                   {t.hero.primaryCta || "Get Started"}
                   <ArrowRight className="ms-2 size-4 rtl:rotate-180" />
@@ -283,7 +294,7 @@ export function LandingPageContent() {
                 {/* زرار Explore Features */}
                 <Link
                   href="#features"
-                  className="group inline-flex h-12 items-center justify-center rounded-full px-6 text-sm font-semibold text-[#0a1f1d] transition-colors hover:text-emerald-500 dark:text-white dark:hover:text-emerald-400"
+                  className="group inline-flex h-12 items-center justify-center rounded-full px-6 text-sm font-semibold text-[#0a1f1d] transition-colors hover:text-emerald-500 lg:rtl:text-base dark:text-white dark:hover:text-emerald-400"
                 >
                   <span className="me-3 flex size-10 items-center justify-center rounded-full border border-emerald-500 text-emerald-500 group-hover:bg-emerald-500/10 dark:border-emerald-400 dark:text-emerald-400">
                     <Play className="ms-0.5 size-4 fill-current rtl:ms-0 rtl:me-0.5" />

@@ -46,11 +46,16 @@ interface LocaleContextValue {
 
 const LocaleContext = createContext<LocaleContextValue | null>(null);
 
-export function LocaleProvider({ children }: { children: React.ReactNode }) {
+interface LocaleProviderProps {
+  children: React.ReactNode;
+  initialLocale?: Locale;
+}
+
+export function LocaleProvider({ children, initialLocale = DEFAULT_LOCALE }: LocaleProviderProps) {
   const locale = useSyncExternalStore(
     localeStore.subscribe,
     localeStore.getSnapshot,
-    localeStore.getServerSnapshot,
+    () => initialLocale,
   );
 
   const dir = getLocaleDirection(locale);
@@ -66,6 +71,13 @@ export function LocaleProvider({ children }: { children: React.ReactNode }) {
     const previous = localeStore.getSnapshot();
     localeStore.set(next);
     applyLocaleToDocument(next);
+
+    // Also set cookie for SSR hydration
+    try {
+      document.cookie = `learnix-locale=${next}; path=/; max-age=31536000; SameSite=Lax`;
+    } catch {
+      // Ignore cookie errors
+    }
 
     if (previous !== next) {
       const nextDict = getDictionary(next);

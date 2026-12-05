@@ -2,8 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   devIndicators: false,
-  cacheComponents: true,
-  partialPrefetching: true,
+  cacheComponents: false,
+  partialPrefetching: false,
   poweredByHeader: false,
   reactStrictMode: true,
   
@@ -12,7 +12,7 @@ const nextConfig: NextConfig = {
     "rtmlib-ts", 
     "pdf-parse", 
     "pdfjs-dist",
-    "@napi-rs/canvas" // <--- تمت الإضافة هنا
+    "@napi-rs/canvas"
   ],
   
   images: {
