@@ -9,7 +9,7 @@ export const it: Dictionary = {
     subtitle: "Piattaforma educativa intelligente di nuova generazione",
   },
   common: {
-    loading: "Caricamentoâ€¦",
+    loading: "Caricamento…",
     retry: "Riprova",
     save: "Salva modifiche",
     cancel: "Annulla",
@@ -30,7 +30,7 @@ export const it: Dictionary = {
     label: "Lingua",
     selectAria: "Seleziona la lingua dell'interfaccia",
     switchedToastTitle: "Lingua aggiornata",
-    switchedToastDescription: "L'interfaccia أ¨ ora visualizzata in italiano.",
+    switchedToastDescription: "L'interfaccia ë ora visualizzata in italiano.",
   },
   roles: {
     admin: "Amministratore",
@@ -40,10 +40,10 @@ export const it: Dictionary = {
   nav: {
     home: "Home",
     about: "Chi siamo",
-    features: "Funzionalitأ ",
+    features: "Funzionalità",
     courses: "Corsi",
     ai: "Assistente IA",
-    whyLearnix: "Perchأ© Learnix",
+    whyLearnix: "Perché Learnix",
     contact: "Contatti",
     login: "Accedi",
     createAccount: "Crea account",
@@ -59,14 +59,14 @@ export const it: Dictionary = {
     description:
       "Learnix unisce corsi online strutturati, esami intelligenti, analisi degli studenti in tempo reale e un tutor IA contestuale in un unico ambiente di apprendimento sicuro e privo di distrazioni.",
     primaryCta: "Inizia ora",
-    secondaryCta: "Esplora funzionalitأ ",
+    secondaryCta: "Esplora funzionalità",
     architectureNote:
       "Progettato per studenti, docenti e istituzioni accademiche con rigorosa tutela della privacy.",
     illustration: {
       badge: "Motore Learnix",
       panelTitle: "Spazio di apprendimento adattivo",
       panelSubtitle: "Sintesi della comprensione in tempo reale e allineamento ai criteri",
-      moduleLabel: "Unitأ  didattica attiva",
+      moduleLabel: "Unità didattica attiva",
       moduleTitle: "Sintesi strutturata dei concetti e valutazione intelligente",
       aiInsightLabel: "Assistente di apprendimento IA",
       aiInsightText:
@@ -80,17 +80,17 @@ export const it: Dictionary = {
     },
   },
   about: {
-    eyebrow: "Chi أ¨ Learnix",
+    eyebrow: "Chi ë Learnix",
     title: "Un ecosistema educativo coeso costruito attorno alla comprensione profonda",
     subtitle:
-      "Learnix collega la progettazione curricolare strutturata, la valutazione rigorosa e il tutoraggio IA responsabile affinchأ© gli studenti non si limitino a memorizzare, ma padroneggino i concetti.",
+      "Learnix collega la progettazione curricolare strutturata, la valutazione rigorosa e il tutoraggio IA responsabile affinché gli studenti non si limitino a memorizzare, ma padroneggino i concetti.",
     missionLabel: "La nostra missione educativa",
     missionText:
       "Offrire a ogni studente e docente strumenti trasparenti, strutturati e intelligenti che trasformino lo studio passivo in padronanza concettuale misurabile.",
     pillars: [
       {
         id: "what-is-learnix",
-        title: "Cos'أ¨ Learnix",
+        title: "Cos'ë Learnix",
         description:
           "Una piattaforma accademica unificata che combina corsi multi-modulo strutturati, lezioni interattive, valutazioni intelligenti e spazi di lavoro dedicati per studenti, docenti e amministratori.",
       },
@@ -98,24 +98,24 @@ export const it: Dictionary = {
         id: "educational-mission",
         title: "La nostra missione educativa",
         description:
-          "Eliminare la frammentazione degli strumenti didattici offrendo chiarezza, accessibilitأ  e alto rigore accademico su ogni dispositivo e in ogni lingua.",
+          "Eliminare la frammentazione degli strumenti didattici offrendo chiarezza, accessibilità e alto rigore accademico su ogni dispositivo e in ogni lingua.",
       },
       {
         id: "learning-approach",
         title: "Approccio di apprendimento strutturato",
         description:
-          "Ogni lezione أ¨ collegata direttamente a obiettivi chiari, verifiche intermedie e cicli di feedback concreti per un progresso continuo e verificabile.",
+          "Ogni lezione ë collegata direttamente a obiettivi chiari, verifiche intermedie e cicli di feedback concreti per un progresso continuo e verificabile.",
       },
       {
         id: "ai-capabilities",
-        title: "Capacitأ  potenziate dall'IA",
+        title: "Capacità potenziate dall'IA",
         description:
           "Un'IA allineata alla pedagogia guida gli studenti nei concetti complessi, riassume i punti chiave e aiuta i docenti a progettare valutazioni equilibrate.",
       },
     ],
   },
   features: {
-    eyebrow: "Funzionalitأ  della piattaforma",
+    eyebrow: "Funzionalità della piattaforma",
     title: "Tutto il necessario per l'insegnamento e l'apprendimento moderno",
     subtitle:
       "Progettata da zero con architettura modulare, interfacce accessibili e sicurezza di livello enterprise.",
@@ -146,7 +146,7 @@ export const it: Dictionary = {
         tag: "Analisi",
         title: "Analisi per gli studenti",
         description:
-          "Monitora la padronanza dei concetti, la velocitأ  di completamento, l'accuratezza negli esami e le lacune tramite grafici chiari.",
+          "Monitora la padronanza dei concetti, la velocità di completamento, l'accuratezza negli esami e le lacune tramite grafici chiari.",
       },
       {
         id: "teacher-tools",
@@ -170,11 +170,11 @@ export const it: Dictionary = {
     subtitle:
       "I corsi e le categorie vengono caricati dinamicamente dal database Learnix man mano che i docenti pubblicano i programmi approvati.",
     allCategoriesTab: "Tutte le categorie",
-    categoriesHint: "Sincronizzazione database in tempo reale â€” nessun corso fittizio o dato simulato.",
-    emptyTitle: "Nessun corso pubblicato أ¨ ancora disponibile nel catalogo",
+    categoriesHint: "Sincronizzazione database in tempo reale — nessun corso fittizio o dato simulato.",
+    emptyTitle: "Nessun corso pubblicato ë ancora disponibile nel catalogo",
     emptyDescription:
       "Learnix non mostra mai corsi inventati o numeri di iscritti simulati. Non appena i docenti pubblicheranno i corsi dal database backend, le categorie e le schede appariranno qui automaticamente.",
-    emptyBackendNote: "Stato: Connesso allo schema del catalogo آ· In attesa di corsi pubblicati",
+    emptyBackendNote: "Stato: Connesso allo schema del catalogo · In attesa di corsi pubblicati",
     emptyPrimaryCta: "Crea un account per gli aggiornamenti",
     emptySecondaryCta: "Contatta il team accademico",
   },
@@ -211,20 +211,20 @@ export const it: Dictionary = {
       headerTitle: "Mentore concettuale IA Learnix",
       studentPromptLabel: "Domanda dello studente",
       studentPromptText:
-        "Puoi aiutarmi a capire perchأ© la complessitأ  temporale cambia passando da una scansione lineare a un albero di ricerca bilanciato?",
+        "Puoi aiutarmi a capire perché la complessità temporale cambia passando da una scansione lineare a un albero di ricerca bilanciato?",
       aiResponseLabel: "Guida IA Learnix",
       aiResponsePoint1:
         "1. Intuizione chiave: Ogni confronto in un albero bilanciato dimezza lo spazio di ricerca rimanente invece di controllare gli elementi uno a uno.",
       aiResponsePoint2:
-        "2. Relazione formale: Dimezzare ripetutamente N elementi richiede logâ‚‚(N) passaggi, portando la complessitأ  da O(N) a O(log N).",
+        "2. Relazione formale: Dimezzare ripetutamente N elementi richiede log₂(N) passaggi, portando la complessità da O(N) a O(log N).",
       aiResponsePoint3:
         "3. Verifica di comprensione: Se un dataset cresce da 1.024 a 1.048.576 elementi, quanti confronti aggiuntivi servono nell'albero?",
-      footerNote: "Protezioni pedagogiche attive آ· Incoraggia il ragionamento prima della soluzione",
+      footerNote: "Protezioni pedagogiche attive · Incoraggia il ragionamento prima della soluzione",
     },
   },
   whyChoose: {
-    eyebrow: "Perchأ© scegliere Learnix",
-    title: "Progettata per chiarezza accademica, velocitأ  e affidabilitأ ",
+    eyebrow: "Perché scegliere Learnix",
+    title: "Progettata per chiarezza accademica, velocità e affidabilità",
     subtitle:
       "Sei vantaggi fondamentali che distinguono Learnix dai sistemi di gestione dell'apprendimento tradizionali.",
     items: [
@@ -244,7 +244,7 @@ export const it: Dictionary = {
         id: "adv-3",
         title: "IA pedagogica responsabile",
         description:
-          "Costruita per sostenere la comprensione e l'integritأ  accademica anzichأ© generare scorciatoie non verificate.",
+          "Costruita per sostenere la comprensione e l'integrità accademica anziché generare scorciatoie non verificate.",
       },
       {
         id: "adv-4",
@@ -273,17 +273,17 @@ export const it: Dictionary = {
       "Hai domande sull'adozione istituzionale, sulle collaborazioni didattiche o sull'accesso alla piattaforma? Inviaci un messaggio qui sotto.",
     infoTitle: "Canali di contatto ufficiali",
     infoSubtitle:
-      "I recapiti ufficiali dell'organizzazione sono mostrati come segnaposto chiaramente indicati finchأ© non verranno forniti dal proprietario della piattaforma.",
+      "I recapiti ufficiali dell'organizzazione sono mostrati come segnaposto chiaramente indicati finché non verranno forniti dal proprietario della piattaforma.",
     placeholderNotice:
       "Configurazione del proprietario in attesa: Sostituire i segnaposto seguenti con i recapiti ufficiali dell'organizzazione.",
     emailLabel: "Email di supporto",
-    emailPlaceholderValue: "[Segnaposto â€” Email ufficiale di supporto non ancora fornita dal proprietario]",
+    emailPlaceholderValue: "[Segnaposto — Email ufficiale di supporto non ancora fornita dal proprietario]",
     phoneLabel: "Telefono / Segreteria",
-    phonePlaceholderValue: "[Segnaposto â€” Numero di telefono ufficiale non ancora fornito dal proprietario]",
+    phonePlaceholderValue: "[Segnaposto — Numero di telefono ufficiale non ancora fornito dal proprietario]",
     addressLabel: "Sede centrale",
-    addressPlaceholderValue: "[Segnaposto â€” Indirizzo fisico ufficiale non ancora fornito dal proprietario]",
+    addressPlaceholderValue: "[Segnaposto — Indirizzo fisico ufficiale non ancora fornito dal proprietario]",
     hoursLabel: "Orari di supporto",
-    hoursPlaceholderValue: "[Segnaposto â€” Orari ufficiali di supporto non ancora forniti dal proprietario]",
+    hoursPlaceholderValue: "[Segnaposto — Orari ufficiali di supporto non ancora forniti dal proprietario]",
     form: {
       fullNameLabel: "Nome e cognome",
       fullNamePlaceholder: "Inserisci il tuo nome completo",
@@ -292,29 +292,29 @@ export const it: Dictionary = {
       subjectLabel: "Oggetto",
       subjectPlaceholder: "Come possiamo aiutarti?",
       messageLabel: "Messaggio",
-      messagePlaceholder: "Scrivi in dettaglio la tua richiesta o il tuo feedbackâ€¦",
+      messagePlaceholder: "Scrivi in dettaglio la tua richiesta o il tuo feedback…",
       submitButton: "Invia messaggio",
-      submittingButton: "Invio in corsoâ€¦",
+      submittingButton: "Invio in corso…",
       resetButton: "Cancella modulo",
       successToastTitle: "Messaggio convalidato e ricevuto",
       successToastDescription:
-        "Grazie per aver contattato Learnix. La tua richiesta أ¨ stata registrata.",
+        "Grazie per aver contattato Learnix. La tua richiesta ë stata registrata.",
       errorToastTitle: "Controlla i campi evidenziati",
       errorToastDescription: "Alcuni dati richiesti necessitano di correzione prima dell'invio.",
       validation: {
         fullNameMin: "Il nome completo deve contenere almeno 2 caratteri.",
-        fullNameMax: "Il nome completo non puأ² superare gli 80 caratteri.",
+        fullNameMax: "Il nome completo non pu² superare gli 80 caratteri.",
         emailInvalid: "Inserisci un indirizzo email valido.",
         subjectMin: "L'oggetto deve contenere almeno 4 caratteri.",
-        subjectMax: "L'oggetto non puأ² superare i 120 caratteri.",
+        subjectMax: "L'oggetto non pu² superare i 120 caratteri.",
         messageMin: "Il messaggio deve contenere almeno 15 caratteri.",
-        messageMax: "Il messaggio non puأ² superare i 1.500 caratteri.",
+        messageMax: "Il messaggio non pu² superare i 1.500 caratteri.",
       },
     },
   },
   footer: {
     aboutDescription:
-      "Learnix أ¨ una moderna piattaforma educativa potenziata dall'IA che unisce corsi strutturati, esami intelligenti e analisi in tempo reale.",
+      "Learnix ë una moderna piattaforma educativa potenziata dall'IA che unisce corsi strutturati, esami intelligenti e analisi in tempo reale.",
     usefulLinksTitle: "Navigazione piattaforma",
     legalLinksTitle: "Note legali e informative",
     contactTitle: "Informazioni di contatto",
@@ -323,13 +323,13 @@ export const it: Dictionary = {
     designSystemLink: "Design System Parte 1",
     socialLabel: "Canali social ufficiali (Segnaposto del proprietario)",
     socialPlaceholderToast:
-      "Segnaposto URL canale social â€” il link ufficiale verrأ  configurato dal proprietario della piattaforma.",
+      "Segnaposto URL canale social — il link ufficiale verrà configurato dal proprietario della piattaforma.",
     copyright: "Learnix. Tutti i diritti riservati.",
   },
   authEntries: {
-    part4Badge: "Modulo di autenticazione â€” Parte 4",
+    part4Badge: "Modulo di autenticazione — Parte 4",
     part4Notice:
-      "Questo punto di accesso أ¨ predisposto. I flussi completi di accesso, registrazione e recupero password tramite Supabase Auth saranno attivati nella Parte 4.",
+      "Questo punto di accesso ë predisposto. I flussi completi di accesso, registrazione e recupero password tramite Supabase Auth saranno attivati nella Parte 4.",
     backToLanding: "Torna alla pagina principale pubblica",
     login: {
       title: "Accedi a Learnix",
@@ -349,7 +349,7 @@ export const it: Dictionary = {
       roleLabel: "Ruolo dell'account",
       passwordLabel: "Crea password",
       submitButton: "Crea account",
-      hasAccountPrompt: "Hai giأ  un account?",
+      hasAccountPrompt: "Hai già un account?",
       loginLink: "Accedi",
     },
     forgotPassword: {
@@ -367,14 +367,14 @@ export const it: Dictionary = {
   legal: {
     placeholderBadge: "Segnaposto modello legale",
     placeholderNotice:
-      "Il testo seguente أ¨ un segnaposto strutturale finchأ© il proprietario della piattaforma non fornirأ  i termini legali definitivi.",
+      "Il testo seguente ë un segnaposto strutturale finché il proprietario della piattaforma non fornirà i termini legali definitivi.",
     privacyTitle: "Informativa sulla privacy",
     privacySubtitle:
       "Come Learnix gestisce i dati dell'account, i registri didattici e la sicurezza.",
     privacySections: [
       {
-        title: "1. Raccolta dei dati e finalitأ  [Segnaposto del proprietario]",
-        body: "Learnix raccoglie solo i dati dell'account e delle attivitأ  accademiche necessari per erogare corsi, valutazioni e analisi dei progressi.",
+        title: "1. Raccolta dei dati e finalità [Segnaposto del proprietario]",
+        body: "Learnix raccoglie solo i dati dell'account e delle attività accademiche necessari per erogare corsi, valutazioni e analisi dei progressi.",
       },
       {
         title: "2. Sicurezza e isolamento a livello di riga [Segnaposto del proprietario]",
@@ -387,14 +387,14 @@ export const it: Dictionary = {
     ],
     termsTitle: "Termini di servizio",
     termsSubtitle:
-      "Regole e linee guida sull'integritأ  accademica per l'utilizzo della piattaforma Learnix.",
+      "Regole e linee guida sull'integrità accademica per l'utilizzo della piattaforma Learnix.",
     termsSections: [
       {
-        title: "1. Utilizzo della piattaforma e integritأ  accademica [Segnaposto del proprietario]",
-        body: "Gli utenti si impegnano a mantenere l'onestأ  accademica durante gli esami intelligenti e a utilizzare l'assistenza IA in modo responsabile.",
+        title: "1. Utilizzo della piattaforma e integrità accademica [Segnaposto del proprietario]",
+        body: "Gli utenti si impegnano a mantenere l'onestà accademica durante gli esami intelligenti e a utilizzare l'assistenza IA in modo responsabile.",
       },
       {
-        title: "2. Responsabilitأ  dell'account [Segnaposto del proprietario]",
+        title: "2. Responsabilità dell'account [Segnaposto del proprietario]",
         body: "Studenti, docenti e amministratori sono responsabili della custodia delle proprie credenziali.",
       },
       {
@@ -413,7 +413,7 @@ export const it: Dictionary = {
     startLabel: "Inizio",
     endLabel: "Fine",
     saveDraft: "Salva bozza",
-    persistencePending: "La persistenza sarأ  attivata dopo l'integrazione del database.",
+    persistencePending: "La persistenza sarà attivata dopo l'integrazione del database.",
     permissionDenied: "Permesso negato",
     noDevices: "Nessuna fotocamera o microfono trovato",
     screenShareUnsupported: "Condivisione schermo non supportata",
@@ -421,5 +421,38 @@ export const it: Dictionary = {
     noParticipants: "Nessun partecipante",
     emptyLiveTitle: "Nessun meeting live al momento",
     emptyLiveDescription: "Al momento non ci sono meeting disponibili a cui partecipare. Quando un insegnante avvia un nuovo meeting, apparirà qui automaticamente.",
+  },
+  notifications: {
+    pageTitle: "Notifiche | Learnix",
+    pageDescription: "Notifiche accademiche in tempo reale e preferenze di avviso.",
+    sectionTitle: "Cronologia Notifiche",
+    sectionDescription: "Le notifiche rimangono nella tua cronologia finché non le elimini esplicitamente.",
+    emptyCaughtUp: "Sei aggiornato!",
+    emptyNone: "Nessuna notifica ancora",
+    emptyDescription: "Nuovi compiti, verifiche, voti e messaggi appariranno qui in tempo reale.",
+    announcementLabel: "Annuncio",
+    markAllRead: "Segna tutto come letto",
+    deleteAll: "Elimina tutto",
+    markAsRead: "Segna come letto",
+    markAsUnread: "Segna come non letto",
+    deleteNotification: "Elimina notifica",
+    openButton: "Apri",
+    filterAll: "Tutti",
+    filterUnread: "Non letti",
+    preferencesTitle: "Preferenze Notifiche",
+    preferencesDescription: "Controlla quali avvisi accademici in tempo reale ti vengono inviati.",
+    bellTitle: "Notifiche",
+    bellMarkAllRead: "Segna tutto come letto",
+    bellEmpty: "Nessuna notifica ancora.",
+    bellAllPreferences: "Tutti & Preferenze",
+    bellCalendar: "Calendario",
+    bellMessages: "Messaggi",
+    typeGrade: "Voto",
+    typeExam: "Esame",
+    typeCourse: "Corso",
+    typeAssignment: "Compito",
+    typeSecurity: "Sicurezza",
+    typeAnnouncement: "Annuncio",
+    typeSystem: "Sistema",
   },
 };

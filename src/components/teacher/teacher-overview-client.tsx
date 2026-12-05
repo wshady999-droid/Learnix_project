@@ -58,7 +58,7 @@ export function TeacherOverviewClient({ data }: TeacherOverviewClientProps) {
       icon: Users,
     },
     {
-      label: "Pending Submissions",
+      label: t.overview.recentSubmissions,
       value: data.pendingSubmissionsCount,
       icon: FileCheck2,
     },
@@ -95,7 +95,7 @@ export function TeacherOverviewClient({ data }: TeacherOverviewClientProps) {
       </div>
 
       {/* 4 KPI Metric Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
         {kpiCards.map((item) => {
           const Icon = item.icon;
           return (
@@ -108,17 +108,17 @@ export function TeacherOverviewClient({ data }: TeacherOverviewClientProps) {
                   : "border-border/50",
               )}
             >
-              <CardContent className="flex items-center justify-between p-4">
+              <CardContent className="flex items-center justify-between p-3">
                 <div>
                   <p className="text-xs font-medium text-muted-foreground transition-colors group-hover:text-foreground">
                     {item.label}
                   </p>
-                  <p className="mt-1 text-xl font-bold text-foreground">
+                  <p className="mt-1 text-lg font-bold text-foreground">
                     {item.value}
                   </p>
                 </div>
-                <div className="rounded-full bg-emerald-100 p-2.5 text-emerald-600 transition-all duration-300 group-hover:scale-110 dark:bg-emerald-900/30 dark:text-emerald-400">
-                  <Icon className="size-4" />
+                <div className="rounded-full bg-emerald-100 p-2 text-emerald-600 transition-all duration-300 group-hover:scale-110 dark:bg-emerald-900/30 dark:text-emerald-400">
+                  <Icon className="size-3.5" />
                 </div>
               </CardContent>
             </Card>
@@ -253,7 +253,7 @@ export function TeacherOverviewClient({ data }: TeacherOverviewClientProps) {
               <EmptyState
                 icon={MessageSquare}
                 title={t.common.noRecordsTitle}
-                description="Student messages from your enrolled courses appear here."
+                description={t.common.noRecordsDescription}
               />
             ) : (
               <div className="space-y-2.5">

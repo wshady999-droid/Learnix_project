@@ -8,7 +8,8 @@ import {
   MobileBottomNav,
 } from "@/components/navigation/app-navigation";
 import { SidebarProvider } from "@/components/navigation/sidebar-provider";
-import { FOUNDATION_NAV_SECTIONS } from "@/config/navigation";
+import { getFoundationNavSections } from "@/config/navigation";
+import { useLocale } from "@/components/i18n/locale-provider";
 import type { NavItem, NavSection } from "@/types/navigation";
 
 interface AppShellProps {
@@ -28,7 +29,7 @@ interface AppShellProps {
  * - Mobile (`<md`): topbar hamburger drawer + fixed bottom quick-nav bar
  */
 export function AppShell({
-  sections = FOUNDATION_NAV_SECTIONS,
+  sections,
   defaultActiveId = "overview",
   title,
   subtitle,
@@ -36,6 +37,8 @@ export function AppShell({
   sidebarFooter,
   children,
 }: AppShellProps) {
+  const { locale } = useLocale();
+  const resolvedSections = sections ?? getFoundationNavSections(locale);
   const [activeItemId, setActiveItemId] = useState<string>(defaultActiveId);
 
   const handleSelectItem = (item: NavItem) => {
@@ -52,14 +55,14 @@ export function AppShell({
           Skip to main content
         </a>
         <AppSidebar
-          sections={sections}
+          sections={resolvedSections}
           activeItemId={activeItemId}
           onSelectItem={handleSelectItem}
           footerSlot={sidebarFooter}
         />
         <div className="flex min-w-0 flex-1 flex-col">
           <AppTopbar
-            sections={sections}
+            sections={resolvedSections}
             activeItemId={activeItemId}
             onSelectItem={handleSelectItem}
             title={title}
@@ -74,7 +77,7 @@ export function AppShell({
           </main>
         </div>
         <MobileBottomNav
-          sections={sections}
+          sections={resolvedSections}
           activeItemId={activeItemId}
           onSelectItem={handleSelectItem}
         />

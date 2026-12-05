@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -32,7 +32,6 @@ import {
   Target,
   Users,
 } from "lucide-react";
-import {useState, useEffect } from "react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { useLocale } from "@/components/i18n/locale-provider";
 import { useTheme } from "@/components/theme/theme-provider";
@@ -58,6 +57,9 @@ import {
 import { Input, Textarea } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import type { Dictionary } from "@/i18n";
+
+const useIsoLayoutEffect =
+  typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 const FEATURE_ICONS = {
   "online-courses": BookOpen,
@@ -99,11 +101,12 @@ export function LandingPageContent() {
   const { t, locale } = useLocale();
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === "dark";
-  
+
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
-  setMounted(true);
-    }, []);
+    setMounted(true);
+  }, []);
+
   const contactSchema = useMemo(
     () => buildContactSchema(t.contact.form.validation),
     [t.contact.form.validation],
@@ -169,6 +172,49 @@ export function LandingPageContent() {
     { icon: ShieldCheck, label: t.features?.items?.[5]?.title || "Secure & Reliable" },
   ];
 
+  // الموبايل: النص بيصغر تلقائيًا لحد ما يتحشر بالظبط في المساحة الفاضية
+  // بين الـ navbar وكارت الـ features (بيشتغل مع أي لغة وأي حجم شاشة)
+  const heroAreaRef = useRef<HTMLDivElement>(null);
+  const heroContentRef = useRef<HTMLDivElement>(null);
+
+  useIsoLayoutEffect(() => {
+    const area = heroAreaRef.current;
+    const content = heroContentRef.current;
+    if (!area || !content) return undefined;
+
+    const desktop = window.matchMedia("(min-width: 640px)");
+
+    const fit = () => {
+      area.style.setProperty("--hs", "1");
+      if (desktop.matches) return;
+
+      const cs = window.getComputedStyle(area);
+      const available =
+        area.clientHeight -
+        parseFloat(cs.paddingTop) -
+        parseFloat(cs.paddingBottom);
+
+      let scale = 1;
+      while (content.offsetHeight > available && scale > 0.5) {
+        scale = Math.max(0.5, scale - 0.04);
+        area.style.setProperty("--hs", scale.toFixed(2));
+      }
+    };
+
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(area);
+    document.fonts?.ready.then(fit);
+
+    return () => observer.disconnect();
+  }, [
+    locale,
+    t.hero.eyebrow,
+    t.hero.headlineStart,
+    t.hero.headlineHighlight,
+    t.hero.description,
+  ]);
+
   return (
     <div className="flex min-h-dvh flex-col bg-[#FAF9F4] text-[#0a1f1d] dark:bg-[#0a1f1d] dark:text-[#FAF9F4]">
       <a
@@ -182,55 +228,65 @@ export function LandingPageContent() {
 
       <main id="main-content" className="flex-1">
         {/* 1. HERO SECTION */}
-        <section className="relative flex min-h-screen w-full items-center overflow-hidden">
-          
-            <div className="absolute inset-0 z-0">
+        {/* الموبايل: المحتوى فوق (items-start + pt-24 عشان الـ navbar) | الديسكتوب: في النص */}
+        <section className="relative flex h-dvh w-full flex-col items-stretch overflow-hidden pt-20 sm:h-auto sm:min-h-screen sm:flex-row sm:items-center sm:pt-0">
+          <div className="absolute inset-0 z-0">
             {mounted && (
-            <Image
-            src={heroImageSrc}
-            alt="Learnix Background"
-            fill
-            priority
-            quality={100}
-            className="object-cover object-center"
-            />
+              <Image
+                src={heroImageSrc}
+                alt="Learnix Background"
+                fill
+                priority
+                quality={100}
+                className="origin-bottom translate-y-16 scale-125 object-cover object-center sm:translate-y-0 sm:scale-100"
+              />
             )}
             <div className="absolute inset-0 bg-gradient-to-r from-white/90 via-white/70 to-transparent rtl:bg-gradient-to-l dark:from-[#0a1f1d] dark:via-[#0a1f1d]/80 dark:to-transparent" />
-            </div>
+            {/* موبايل فقط: تعتيم رأسي ورا الكلام عشان الكتاب ما يطغاش على النص في اللغات LTR */}
+            <div className="absolute inset-0 bg-gradient-to-b from-white/90 via-white/75 via-55% to-transparent sm:hidden rtl:hidden dark:from-[#0a1f1d]/95 dark:via-[#0a1f1d]/80 dark:to-transparent" />
+          </div>
 
-          <div className="relative z-10 w-full px-8 sm:px-12 lg:px-20 xl:px-24 pt-20 pb-32">
-            <div className="flex flex-col items-start gap-6 max-w-2xl">
-              
+          <div
+            ref={heroAreaRef}
+            className="relative z-10 min-h-0 w-full flex-1 overflow-hidden px-6 py-4 rtl:pt-10 rtl:sm:pt-20 sm:flex-none sm:overflow-visible sm:px-12 sm:pt-20 sm:pb-32 lg:px-20 xl:px-24"
+          >
+            {/* text-start / items-start: شمال في الإنجليزي وباقي اللغات LTR، ويمين في العربي تلقائيًا */}
+            <div
+              ref={heroContentRef}
+              className="flex w-full max-w-2xl flex-col items-start gap-4 text-start sm:gap-6 sm:text-left"
+            >
               <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-1.5 text-xs font-bold tracking-wider text-emerald-600 uppercase backdrop-blur-sm dark:text-emerald-400">
                 <GraduationCap className="size-4" />
                 <span>{t.hero.eyebrow || "AI-Powered Learning"}</span>
               </div>
 
-              <h1 className="text-4xl font-extrabold tracking-tight text-[#0a1f1d] sm:text-5xl lg:text-6xl dark:text-white">
+              <h1 className="text-[length:calc(2.25rem*var(--hs,1))] leading-[1.15] font-extrabold tracking-tight text-[#0a1f1d] sm:text-5xl sm:leading-none lg:text-6xl dark:text-white">
                 {t.hero.headlineStart || "Elevate Understanding"} <br />
-                <span className="text-emerald-500">{t.hero.headlineHighlight || "with Learnix"}</span>
+                <span className="text-emerald-500">
+                  {t.hero.headlineHighlight || "with Learnix"}
+                </span>
               </h1>
 
-              <p className="max-w-lg text-lg text-gray-700 sm:text-xl dark:text-gray-300">
+              <p className="max-w-lg text-[length:calc(1.125rem*var(--hs,1))] leading-relaxed text-gray-700 sm:text-xl sm:leading-7 dark:text-gray-300">
                 {t.hero.description || "Smart courses. Better learning."}
               </p>
 
-              <div className="flex flex-wrap items-center gap-4 pt-4">
+              <div className="flex flex-wrap items-center justify-start gap-4 pt-4">
                 <Link
                   href="/signup"
                   className="inline-flex h-12 items-center justify-center rounded-full bg-emerald-500 px-8 text-sm font-bold text-white transition-all hover:bg-emerald-600 hover:shadow-lg dark:bg-emerald-400 dark:text-[#0a1f1d] dark:hover:bg-emerald-300"
                 >
                   {t.hero.primaryCta || "Get Started"}
-                  <ArrowRight className="ml-2 size-4 rtl:ml-0 rtl:mr-2 rtl:rotate-180" />
+                  <ArrowRight className="ms-2 size-4 rtl:rotate-180" />
                 </Link>
-                
+
                 {/* زرار Explore Features */}
-                <Link 
+                <Link
                   href="#features"
                   className="group inline-flex h-12 items-center justify-center rounded-full px-6 text-sm font-semibold text-[#0a1f1d] transition-colors hover:text-emerald-500 dark:text-white dark:hover:text-emerald-400"
                 >
-                  <span className="flex size-10 items-center justify-center rounded-full border border-emerald-500 text-emerald-500 mr-3 rtl:ml-3 rtl:mr-0 group-hover:bg-emerald-500/10 dark:border-emerald-400 dark:text-emerald-400">
-                    <Play className="size-4 fill-current ml-0.5 rtl:mr-0.5" />
+                  <span className="me-3 flex size-10 items-center justify-center rounded-full border border-emerald-500 text-emerald-500 group-hover:bg-emerald-500/10 dark:border-emerald-400 dark:text-emerald-400">
+                    <Play className="ms-0.5 size-4 fill-current rtl:ms-0 rtl:me-0.5" />
                   </span>
                   {t.hero.secondaryCta || "Watch Demo"}
                 </Link>
@@ -238,11 +294,14 @@ export function LandingPageContent() {
             </div>
           </div>
 
-          <div className="absolute bottom-8 left-0 right-0 z-20 px-4">
+          <div className="relative z-20 w-full px-4 pb-4 sm:absolute sm:right-0 sm:bottom-8 sm:left-0 sm:w-auto sm:pb-0">
             <div className="mx-auto max-w-6xl">
-              <div className="grid grid-cols-2 gap-4 rounded-3xl border border-gray-200 bg-white/90 p-4 backdrop-blur-md md:grid-cols-4 shadow-xl dark:border-white/10 dark:bg-[#12352D]/80 dark:shadow-2xl">
+              <div className="grid grid-cols-2 gap-4 rounded-3xl border border-gray-200 bg-white/90 p-4 shadow-xl backdrop-blur-md md:grid-cols-4 dark:border-white/10 dark:bg-[#12352D]/80 dark:shadow-2xl">
                 {features.map((feature, idx) => (
-                  <div key={idx} className="flex items-center justify-center gap-3 py-3 text-sm font-medium text-gray-700 border-r border-gray-200 last:border-0 rtl:border-l rtl:border-r-0 dark:text-gray-200 dark:border-white/5">
+                  <div
+                    key={idx}
+                    className="flex items-center justify-center gap-3 border-r border-gray-200 py-3 text-sm font-medium text-gray-700 last:border-0 rtl:border-r-0 rtl:border-l dark:border-white/5 dark:text-gray-200"
+                  >
                     <div className="flex size-10 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-500 dark:bg-emerald-400/10 dark:text-emerald-400">
                       <feature.icon className="size-5" />
                     </div>
@@ -306,7 +365,7 @@ export function LandingPageContent() {
                 return (
                   <Card
                     key={pillar.id}
-                    className="border border-emerald-500/20 bg-white/5 text-[#FAF9F4] transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-500/60 hover:bg-white/10 hover:shadow-lg backdrop-blur-sm"
+                    className="border border-emerald-500/20 bg-white/5 text-[#FAF9F4] backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-500/60 hover:bg-white/10 hover:shadow-lg"
                   >
                     <CardHeader className="gap-3">
                       <span className="inline-flex size-10 items-center justify-center rounded-lg border border-emerald-500/40 bg-emerald-500/15 text-emerald-500 dark:bg-[#0a1f1d]">
@@ -328,7 +387,7 @@ export function LandingPageContent() {
           </div>
         </section>
 
-        {/* 3. FEATURES SECTION (تعديل اللايت مود) */}
+        {/* 3. FEATURES SECTION */}
         <section
           id="features"
           aria-labelledby="features-heading"
@@ -358,12 +417,12 @@ export function LandingPageContent() {
                 return (
                   <Card
                     key={feature.id}
-                    className="group relative overflow-hidden border border-gray-200 bg-white text-[#0a1f1d] shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-emerald-500/60 hover:shadow-md dark:border-emerald-500/30 dark:bg-gradient-to-br dark:from-[#12352D]/90 dark:to-[#0a1f1d] dark:text-[#FAF9F4] dark:hover:border-emerald-400/60 dark:hover:shadow-[0_0_20px_rgba(16,185,129,0.15)] dark:backdrop-blur-md"
+                    className="group relative overflow-hidden border border-gray-200 bg-white text-[#0a1f1d] shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-emerald-500/60 hover:shadow-md dark:border-emerald-500/30 dark:bg-gradient-to-br dark:from-[#12352D]/90 dark:to-[#0a1f1d] dark:text-[#FAF9F4] dark:backdrop-blur-md dark:hover:border-emerald-400/60 dark:hover:shadow-[0_0_20px_rgba(16,185,129,0.15)]"
                   >
                     {/* إضاءة خلفية (تظهر بس في الدارك مود) */}
-                    <div className="absolute -right-10 -top-10 hidden size-32 rounded-full bg-emerald-500/10 blur-2xl transition-all duration-300 group-hover:bg-emerald-400/20 dark:block" />
-                    
-                    <CardHeader className="gap-3 relative z-10">
+                    <div className="absolute -top-10 -right-10 hidden size-32 rounded-full bg-emerald-500/10 blur-2xl transition-all duration-300 group-hover:bg-emerald-400/20 dark:block" />
+
+                    <CardHeader className="relative z-10 gap-3">
                       <div className="flex items-center justify-between">
                         {/* الأيقونة: في اللايت مود خلفيتها خفيفة جداً وفي الدارك مود متدرجة */}
                         <span className="inline-flex size-11 items-center justify-center rounded-xl border border-emerald-500/20 bg-emerald-50 text-emerald-600 shadow-sm transition-transform duration-300 group-hover:scale-110 dark:border-emerald-400/30 dark:bg-gradient-to-br dark:from-emerald-500/20 dark:to-emerald-500/5 dark:text-emerald-400 dark:shadow-inner">
@@ -433,7 +492,7 @@ export function LandingPageContent() {
               <EmptyState
                 icon={BookOpen}
                 title={t.coursesPreview.emptyTitle}
-                className="border-gray-200 bg-white text-[#0a1f1d] [&_h2]:!text-[#0a1f1d] dark:border-[#1A453B] dark:bg-[#12352D]/60 dark:text-[#FAF9F4] dark:[&_h2]:!text-[#FAF9F4]"
+                className="border-gray-200 bg-white text-[#0a1f1d] dark:border-[#1A453B] dark:bg-[#12352D]/60 dark:text-[#FAF9F4] [&_h2]:!text-[#0a1f1d] dark:[&_h2]:!text-[#FAF9F4]"
                 description={
                   <div className="space-y-2 text-gray-600 dark:text-[#7A9993]">
                     <p>{t.coursesPreview.emptyDescription}</p>
@@ -593,7 +652,7 @@ export function LandingPageContent() {
                 return (
                   <Card
                     key={adv.id}
-                    className="border border-emerald-500/20 bg-white/5 text-[#FAF9F4] transition-all duration-200 hover:border-emerald-500/60 hover:bg-white/10 hover:shadow-sm backdrop-blur-sm"
+                    className="border border-emerald-500/20 bg-white/5 text-[#FAF9F4] backdrop-blur-sm transition-all duration-200 hover:border-emerald-500/60 hover:bg-white/10 hover:shadow-sm"
                   >
                     <CardHeader className="flex-row items-start gap-3.5 space-y-0">
                       <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-emerald-500/40 bg-emerald-500/15 text-emerald-500 dark:bg-[#0a1f1d]">

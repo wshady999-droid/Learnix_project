@@ -87,7 +87,8 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { ROLE_NAV_BLUEPRINTS } from "@/config/navigation";
+import { getRoleNavBlueprints } from "@/config/navigation";
+import { useLocale } from "@/components/i18n/locale-provider";
 import type { UserRole } from "@/types/navigation";
 
 const BRAND_SWATCHES = [
@@ -205,7 +206,9 @@ const courseDraftSchema = z.object({
 type CourseDraftValues = z.infer<typeof courseDraftSchema>;
 
 export function FoundationShowcase() {
+  const { locale } = useLocale();
   const [selectedRole, setSelectedRole] = useState<UserRole>("student");
+  const roleBlueprints = getRoleNavBlueprints(locale);
   const [feedbackTab, setFeedbackTab] = useState<"empty" | "loading" | "error">("empty");
 
   const form = useForm<CourseDraftValues>({
@@ -762,7 +765,7 @@ export function FoundationShowcase() {
                 </div>
 
                 <div className="rounded-xl border bg-muted/40 p-3.5">
-                  {ROLE_NAV_BLUEPRINTS[selectedRole].map((section) => (
+                  {roleBlueprints[selectedRole].map((section) => (
                     <div key={section.id} className="space-y-2">
                       <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                         {section.title} ({selectedRole})

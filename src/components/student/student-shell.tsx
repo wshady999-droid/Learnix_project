@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { ThemeSwitcher } from "@/components/theme/theme-switcher";
 import {
   BarChart3,
   Bell,
@@ -79,7 +80,7 @@ export function StudentShell({
           },
           {
             id: "student-courses",
-            label: "Explore Courses",
+            label: studentT.nav.exploreCourses,
             href: "/student/courses",
             icon: BookOpen,
             exact: true,
@@ -95,14 +96,14 @@ export function StudentShell({
           },
           {
             id: "student-meetings",
-            label: "Online Meetings",
+            label: studentT.nav.meetings,
             href: "/student/meetings",
             icon: Video,
             mobilePrimary: true,
           },
           {
             id: "student-assignments",
-            label: "Assignments",
+            label: studentT.nav.assignments,
             href: "/student/assignments",
             icon: FileText,
           },
@@ -121,7 +122,7 @@ export function StudentShell({
         items: [
           {
             id: "student-messages",
-            label: "Messages",
+            label: studentT.nav.messages,
             href: "/messages",
             icon: MessageSquare,
           },
@@ -148,11 +149,11 @@ export function StudentShell({
       },
       {
         id: "student-account",
-        title: "ACCOUNT",
+        title: studentT.nav.groupAccount,
         items: [
           {
             id: "student-notifications",
-            label: "Notifications",
+            label: studentT.nav.notifications,
             href: "/notifications",
             icon: Bell,
           },
@@ -196,7 +197,7 @@ export function StudentShell({
             sections={sections}
             title={`${studentT.overview.welcomePrefix} ${studentName}`}
             actions={
-              <div className="flex items-center gap-2">
+              <div className="hidden md:flex items-center gap-2">
                 <GlobalSearchTrigger />
                 <NotificationBell />
                 <LanguageSelector />
@@ -255,6 +256,64 @@ export function StudentShell({
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
+              </div>
+            }
+            mobileActions={
+              <div className="flex items-center gap-2 md:hidden">
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="sm" className="h-8 w-8 gap-0 bg-white/60 backdrop-blur-md dark:bg-black/40">
+                      {studentAvatarUrl ? (
+                        <img
+                          src={studentAvatarUrl}
+                          alt={studentName}
+                          className="size-5 rounded-full object-cover"
+                        />
+                      ) : (
+                        <GraduationCap
+                          className="size-4 text-emerald-600 dark:text-gold-foreground"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-56">
+                    <DropdownMenuLabel className="space-y-0.5">
+                      <p className="truncate text-xs font-semibold text-foreground">
+                        {studentName}
+                      </p>
+                      <p className="truncate font-mono text-[11px] text-muted-foreground">
+                        {studentEmail}
+                      </p>
+                    </DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem asChild>
+                      <Link href="/student/profile">
+                        <User className="size-4" aria-hidden="true" />
+                        <span>{studentT.nav.profile}</span>
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link href="/profile">
+                        <Settings className="size-4" aria-hidden="true" />
+                        <span>{authT.common.profileSettingsLink}</span>
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      variant="destructive"
+                      disabled={signingOut}
+                      onClick={handleSignOut}
+                    >
+                      <LogOut className="size-4" aria-hidden="true" />
+                      <span>{signingOut ? authT.common.signingOut : authT.common.signOut}</span>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                <ThemeSwitcher />
+                <LanguageSelector />
+                <NotificationBell />
+                <GlobalSearchTrigger />
               </div>
             }
           />

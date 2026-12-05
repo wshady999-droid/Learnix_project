@@ -120,14 +120,14 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
             {t.nav.overview}
           </h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            Track your enrolled courses, upcoming assignments, quizzes, grades, and instructor messages.
+            {t.overview.heroDescription}
           </p>
         </div>
 
         <Button asChild variant="gold" size="sm">
           <Link href="/student/courses">
             <Compass className="size-4" />
-            <span>Explore Courses</span>
+            <span>{t.nav.exploreCourses}</span>
           </Link>
         </Button>
       </div>
@@ -186,7 +186,7 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
               <Link href="/student/my-learning">{t.nav.courses}</Link>
             </Button>
             <Button asChild variant="gold" size="sm">
-              <Link href="/student/courses">Explore Courses</Link>
+              <Link href="/student/courses">{t.nav.exploreCourses}</Link>
             </Button>
           </div>
         </CardHeader>
@@ -198,7 +198,7 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
               description={t.common.noRecordsDescription}
               actions={
                 <Button asChild variant="gold" size="sm">
-                  <Link href="/student/courses">Explore Courses</Link>
+                  <Link href="/student/courses">{t.nav.exploreCourses}</Link>
                 </Button>
               }
             />
@@ -391,19 +391,19 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
             <CardTitle className="text-base">
               {t.overview.upcomingExamsTitle}
             </CardTitle>
-            <Link
-              href="/student/exams"
-              className="text-xs font-semibold text-[#C99A22] hover:underline"
-            >
-              View All
-            </Link>
+              <Link
+                href="/student/exams"
+                className="text-xs font-semibold text-[#C99A22] hover:underline"
+              >
+                {t.overview.viewAll}
+              </Link>
           </CardHeader>
           <CardContent className="pt-4">
             {data.upcomingExams.length === 0 ? (
               <EmptyState
                 icon={ClipboardCheck}
-                title="No quizzes"
-                description="Published quizzes will appear here."
+                title={t.overview.upcomingExamsEmptyTitle}
+                description={t.overview.upcomingExamsEmptyDescription}
               />
             ) : (
               <div className="space-y-2.5">
@@ -439,19 +439,19 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
             <CardTitle className="text-base">
               {t.overview.upcomingAssignmentsTitle}
             </CardTitle>
-            <Link
-              href="/student/assignments"
-              className="text-xs font-semibold text-[#C99A22] hover:underline"
-            >
-              Open
-            </Link>
+              <Link
+                href="/student/assignments"
+                className="text-xs font-semibold text-[#C99A22] hover:underline"
+              >
+                {t.common.open}
+              </Link>
           </CardHeader>
           <CardContent className="pt-4">
             {data.upcomingAssignments.length === 0 ? (
               <EmptyState
                 icon={FileText}
-                title="No assignments"
-                description="Published course assignments will appear here."
+                title={t.overview.upcomingAssignmentsEmptyTitle}
+                description={t.overview.upcomingAssignmentsEmptyDescription}
               />
             ) : (
               <div className="space-y-2.5">
@@ -495,15 +495,15 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
               href="/student/performance"
               className="text-xs font-semibold text-[#C99A22] hover:underline"
             >
-              Analytics
+              {t.overview.analyticsLink}
             </Link>
           </CardHeader>
           <CardContent className="pt-4">
             {data.recentGrades.length === 0 ? (
               <EmptyState
                 icon={Award}
-                title="No grades yet"
-                description="Published quiz and assignment grades appear here."
+                title={t.overview.recentGradesEmptyTitle}
+                description={t.overview.recentGradesEmptyDescription}
               />
             ) : (
               <div className="space-y-2.5">
@@ -543,20 +543,22 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
 
         <Card className={DARK_GLASS_CARD}>
           <CardHeader className="flex flex-row items-center justify-between border-b border-border pb-3">
-            <CardTitle className="text-base">Recent Teacher Messages</CardTitle>
+            <CardTitle className="text-base">
+              {t.overview.recentMessagesTitle}
+            </CardTitle>
             <Link
               href="/messages"
               className="text-xs font-semibold text-[#C99A22] hover:underline"
             >
-              Chat
+              {t.overview.messagesLink}
             </Link>
           </CardHeader>
           <CardContent className="pt-4">
             {data.recentTeacherMessages.length === 0 ? (
               <EmptyState
                 icon={MessageSquare}
-                title="No messages yet"
-                description="Messages from your instructors appear here."
+                title={t.overview.recentMessagesEmptyTitle}
+                description={t.overview.recentMessagesEmptyDescription}
               />
             ) : (
               <div className="space-y-2.5">

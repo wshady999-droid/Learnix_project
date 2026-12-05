@@ -31,6 +31,11 @@ import {
   sharedMarkNotificationReadAction,
   sharedUpdateNotificationPreferencesAction,
 } from "@/services/shared/actions";
+import {
+  getNotificationStrings,
+  translateNotificationType,
+} from "@/i18n/notification-translations";
+import { useLocale } from "@/components/i18n/locale-provider";
 import type {
   NotificationPreferencesMap,
   SharedNotificationItem,
@@ -59,6 +64,8 @@ export function NotificationsCenterClient({
   items,
 }: NotificationsCenterClientProps) {
   const router = useRouter();
+  const { locale } = useLocale();
+  const notifT = getNotificationStrings(locale);
   const [isPending, startTransition] = useTransition();
   const [filter, setFilter] = useState<"all" | "unread">("all");
   const [prefs, setPrefs] =
@@ -198,10 +205,10 @@ export function NotificationsCenterClient({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Notifications & Alert Preferences
+            {notifT.pageTitle.split(" | ")[0]}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Realtime alerts for assignments, quizzes, grades, messages, and course updates.
+            {notifT.pageDescription}
           </p>
         </div>
 
@@ -211,14 +218,14 @@ export function NotificationsCenterClient({
             size="sm"
             onClick={() => setFilter("all")}
           >
-            All ({items.length})
+            {notifT.filterAll} ({items.length})
           </Button>
           <Button
             variant={filter === "unread" ? "gold" : "outline"}
             size="sm"
             onClick={() => setFilter("unread")}
           >
-            Unread ({unreadCount})
+            {notifT.filterUnread} ({unreadCount})
           </Button>
           {unreadCount > 0 && (
             <Button
@@ -229,7 +236,7 @@ export function NotificationsCenterClient({
               className="border-border bg-card hover:bg-card"
             >
               <CheckCheck className="mr-1.5 size-4" />
-              Mark All Read
+              {notifT.markAllRead}
             </Button>
           )}
           {items.length > 0 && (
@@ -241,7 +248,7 @@ export function NotificationsCenterClient({
               className="border-destructive/35 bg-destructive/10 text-destructive hover:bg-destructive/20"
             >
               <Trash2 className="mr-1.5 size-4" />
-              Delete All
+              {notifT.deleteAll}
             </Button>
           )}
         </div>
@@ -252,11 +259,10 @@ export function NotificationsCenterClient({
           <CardHeader className="border-b border-border">
             <CardTitle className="flex items-center gap-2 text-base">
               <Bell className="size-4 text-[#C99A22]" />
-              <span>Notification History</span>
+              <span>{notifT.sectionTitle}</span>
             </CardTitle>
             <CardDescription>
-              Notifications remain in your history until you explicitly delete
-              them.
+              {notifT.sectionDescription}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 pt-4">
@@ -265,10 +271,10 @@ export function NotificationsCenterClient({
                 icon={Bell}
                 title={
                   filter === "unread"
-                    ? "You're all caught up!"
-                    : "No notifications yet"
+                    ? notifT.emptyCaughtUp
+                    : notifT.emptyNone
                 }
-                description="New assignments, quizzes, grades, and messages will appear here in real time."
+                description={notifT.emptyDescription}
               />
             ) : (
               visibleItems.map((item) => (
@@ -282,7 +288,9 @@ export function NotificationsCenterClient({
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant={item.isRead ? "outline" : "gold"}>
-                        {item.isAnnouncement ? "Announcement" : item.category}
+                        {item.isAnnouncement
+                          ? notifT.announcementLabel
+                          : translateNotificationType(locale, item.category)}
                       </Badge>
                       <span className="font-mono text-[11px] text-muted-foreground">
                         {item.createdAt.slice(0, 16).replace("T", " ")}
@@ -305,7 +313,7 @@ export function NotificationsCenterClient({
                         className="border-border bg-card hover:bg-card"
                       >
                         <Link href={item.actionUrl}>
-                          <span>Open</span>
+                          <span>{notifT.openButton}</span>
                           <ExternalLink className="ml-1 size-3.5" />
                         </Link>
                       </Button>
@@ -315,17 +323,21 @@ export function NotificationsCenterClient({
                       size="sm"
                       disabled={isPending}
                       onClick={() => handleToggleRead(item)}
-                      title={item.isRead ? "Mark as unread" : "Mark as read"}
+                      title={
+                        item.isRead
+                          ? notifT.markAsUnread
+                          : notifT.markAsRead
+                      }
                     >
                       {item.isRead ? (
                         <>
                           <Mail className="mr-1 size-3.5" />
-                          <span className="text-xs">Mark Unread</span>
+                          <span className="text-xs">{notifT.markAsUnread}</span>
                         </>
                       ) : (
                         <>
                           <MailOpen className="mr-1 size-3.5 text-[#C99A22]" />
-                          <span className="text-xs">Mark Read</span>
+                          <span className="text-xs">{notifT.markAsRead}</span>
                         </>
                       )}
                     </Button>
@@ -334,7 +346,7 @@ export function NotificationsCenterClient({
                       size="sm"
                       disabled={isPending}
                       onClick={() => handleDeleteOne(item.recipientId)}
-                      title="Delete notification"
+                      title={notifT.deleteNotification}
                       className="text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
                     >
                       <Trash2 className="size-3.5" />
@@ -351,10 +363,10 @@ export function NotificationsCenterClient({
           <CardHeader className="border-b border-border">
             <CardTitle className="flex items-center gap-2 text-base">
               <Settings2 className="size-4 text-[#C99A22]" />
-              <span>Notification Preferences</span>
+              <span>{notifT.preferencesTitle}</span>
             </CardTitle>
             <CardDescription>
-              Control which realtime academic alerts are delivered to you.
+              {notifT.preferencesDescription}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 pt-4">

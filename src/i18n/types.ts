@@ -270,4 +270,37 @@ export interface Dictionary {
     emptyLiveTitle: string;
     emptyLiveDescription: string;
   };
+  notifications?: {
+    pageTitle: string;
+    pageDescription: string;
+    sectionTitle: string;
+    sectionDescription: string;
+    emptyCaughtUp: string;
+    emptyNone: string;
+    emptyDescription: string;
+    announcementLabel: string;
+    markAllRead: string;
+    deleteAll: string;
+    markAsRead: string;
+    markAsUnread: string;
+    deleteNotification: string;
+    openButton: string;
+    filterAll: string;
+    filterUnread: string;
+    preferencesTitle: string;
+    preferencesDescription: string;
+    bellTitle: string;
+    bellMarkAllRead: string;
+    bellEmpty: string;
+    bellAllPreferences: string;
+    bellCalendar: string;
+    bellMessages: string;
+    typeGrade: string;
+    typeExam: string;
+    typeCourse: string;
+    typeAssignment: string;
+    typeSecurity: string;
+    typeAnnouncement: string;
+    typeSystem: string;
+  };
 }

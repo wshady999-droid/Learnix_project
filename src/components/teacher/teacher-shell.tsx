@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { ThemeSwitcher } from "@/components/theme/theme-switcher";
 import {
   Award,
   BarChart3,
@@ -95,7 +96,7 @@ export function TeacherShell({
           },
           {
             id: "teacher-meetings",
-            label: "Online Meetings",
+            label: teacherT.nav.meetings,
             href: "/teacher/meetings",
             icon: Video,
             mobilePrimary: true,
@@ -127,7 +128,7 @@ export function TeacherShell({
         items: [
           {
             id: "teacher-messages",
-            label: "Messages",
+            label: teacherT.nav.messages,
             href: "/messages",
             icon: MessageSquare,
           },
@@ -140,7 +141,7 @@ export function TeacherShell({
           },
           {
             id: "teacher-analytics",
-            label: "Analytics",
+            label: teacherT.nav.analytics,
             href: "/teacher/analytics",
             icon: BarChart3,
           },
@@ -152,13 +153,13 @@ export function TeacherShell({
           },
           {
             id: "teacher-notifications",
-            label: "Notifications",
+            label: teacherT.nav.notifications,
             href: "/notifications",
             icon: Bell,
           },
           {
             id: "teacher-profile",
-            label: "Profile",
+            label: teacherT.nav.profile,
             href: "/profile",
             icon: User,
           },
@@ -201,7 +202,7 @@ export function TeacherShell({
             // هنا استخدمنا الدالة عشان تطبع الجملة حسب اللغة
             title={`${getWelcomeMessage(locale)} ${teacherName}`}
             actions={
-              <div className="flex items-center gap-2">
+              <div className="hidden md:flex items-center gap-2">
                 <GlobalSearchTrigger />
                 <NotificationBell />
                 <LanguageSelector />
@@ -253,6 +254,59 @@ export function TeacherShell({
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
+              </div>
+            }
+            mobileActions={
+              <div className="flex items-center gap-2 md:hidden">
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="sm" className="h-8 w-8 gap-0 bg-white/20 backdrop-blur-md dark:bg-[#121a19]">
+                      {teacherAvatarUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={teacherAvatarUrl}
+                          alt={teacherName}
+                          className="size-5 rounded-full object-cover"
+                        />
+                      ) : (
+                        <User className="size-4 text-emerald-500" aria-hidden="true" />
+                      )}
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-56">
+                    <DropdownMenuLabel className="space-y-0.5">
+                      <p className="flex items-center gap-1.5 truncate text-xs font-semibold text-foreground">
+                        <Award className="size-3.5 text-emerald-500" />
+                        <span>{teacherName}</span>
+                      </p>
+                      <p className="truncate font-mono text-[11px] text-muted-foreground">
+                        {teacherEmail}
+                      </p>
+                    </DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem asChild>
+                      <Link href="/profile">
+                        <Settings className="size-4" aria-hidden="true" />
+                        <span>{authT.common.profileSettingsLink}</span>
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      variant="destructive"
+                      disabled={signingOut}
+                      onClick={handleSignOut}
+                    >
+                      <LogOut className="size-4" aria-hidden="true" />
+                      <span>
+                        {signingOut ? authT.common.signingOut : authT.common.signOut}
+                      </span>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                <ThemeSwitcher />
+                <LanguageSelector />
+                <NotificationBell />
+                <GlobalSearchTrigger />
               </div>
             }
           />

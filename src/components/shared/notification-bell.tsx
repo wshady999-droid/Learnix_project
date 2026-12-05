@@ -19,6 +19,8 @@ import {
   sharedDeleteNotificationAction,
   sharedMarkNotificationReadAction,
 } from "@/services/shared/actions";
+import { getNotificationStrings, translateNotificationType } from "@/i18n/notification-translations";
+import { useLocale } from "@/components/i18n/locale-provider";
 
 interface BellItem {
   recipientId: string;
@@ -32,9 +34,12 @@ interface BellItem {
 
 export function NotificationBell() {
   const router = useRouter();
+  const { locale } = useLocale();
+  const notifT = getNotificationStrings(locale);
   const [items, setItems] = useState<BellItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [isPending, startTransition] = useTransition();
+  const [deleteAllConfirm, setDeleteAllConfirm] = useState(false);
   const userIdRef = useRef<string | null>(null);
 
   const loadNotifications = useCallback(async () => {
@@ -142,6 +147,19 @@ export function NotificationBell() {
     });
   }
 
+  function handleDeleteAll() {
+    setDeleteAllConfirm(true);
+  }
+
+  function confirmDeleteAll() {
+    startTransition(async () => {
+      await sharedDeleteNotificationAction({ deleteAll: true });
+      await loadNotifications();
+      setDeleteAllConfirm(false);
+      router.refresh();
+    });
+  }
+
   function handleItemClick(item: BellItem) {
     startTransition(async () => {
       if (!item.isRead) {
@@ -177,26 +195,39 @@ export function NotificationBell() {
       <DropdownMenuContent align="end" className="w-80 p-0">
         <DropdownMenuLabel className="flex items-center justify-between px-3 py-2.5">
           <span className="text-xs font-semibold">
-            Notifications ({unreadCount} unread)
+            {notifT.bellTitle(unreadCount)}
           </span>
-          {unreadCount > 0 && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 px-2 text-[11px]"
-              disabled={isPending}
-              onClick={handleMarkAllRead}
-            >
-              <CheckCheck className="mr-1 size-3" />
-              Mark all read
-            </Button>
-          )}
+          <div className="flex items-center gap-1">
+            {unreadCount > 0 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 px-2 text-[11px]"
+                disabled={isPending || deleteAllConfirm}
+                onClick={handleMarkAllRead}
+              >
+                <CheckCheck className="mr-1 size-3" />
+                {notifT.bellMarkAllRead}
+              </Button>
+            )}
+            {items.length > 0 && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-7 px-2 text-[11px] border-destructive/35 bg-destructive/10 text-destructive hover:bg-destructive/20"
+                disabled={isPending || deleteAllConfirm}
+                onClick={handleDeleteAll}
+              >
+                {deleteAllConfirm ? notifT.deleteAllConfirm : notifT.deleteAll}
+              </Button>
+            )}
+          </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <div className="max-h-80 space-y-1 overflow-y-auto p-2">
           {items.length === 0 ? (
             <p className="py-6 text-center text-xs text-muted-foreground">
-              No notifications yet.
+              {notifT.bellEmpty}
             </p>
           ) : (
             items.map((item) => (
@@ -221,13 +252,13 @@ export function NotificationBell() {
                   <span className="truncate font-semibold">{item.title}</span>
                   <div className="flex shrink-0 items-center gap-1">
                     <Badge variant={item.isRead ? "outline" : "gold"}>
-                      {item.category}
+                      {translateNotificationType(locale, item.category)}
                     </Badge>
                     <button
                       type="button"
                       disabled={isPending}
                       onClick={(e) => handleDeleteItem(e, item.recipientId)}
-                      title="Delete notification"
+                      title={notifT.deleteNotification}
                       className="rounded p-1 text-muted-foreground transition-colors hover:bg-destructive/15 hover:text-destructive"
                     >
                       <Trash2 className="size-3" />
@@ -248,20 +279,20 @@ export function NotificationBell() {
             href="/notifications"
             className="font-semibold text-gold-foreground hover:underline"
           >
-            All & Preferences
+            {notifT.bellAllPreferences}
           </Link>
           <div className="flex items-center gap-3">
             <Link
               href="/calendar"
               className="font-medium text-muted-foreground hover:text-foreground"
             >
-              Calendar
+              {notifT.bellCalendar}
             </Link>
             <Link
               href="/messages"
               className="font-medium text-muted-foreground hover:text-foreground"
             >
-              Messages
+              {notifT.bellMessages}
             </Link>
           </div>
         </div>

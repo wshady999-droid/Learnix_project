@@ -9,7 +9,7 @@ export const en: Dictionary = {
     subtitle: "Next-Generation Intelligent Learning Platform",
   },
   common: {
-    loading: "Loadingâ€¦",
+    loading: "Loading…",
     retry: "Try again",
     save: "Save changes",
     cancel: "Cancel",
@@ -83,7 +83,7 @@ export const en: Dictionary = {
     eyebrow: "About Learnix",
     title: "A Cohesive Educational Ecosystem Built Around Deep Comprehension",
     subtitle:
-      "Learnix bridges structured curriculum authoring, rigorous assessment, and responsible AI mentorship so students don't just memorizeâ€”they master.",
+      "Learnix bridges structured curriculum authoring, rigorous assessment, and responsible AI mentorship so students don't just memorize—they master.",
     missionLabel: "Our Educational Mission",
     missionText:
       "To empower every learner and educator with transparent, structured, and intelligent tools that turn passive study into measurable conceptual mastery.",
@@ -170,11 +170,11 @@ export const en: Dictionary = {
     subtitle:
       "Courses and categories load dynamically from the Learnix database as instructors publish approved curricula.",
     allCategoriesTab: "All Categories",
-    categoriesHint: "Live database synchronization â€” zero synthetic or placeholder course records.",
+    categoriesHint: "Live database synchronization — zero synthetic or placeholder course records.",
     emptyTitle: "No published courses are available in the catalog yet",
     emptyDescription:
       "Learnix never displays fabricated courses or synthetic enrollment counts. As soon as instructors publish courses from the backend database, categories and course cards will appear here automatically.",
-    emptyBackendNote: "Status: Connected to catalog schema آ· Awaiting published course records",
+    emptyBackendNote: "Status: Connected to catalog schema · Awaiting published course records",
     emptyPrimaryCta: "Create Account for Updates",
     emptySecondaryCta: "Contact Academic Team",
   },
@@ -216,10 +216,10 @@ export const en: Dictionary = {
       aiResponsePoint1:
         "1. Core Intuition: Each comparison in a balanced tree halves the remaining search space instead of checking elements one by one.",
       aiResponsePoint2:
-        "2. Formal Relation: Halving N items repeatedly takes logâ‚‚(N) steps, shifting lookup complexity from O(N) to O(log N).",
+        "2. Formal Relation: Halving N items repeatedly takes log₂(N) steps, shifting lookup complexity from O(N) to O(log N).",
       aiResponsePoint3:
         "3. Self-Check Prompt: If a dataset grows from 1,024 to 1,048,576 items, how many additional tree comparisons are required?",
-      footerNote: "Pedagogical guardrails active آ· Encourages reasoning before revealing solutions",
+      footerNote: "Pedagogical guardrails active · Encourages reasoning before revealing solutions",
     },
   },
   whyChoose: {
@@ -277,13 +277,13 @@ export const en: Dictionary = {
     placeholderNotice:
       "Owner Configuration Pending: Replace the placeholders below with official organization contact details.",
     emailLabel: "Support Email",
-    emailPlaceholderValue: "[Placeholder â€” Official support email not yet supplied by owner]",
+    emailPlaceholderValue: "[Placeholder — Official support email not yet supplied by owner]",
     phoneLabel: "Phone / Desk",
-    phonePlaceholderValue: "[Placeholder â€” Official phone number not yet supplied by owner]",
+    phonePlaceholderValue: "[Placeholder — Official phone number not yet supplied by owner]",
     addressLabel: "Headquarters",
-    addressPlaceholderValue: "[Placeholder â€” Official physical address not yet supplied by owner]",
+    addressPlaceholderValue: "[Placeholder — Official physical address not yet supplied by owner]",
     hoursLabel: "Support Hours",
-    hoursPlaceholderValue: "[Placeholder â€” Official support schedule not yet supplied by owner]",
+    hoursPlaceholderValue: "[Placeholder — Official support schedule not yet supplied by owner]",
     form: {
       fullNameLabel: "Full Name",
       fullNamePlaceholder: "Enter your full name",
@@ -292,9 +292,9 @@ export const en: Dictionary = {
       subjectLabel: "Subject",
       subjectPlaceholder: "How can we help you?",
       messageLabel: "Message",
-      messagePlaceholder: "Write your inquiry or feedback in detailâ€¦",
+      messagePlaceholder: "Write your inquiry or feedback in detail…",
       submitButton: "Send Message",
-      submittingButton: "Sendingâ€¦",
+      submittingButton: "Sending…",
       resetButton: "Clear Form",
       successToastTitle: "Message validated and received",
       successToastDescription:
@@ -323,7 +323,7 @@ export const en: Dictionary = {
     designSystemLink: "Part 1 Design System",
     socialLabel: "Official Social Channels (Owner Placeholders)",
     socialPlaceholderToast:
-      "Social channel URL placeholder â€” official profile link will be configured by the platform owner.",
+      "Social channel URL placeholder — official profile link will be configured by the platform owner.",
     copyright: "Learnix. All rights reserved.",
   },
   authEntries: {
@@ -421,5 +421,38 @@ export const en: Dictionary = {
     noParticipants: "No participants yet",
     emptyLiveTitle: "No live meetings right now",
     emptyLiveDescription: "There are currently no meetings available to join. When a teacher starts a new meeting, it will appear here automatically.",
+  },
+  notifications: {
+    pageTitle: "Notifications | Learnix",
+    pageDescription: "Realtime academic notifications and alert preferences.",
+    sectionTitle: "Notification History",
+    sectionDescription: "Notifications remain in your history until you explicitly delete them.",
+    emptyCaughtUp: "You're all caught up!",
+    emptyNone: "No notifications yet",
+    emptyDescription: "New assignments, quizzes, grades, and messages will appear here in real time.",
+    announcementLabel: "Announcement",
+    markAllRead: "Mark All Read",
+    deleteAll: "Delete All",
+    markAsRead: "Mark as read",
+    markAsUnread: "Mark as unread",
+    deleteNotification: "Delete notification",
+    openButton: "Open",
+    filterAll: "All",
+    filterUnread: "Unread",
+    preferencesTitle: "Notification Preferences",
+    preferencesDescription: "Control which realtime academic alerts are delivered to you.",
+    bellTitle: "Notifications",
+    bellMarkAllRead: "Mark all read",
+    bellEmpty: "No notifications yet.",
+    bellAllPreferences: "All & Preferences",
+    bellCalendar: "Calendar",
+    bellMessages: "Messages",
+    typeGrade: "Grade",
+    typeExam: "Exam",
+    typeCourse: "Course",
+    typeAssignment: "Assignment",
+    typeSecurity: "Security",
+    typeAnnouncement: "Announcement",
+    typeSystem: "System",
   },
 };

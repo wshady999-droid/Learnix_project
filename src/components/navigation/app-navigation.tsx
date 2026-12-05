@@ -9,6 +9,7 @@ import { BrandLogo } from "@/components/shared/brand-logo";
 import { ThemeSwitcher } from "@/components/theme/theme-switcher";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useLocale } from "@/components/i18n/locale-provider";
 import {
   Sheet,
   SheetContent,
@@ -203,6 +204,7 @@ interface MobileNavDrawerProps {
 export function MobileNavDrawer({ sections, activeItemId, onSelectItem }: MobileNavDrawerProps) {
   const pathname = usePathname();
   const { mobileOpen, setMobileOpen } = useSidebar();
+  const { isRtl } = useLocale();
 
   const seg = pathname.split("/")[1] || "";
   const currentRole =
@@ -227,7 +229,7 @@ export function MobileNavDrawer({ sections, activeItemId, onSelectItem }: Mobile
         </Button>
       </SheetTrigger>
       <SheetContent
-        side="left"
+        side={isRtl ? "right" : "left"}
         className="w-72 bg-background/95 p-0 backdrop-blur-xl dark:bg-[#0a1f1d] dark:backdrop-blur-none"
       >
         <SheetHeader className="border-b border-border px-4 py-3.5 text-start">
@@ -335,6 +337,7 @@ interface AppTopbarProps {
   title?: string;
   subtitle?: string;
   actions?: React.ReactNode;
+  mobileActions?: React.ReactNode;
 }
 
 export function AppTopbar({
@@ -344,6 +347,7 @@ export function AppTopbar({
   title = "Learnix Foundation",
   subtitle,
   actions,
+  mobileActions,
 }: AppTopbarProps) {
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-border bg-background/90 px-4 backdrop-blur-md sm:px-6 lg:px-8 dark:bg-[#0a1f1d] dark:backdrop-blur-none">
@@ -360,11 +364,14 @@ export function AppTopbar({
             </p>
           </div>
           {subtitle ? (
-            <p className="hidden truncate text-sm text-muted-foreground sm:block">{subtitle}</p>
+            <p className="hidden sm:block truncate text-sm text-muted-foreground">
+              {subtitle}
+            </p>
           ) : null}
         </div>
+        {mobileActions}
       </div>
-      <div className="flex items-center gap-2">
+      <div className="hidden sm:flex items-center gap-2">
         {actions}
         <ThemeSwitcher />
       </div>

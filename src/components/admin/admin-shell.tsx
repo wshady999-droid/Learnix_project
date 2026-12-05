@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { ThemeSwitcher } from "@/components/theme/theme-switcher";
 import {
   BarChart3,
   Bell,
@@ -96,7 +97,7 @@ export function AdminShell({
           },
           {
             id: "admin-reviews",
-            label: "Reviews Moderation",
+            label: adminT.nav.reviews,
             href: "/admin/reviews",
             icon: MessageSquareWarning,
           },
@@ -170,7 +171,7 @@ export function AdminShell({
             sections={sections}
             title={`${getWelcomeMessage(locale)} ${adminName}`}
             actions={
-              <div className="flex items-center gap-2">
+              <div className="hidden md:flex items-center gap-2">
                 <GlobalSearchTrigger />
                 <NotificationBell />
                 <LanguageSelector />
@@ -221,6 +222,58 @@ export function AdminShell({
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
+              </div>
+            }
+            mobileActions={
+              <div className="flex items-center gap-2 md:hidden">
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="sm" className="h-8 w-8 gap-0 bg-white/20 backdrop-blur-md dark:bg-[#121a19]">
+                      {adminAvatarUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={adminAvatarUrl}
+                          alt={adminName}
+                          className="size-5 rounded-full object-cover"
+                        />
+                      ) : (
+                        <User className="size-4 text-emerald-500" aria-hidden="true" />
+                      )}
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-56">
+                    <DropdownMenuLabel className="space-y-0.5">
+                      <p className="truncate text-xs font-semibold text-foreground">
+                        {adminName}
+                      </p>
+                      <p className="truncate font-mono text-[11px] text-muted-foreground">
+                        {adminEmail}
+                      </p>
+                    </DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem asChild>
+                      <Link href="/profile">
+                        <Settings className="size-4" aria-hidden="true" />
+                        <span>{authT.common.profileSettingsLink}</span>
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      variant="destructive"
+                      disabled={signingOut}
+                      onClick={handleSignOut}
+                    >
+                      <LogOut className="size-4" aria-hidden="true" />
+                      <span>
+                        {signingOut ? authT.common.signingOut : authT.common.signOut}
+                      </span>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                <ThemeSwitcher />
+                <LanguageSelector />
+                <NotificationBell />
+                <GlobalSearchTrigger />
               </div>
             }
           />
