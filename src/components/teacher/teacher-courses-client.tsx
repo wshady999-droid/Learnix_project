@@ -1196,7 +1196,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                         )}
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <Button
                           variant="ghost"
                           size="sm"
@@ -1205,6 +1205,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                           onClick={() =>
                             handleReorderChapter(chapter.id, "up")
                           }
+                          className="min-h-[44px] min-w-[44px]"
                         >
                           <ArrowUp className="size-3.5" />
                         </Button>
@@ -1218,6 +1219,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                           onClick={() =>
                             handleReorderChapter(chapter.id, "down")
                           }
+                          className="min-h-[44px] min-w-[44px]"
                         >
                           <ArrowDown className="size-3.5" />
                         </Button>
@@ -1233,6 +1235,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                           variant="ghost"
                           size="sm"
                           onClick={() => openEditChapterModal(chapter)}
+                          className="min-h-[44px] min-w-[44px]"
                         >
                           <Edit3 className="size-3.5" />
                         </Button>
@@ -1241,6 +1244,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                           size="sm"
                           disabled={isPending}
                           onClick={() => handleDeleteChapter(chapter.id)}
+                          className="min-h-[44px] min-w-[44px]"
                         >
                           <Trash2 className="size-3.5 text-destructive" />
                         </Button>
@@ -1318,7 +1322,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                               </div>
                             </div>
 
-                            <div className="flex items-center gap-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
                               {(lesson.video_storage_path ||
                                 lesson.attachment_storage_path) && (
                                 <Button
@@ -1363,6 +1367,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                                     "up",
                                   )
                                 }
+                                className="min-h-[44px] min-w-[44px]"
                               >
                                 <ArrowUp className="size-3.5" />
                               </Button>
@@ -1381,6 +1386,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                                     "down",
                                   )
                                 }
+                                className="min-h-[44px] min-w-[44px]"
                               >
                                 <ArrowDown className="size-3.5" />
                               </Button>
@@ -1396,6 +1402,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                                 onClick={() =>
                                   handleToggleLessonPublished(lesson)
                                 }
+                                className="min-h-[44px] min-w-[44px]"
                               >
                                 {lesson.is_published ? (
                                   <Eye className="size-3.5 text-emerald-500" />
@@ -1407,6 +1414,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => openEditLessonModal(lesson)}
+                                className="min-h-[44px] min-w-[44px]"
                               >
                                 <Edit3 className="size-3.5" />
                               </Button>
@@ -1415,6 +1423,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                                 size="sm"
                                 disabled={isPending}
                                 onClick={() => handleDeleteLesson(lesson.id)}
+                                className="min-h-[44px] min-w-[44px]"
                               >
                                 <Trash2 className="size-3.5 text-destructive" />
                               </Button>

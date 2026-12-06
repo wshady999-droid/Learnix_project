@@ -1063,7 +1063,7 @@ export function StudentAiAssistantClient({
                 {selectedCourse ? "Grounded Course RAG" : "Personal AI Tutor"}
               </Badge>
             </div>
-            <p className="truncate text-xs text-muted-foreground">
+            <p className="mt-0.5 text-xs text-muted-foreground break-words">
               {selectedCourse
                 ? `${selectedCourse.code} — ${selectedCourse.title}`
                 : "General AI Assistant • Multimodal Text, Documents, Images & Voice"}
@@ -1202,7 +1202,7 @@ export function StudentAiAssistantClient({
       )}
 
       {/* B & C. Main Scrollable Chat Viewport */}
-      <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6">
+      <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6 pb-20">
         <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col">
           {localTurns.length === 0 ? (
             /* B. Welcome Screen */
@@ -1455,7 +1455,7 @@ export function StudentAiAssistantClient({
       </div>
 
       {/* D. Bottom Chat Input Area */}
-      <div className="shrink-0 border-t border-border bg-muted/60 px-4 py-3 backdrop-blur-xl sm:px-6">
+      <div className="shrink-0 border-t border-border bg-muted/60 px-4 py-3 backdrop-blur-xl sm:px-6 pb-safe pb-[env(safe-area-inset-bottom)]">
         <div className="mx-auto w-full max-w-3xl space-y-2.5">
           {errorBanner && (
             <div className="flex items-center justify-between gap-2 rounded-xl border border-destructive/50 bg-destructive/15 px-3.5 py-2 text-xs text-destructive">
@@ -1560,8 +1560,8 @@ export function StudentAiAssistantClient({
                     </div>
                   )}
 
-                  <div className="min-w-0 max-w-48 space-y-1">
-                    <p className="truncate font-medium text-foreground">
+                  <div className="min-w-0 max-w-56 space-y-1 break-words">
+                    <p className="font-medium text-foreground break-words">
                       {att.fileName}
                     </p>
                     <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
@@ -1627,26 +1627,26 @@ export function StudentAiAssistantClient({
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={recordingState === "sending"}
-                    onClick={handleCancelRecording}
-                    className="h-8 gap-1.5 rounded-xl border-destructive/50 bg-muted/60 text-destructive hover:bg-destructive/15"
-                  >
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={recordingState === "sending"}
+                        onClick={handleCancelRecording}
+                        className="h-11 gap-1.5 rounded-xl border-destructive/50 bg-muted/60 text-destructive hover:bg-destructive/15 min-w-[44px]"
+                      >
                     <X className="size-3.5" />
                     <span>Cancel</span>
                   </Button>
 
-                  <Button
-                    type="button"
-                    variant="gold"
-                    size="sm"
-                    disabled={recordingState === "sending"}
-                    onClick={() => void handleSendWhileRecording()}
-                    className="h-8 gap-1.5 rounded-xl px-3.5"
-                  >
+                      <Button
+                        type="button"
+                        variant="gold"
+                        size="sm"
+                        disabled={recordingState === "sending"}
+                        onClick={() => void handleSendWhileRecording()}
+                        className="h-11 gap-1.5 rounded-xl px-3.5 min-w-[44px]"
+                      >
                     {recordingState === "sending" ? (
                       <Loader2 className="size-3.5 animate-spin" />
                     ) : (
@@ -1699,7 +1699,7 @@ export function StudentAiAssistantClient({
                         size="sm"
                         disabled={sending || history.hasActiveOfficialExam}
                         className={cn(
-                          "h-8 gap-1.5 rounded-xl px-2.5 text-xs",
+                          "h-11 gap-1.5 rounded-xl px-3 text-xs min-w-[44px]",
                           DARK_GLASS_PILL,
                         )}
                         aria-label="Attach files"
@@ -1765,7 +1765,7 @@ export function StudentAiAssistantClient({
                         size="sm"
                         disabled={sending}
                         className={cn(
-                          "h-8 max-w-52 gap-1.5 rounded-xl px-2.5 text-xs sm:max-w-64",
+                          "h-11 max-w-52 gap-1.5 rounded-xl px-3 text-xs sm:max-w-64 min-w-[44px]",
                           DARK_GLASS_PILL,
                         )}
                       >
@@ -1824,11 +1824,11 @@ export function StudentAiAssistantClient({
                     title="Record voice message"
                     aria-label="Record voice message"
                     className={cn(
-                      "h-8 gap-1.5 rounded-xl px-2.5 text-xs",
+                      "h-11 gap-1.5 rounded-xl px-3 text-xs min-w-[44px]",
                       DARK_GLASS_PILL,
                     )}
                   >
-                    <Mic className="size-3.5 text-gold-foreground" />
+                    <Mic className="size-4 text-gold-foreground" />
                     <span className="hidden sm:inline">Voice</span>
                   </Button>
 
@@ -1842,7 +1842,7 @@ export function StudentAiAssistantClient({
                       history.hasActiveOfficialExam
                     }
                     onClick={() => void submitChatTurn()}
-                    className="h-8 rounded-xl px-3.5"
+                    className="h-11 rounded-xl px-4 min-w-[44px]"
                   >
                     {sending ? (
                       <Loader2 className="size-4 animate-spin" />

@@ -1515,14 +1515,14 @@ export function TeacherAiAssistantClient({
                   type="button"
                   onClick={() => toggleMaterial(les.id)}
                   className={cn(
-                    "rounded-full border px-2.5 py-0.5 text-[11px] transition-colors",
+                    "rounded-lg border px-2.5 py-0.5 text-[11px] transition-colors break-words whitespace-normal max-w-[200px]",
                     active
                       ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-300"
                       : "border-border bg-card text-muted-foreground hover:border-emerald-400/35 hover:text-foreground",
                   )}
                 >
-                  <BookOpen className="mr-1 inline size-2.5" />
-                  {les.title}
+                  <BookOpen className="mr-1 inline size-2.5 shrink-0" />
+                  <span className="truncate block max-w-[160px]">{les.title}</span>
                 </button>
               );
             })}
@@ -1537,14 +1537,14 @@ export function TeacherAiAssistantClient({
                   type="button"
                   onClick={() => toggleMaterial(key)}
                   className={cn(
-                    "rounded-full border px-2.5 py-0.5 text-[11px] transition-colors",
+                    "rounded-lg border px-2.5 py-0.5 text-[11px] transition-colors break-words whitespace-normal max-w-[200px]",
                     active
                       ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-300"
                       : "border-border bg-card text-muted-foreground hover:border-emerald-400/35 hover:text-foreground",
                   )}
                 >
-                  <FileText className="mr-1 inline size-2.5" />
-                  {docName}
+                  <FileText className="mr-1 inline size-2.5 shrink-0" />
+                  <span className="truncate block max-w-[160px]">{docName}</span>
                 </button>
               );
             })}

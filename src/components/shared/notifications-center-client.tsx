@@ -212,11 +212,12 @@ export function NotificationsCenterClient({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant={filter === "all" ? "gold" : "outline"}
             size="sm"
             onClick={() => setFilter("all")}
+            className="min-h-[44px]"
           >
             {notifT.filterAll} ({items.length})
           </Button>
@@ -224,6 +225,7 @@ export function NotificationsCenterClient({
             variant={filter === "unread" ? "gold" : "outline"}
             size="sm"
             onClick={() => setFilter("unread")}
+            className="min-h-[44px]"
           >
             {notifT.filterUnread} ({unreadCount})
           </Button>
@@ -233,7 +235,7 @@ export function NotificationsCenterClient({
               size="sm"
               disabled={isPending}
               onClick={handleMarkAllRead}
-              className="border-border bg-card hover:bg-card"
+              className="border-border bg-card hover:bg-card min-h-[44px]"
             >
               <CheckCheck className="mr-1.5 size-4" />
               {notifT.markAllRead}
@@ -245,7 +247,7 @@ export function NotificationsCenterClient({
               size="sm"
               disabled={isPending}
               onClick={handleDeleteAll}
-              className="border-destructive/35 bg-destructive/10 text-destructive hover:bg-destructive/20"
+              className="border-destructive/35 bg-destructive/10 text-destructive hover:bg-destructive/20 min-h-[44px]"
             >
               <Trash2 className="mr-1.5 size-4" />
               {notifT.deleteAll}

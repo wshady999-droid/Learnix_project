@@ -17,8 +17,8 @@ const buttonVariants = cva(
       variant: {
         /** Primary call to action – metallic gold. Use once or twice per view. */
         gold: [
-          "bg-gold-metallic gold-sheen font-semibold text-brand-charcoal shadow-gold",
-          "[text-shadow:0_1px_0_rgb(255_255_255/0.25)]",
+          "bg-gold-metallic gold-sheen font-semibold text-white shadow-gold",
+          "[text-shadow:0_1px_0_rgb(0_0_0/0.25)]",
           "hover:[background-position:100%_50%] hover:shadow-gold-hover active:translate-y-px",
         ],
         /** High-emphasis neutral action. */
@@ -39,8 +39,8 @@ const buttonVariants = cva(
         sm: "h-8 gap-1.5 rounded-md px-3 text-xs",
         md: "h-10 px-4",
         lg: "h-11 px-6 text-base",
-        icon: "size-10",
-        "icon-sm": "size-8 rounded-md",
+        icon: "size-11",
+        "icon-sm": "size-11 rounded-md",
         "icon-lg": "size-11",
       },
       fullWidth: {

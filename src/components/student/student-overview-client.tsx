@@ -270,8 +270,8 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
       </Card>
 
       {/* 3. Progress Chart & Notifications */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        <Card className={cn(DARK_GLASS_CARD, "lg:col-span-8")}>
+      <div className="grid gap-6 lg:grid-cols-12 min-w-0">
+        <Card className={cn(DARK_GLASS_CARD, "lg:col-span-8 min-w-0")}>
           <CardHeader className="border-b border-border">
             <CardTitle className="text-base">
               {t.overview.studyChartTitle}
@@ -288,12 +288,11 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
                 description={t.common.noRecordsDescription}
               />
             ) : (
-              <div className="h-72 w-full">
+              <div className="w-full">
                 <ResponsiveContainer
                   width="100%"
-                  height="100%"
+                  height={260}
                   minWidth={0}
-                  minHeight={260}
                 >
                   <BarChart data={chartData}>
                     <CartesianGrid

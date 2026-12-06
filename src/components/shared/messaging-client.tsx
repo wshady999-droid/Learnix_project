@@ -697,7 +697,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
         : "Directory";
 
   return (
-    <div className="space-y-5">
+    <div className="flex-1 min-h-0 flex flex-col space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
@@ -722,7 +722,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
         )}
       </div>
 
-      <div className="grid h-[calc(100dvh-13.5rem)] min-h-[540px] gap-4 lg:grid-cols-12">
+      <div className="flex-1 min-h-0 grid gap-4 lg:grid-cols-12">
         <Card className={cn(TRANSLUCENT_PANEL, "lg:col-span-4")}>
           <CardHeader className="space-y-3 border-b border-border pb-3">
             <div className="flex items-center gap-1.5">

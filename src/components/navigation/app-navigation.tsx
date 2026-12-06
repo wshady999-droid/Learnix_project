@@ -308,7 +308,7 @@ export function MobileBottomNav({ sections, activeItemId, onSelectItem }: Mobile
                 onClick={() => onSelectItem?.(item)}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex w-full flex-col items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-medium transition-colors",
+                  "flex w-full min-h-[44px] flex-col items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-medium transition-colors",
                   active ? "text-gold-foreground" : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -352,8 +352,8 @@ export function AppTopbar({
   mobileActions,
 }: AppTopbarProps) {
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 bg-transparent px-4 sm:px-6 lg:px-8">
-      <div className="flex min-w-0 items-center gap-3">
+    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 bg-transparent px-4 sm:px-6 lg:px-8">
+      <div className="flex min-w-0 flex-1 items-center gap-2">
         <MobileNavDrawer
           sections={sections}
           activeItemId={activeItemId}
@@ -366,14 +366,14 @@ export function AppTopbar({
             </p>
           </div>
           {subtitle ? (
-            <p className="hidden sm:block truncate text-sm text-muted-foreground">
+            <p className="hidden sm:block text-sm text-muted-foreground break-words">
               {subtitle}
             </p>
           ) : null}
         </div>
         {mobileActions}
       </div>
-      <div className="hidden sm:flex items-center gap-2 [&_button]:!rounded-full">
+      <div className="flex items-center gap-2 [&_button]:!rounded-full">
         {actions}
         <ThemeSwitcher />
         {endActions}

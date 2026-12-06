@@ -76,9 +76,15 @@ export function TeacherOverviewClient({ data }: TeacherOverviewClientProps) {
   }));
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <Button asChild variant="gold" size="sm">
+    <div className="space-y-6 sm:space-y-8 min-w-0">
+      {/* Actions */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
+        <Button
+          asChild
+          variant="gold"
+          size="sm"
+          className="w-full sm:w-auto"
+        >
           <Link href="/teacher/courses?action=new">
             <Plus className="size-4" />
             <span>{t.courses.createCourse}</span>
@@ -88,14 +94,14 @@ export function TeacherOverviewClient({ data }: TeacherOverviewClientProps) {
           asChild
           variant="outline"
           size="sm"
-          className="bg-white/20 backdrop-blur-md dark:bg-[#121a19]"
+          className="w-full bg-white/20 backdrop-blur-md sm:w-auto dark:bg-[#121a19]"
         >
           <Link href="/teacher/exams">{t.exams.createExam}</Link>
         </Button>
       </div>
 
       {/* 4 KPI Metric Cards */}
-      <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
         {kpiCards.map((item) => {
           const Icon = item.icon;
           return (
@@ -108,16 +114,16 @@ export function TeacherOverviewClient({ data }: TeacherOverviewClientProps) {
                   : "border-border/50",
               )}
             >
-              <CardContent className="flex items-center justify-between p-3">
-                <div>
-                  <p className="text-xs font-medium text-muted-foreground transition-colors group-hover:text-foreground">
+              <CardContent className="flex items-center justify-between gap-2 p-3">
+                <div className="min-w-0">
+                  <p className="truncate text-[11px] font-medium text-muted-foreground transition-colors group-hover:text-foreground sm:text-xs">
                     {item.label}
                   </p>
-                  <p className="mt-1 text-lg font-bold text-foreground">
+                  <p className="mt-1 truncate text-base font-bold text-foreground sm:text-lg">
                     {item.value}
                   </p>
                 </div>
-                <div className="rounded-full bg-emerald-100 p-2 text-emerald-600 transition-all duration-300 group-hover:scale-110 dark:bg-emerald-900/30 dark:text-emerald-400">
+                <div className="shrink-0 rounded-full bg-emerald-100 p-2 text-emerald-600 transition-all duration-300 group-hover:scale-110 dark:bg-emerald-900/30 dark:text-emerald-400">
                   <Icon className="size-3.5" />
                 </div>
               </CardContent>
@@ -127,9 +133,9 @@ export function TeacherOverviewClient({ data }: TeacherOverviewClientProps) {
       </div>
 
       {/* Course Performance Chart + Notifications */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        <Card className="border-border/50 bg-white/30 backdrop-blur-md lg:col-span-8 dark:bg-[#121a19] dark:backdrop-blur-none">
-          <CardHeader>
+      <div className="grid gap-4 sm:gap-6 lg:grid-cols-12 min-w-0">
+        <Card className="min-w-0 border-border/50 bg-white/30 backdrop-blur-md lg:col-span-8 dark:bg-[#121a19] dark:backdrop-blur-none">
+          <CardHeader className="p-4 sm:p-6">
             <CardTitle className="text-base">
               {t.overview.performanceChartTitle}
             </CardTitle>
@@ -137,7 +143,7 @@ export function TeacherOverviewClient({ data }: TeacherOverviewClientProps) {
               {t.overview.performanceChartDescription}
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
             {chartData.length === 0 ? (
               <EmptyState
                 icon={GraduationCap}
@@ -145,55 +151,62 @@ export function TeacherOverviewClient({ data }: TeacherOverviewClientProps) {
                 description={t.common.noRecordsDescription}
               />
             ) : (
-              <div className="h-72 w-full">
+              <div className="w-full">
                 <ResponsiveContainer
                   width="100%"
-                  height="100%"
+                  height={260}
                   minWidth={0}
-                  minHeight={260}
                 >
-                  <BarChart data={chartData}>
-                    <CartesianGrid
-                      strokeDasharray="3 3"
-                      stroke="rgba(115,115,115,0.2)"
-                    />
-                    <XAxis dataKey="name" fontSize={12} />
-                    <YAxis fontSize={12} />
-                    <Tooltip cursor={{ fill: "rgba(16, 185, 129, 0.1)" }} />
-                    <Bar
-                      dataKey="students"
-                      name={t.overview.enrolledStudents}
-                      fill="#10b981"
-                      radius={[6, 6, 0, 0]}
-                    />
-                    <Bar
-                      dataKey="avgScore"
-                      name={t.overview.averagePerformance}
-                      fill="#34d399"
-                      radius={[6, 6, 0, 0]}
-                    />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            )}
+                    <BarChart
+                      data={chartData}
+                      margin={{ top: 8, right: 8, left: -16, bottom: 0 }}
+                    >
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        stroke="rgba(115,115,115,0.2)"
+                      />
+                      <XAxis
+                        dataKey="name"
+                        fontSize={11}
+                        tickMargin={6}
+                        interval={0}
+                      />
+                      <YAxis fontSize={11} width={40} />
+                      <Tooltip cursor={{ fill: "rgba(16, 185, 129, 0.1)" }} />
+                      <Bar
+                        dataKey="students"
+                        name={t.overview.enrolledStudents}
+                        fill="#10b981"
+                        radius={[6, 6, 0, 0]}
+                      />
+                      <Bar
+                        dataKey="avgScore"
+                        name={t.overview.averagePerformance}
+                        fill="#34d399"
+                        radius={[6, 6, 0, 0]}
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
           </CardContent>
         </Card>
 
-        <Card className="border-border/50 bg-white/30 backdrop-blur-md lg:col-span-4 dark:bg-[#121a19] dark:backdrop-blur-none">
-          <CardHeader className="flex flex-row items-center justify-between gap-2">
-            <div>
-              <CardTitle className="text-base">
+        <Card className="min-w-0 border-border/50 bg-white/30 backdrop-blur-md lg:col-span-4 dark:bg-[#121a19] dark:backdrop-blur-none">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 p-4 sm:p-6">
+            <div className="min-w-0">
+              <CardTitle className="truncate text-base">
                 {t.overview.notificationsSectionTitle}
               </CardTitle>
               <CardDescription>
                 {data.unreadNotificationsCount} unread alerts
               </CardDescription>
             </div>
-            <Button asChild variant="ghost" size="sm">
+            <Button asChild variant="ghost" size="sm" className="shrink-0">
               <Link href="/notifications">View All</Link>
             </Button>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
             {data.notifications.length === 0 ? (
               <EmptyState
                 icon={Bell}
@@ -208,12 +221,12 @@ export function TeacherOverviewClient({ data }: TeacherOverviewClientProps) {
                     className="rounded-lg border border-border/50 bg-white/20 p-3 text-xs backdrop-blur-md dark:bg-[#1a2624] dark:backdrop-blur-none"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-foreground">
+                      <span className="min-w-0 truncate font-semibold text-foreground">
                         {notif.title}
                       </span>
                       <Badge
                         className={cn(
-                          "px-2 py-0.5",
+                          "shrink-0 px-2 py-0.5",
                           notif.isRead
                             ? "border-border bg-transparent text-foreground"
                             : "border-transparent bg-emerald-500 text-white dark:text-white",
@@ -222,7 +235,7 @@ export function TeacherOverviewClient({ data }: TeacherOverviewClientProps) {
                         {notif.category}
                       </Badge>
                     </div>
-                    <p className="mt-1 line-clamp-2 text-muted-foreground">
+                    <p className="mt-1 line-clamp-2 break-words text-muted-foreground">
                       {notif.body}
                     </p>
                     <p className="mt-1.5 font-mono text-[11px] text-muted-foreground">
@@ -237,18 +250,20 @@ export function TeacherOverviewClient({ data }: TeacherOverviewClientProps) {
       </div>
 
       {/* Recent Student Messages, Active Quizzes, Recent Submissions */}
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="border-border/50 bg-white/30 backdrop-blur-md dark:bg-[#121a19] dark:backdrop-blur-none">
-          <CardHeader className="flex flex-row items-center justify-between gap-2">
-            <div>
-              <CardTitle className="text-base">Recent Messages</CardTitle>
+      <div className="grid gap-4 sm:gap-6 md:grid-cols-2 lg:grid-cols-3">
+        <Card className="min-w-0 border-border/50 bg-white/30 backdrop-blur-md dark:bg-[#121a19] dark:backdrop-blur-none">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 p-4 sm:p-6">
+            <div className="min-w-0">
+              <CardTitle className="truncate text-base">
+                Recent Messages
+              </CardTitle>
               <CardDescription>Latest student conversations</CardDescription>
             </div>
-            <Button asChild variant="ghost" size="sm">
+            <Button asChild variant="ghost" size="sm" className="shrink-0">
               <Link href="/messages">Open Chat</Link>
             </Button>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
             {data.recentMessages.length === 0 ? (
               <EmptyState
                 icon={MessageSquare}
@@ -263,15 +278,15 @@ export function TeacherOverviewClient({ data }: TeacherOverviewClientProps) {
                     href="/messages"
                     className="block rounded-lg border border-border/50 bg-white/20 p-3 text-xs backdrop-blur-md transition-colors hover:border-emerald-500/40 dark:bg-[#1a2624] dark:backdrop-blur-none"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-foreground">
+                    <div className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
+                      <span className="min-w-0 truncate font-semibold text-foreground">
                         {msg.senderName}
                       </span>
-                      <span className="font-mono text-[11px] text-muted-foreground">
+                      <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
                         {msg.createdAt.slice(0, 16).replace("T", " ")}
                       </span>
                     </div>
-                    <p className="mt-1 line-clamp-2 text-muted-foreground">
+                    <p className="mt-1 line-clamp-2 break-words text-muted-foreground">
                       {msg.body || "Sent an attachment"}
                     </p>
                   </Link>
@@ -281,21 +296,21 @@ export function TeacherOverviewClient({ data }: TeacherOverviewClientProps) {
           </CardContent>
         </Card>
 
-        <Card className="border-border/50 bg-white/30 backdrop-blur-md dark:bg-[#121a19] dark:backdrop-blur-none">
-          <CardHeader className="flex flex-row items-center justify-between gap-2">
-            <div>
-              <CardTitle className="text-base">
+        <Card className="min-w-0 border-border/50 bg-white/30 backdrop-blur-md dark:bg-[#121a19] dark:backdrop-blur-none">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 p-4 sm:p-6">
+            <div className="min-w-0">
+              <CardTitle className="truncate text-base">
                 {t.overview.examsSectionTitle}
               </CardTitle>
               <CardDescription>
                 {t.overview.examsSectionDescription}
               </CardDescription>
             </div>
-            <Button asChild variant="ghost" size="sm">
+            <Button asChild variant="ghost" size="sm" className="shrink-0">
               <Link href="/teacher/exams">Manage</Link>
             </Button>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
             {data.upcomingExams.length === 0 ? (
               <EmptyState
                 icon={ClipboardCheck}
@@ -307,7 +322,7 @@ export function TeacherOverviewClient({ data }: TeacherOverviewClientProps) {
                 {data.upcomingExams.slice(0, 6).map((exam) => (
                   <div
                     key={exam.id}
-                    className="flex items-center justify-between rounded-lg border border-border/50 bg-white/20 p-3 text-xs backdrop-blur-md dark:bg-[#1a2624] dark:backdrop-blur-none"
+                    className="flex items-center justify-between gap-2 rounded-lg border border-border/50 bg-white/20 p-3 text-xs backdrop-blur-md dark:bg-[#1a2624] dark:backdrop-blur-none"
                   >
                     <div className="min-w-0">
                       <p className="truncate font-semibold text-foreground">
@@ -320,7 +335,7 @@ export function TeacherOverviewClient({ data }: TeacherOverviewClientProps) {
                     </div>
                     <Badge
                       className={cn(
-                        "px-2 py-0.5",
+                        "shrink-0 px-2 py-0.5",
                         exam.status === "published"
                           ? "border-transparent bg-emerald-500 text-white dark:text-white"
                           : "border-border bg-transparent text-foreground",
@@ -335,21 +350,21 @@ export function TeacherOverviewClient({ data }: TeacherOverviewClientProps) {
           </CardContent>
         </Card>
 
-        <Card className="border-border/50 bg-white/30 backdrop-blur-md dark:bg-[#121a19] dark:backdrop-blur-none">
-          <CardHeader className="flex flex-row items-center justify-between gap-2">
-            <div>
-              <CardTitle className="text-base">
+        <Card className="min-w-0 border-border/50 bg-white/30 backdrop-blur-md md:col-span-2 lg:col-span-1 dark:bg-[#121a19] dark:backdrop-blur-none">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 p-4 sm:p-6">
+            <div className="min-w-0">
+              <CardTitle className="truncate text-base">
                 {t.overview.submissionsSectionTitle}
               </CardTitle>
               <CardDescription>
                 {data.pendingSubmissionsCount} awaiting review
               </CardDescription>
             </div>
-            <Button asChild variant="ghost" size="sm">
+            <Button asChild variant="ghost" size="sm" className="shrink-0">
               <Link href="/teacher/assignments">Grade</Link>
             </Button>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
             {data.recentSubmissions.length === 0 ? (
               <EmptyState
                 icon={FileCheck2}
@@ -361,7 +376,7 @@ export function TeacherOverviewClient({ data }: TeacherOverviewClientProps) {
                 {data.recentSubmissions.slice(0, 6).map((sub) => (
                   <div
                     key={`${sub.kind}-${sub.id}`}
-                    className="flex items-center justify-between rounded-lg border border-border/50 bg-white/20 p-3 text-xs backdrop-blur-md dark:bg-[#1a2624] dark:backdrop-blur-none"
+                    className="flex items-center justify-between gap-2 rounded-lg border border-border/50 bg-white/20 p-3 text-xs backdrop-blur-md dark:bg-[#1a2624] dark:backdrop-blur-none"
                   >
                     <div className="min-w-0">
                       <p className="truncate font-semibold text-foreground">
@@ -371,7 +386,10 @@ export function TeacherOverviewClient({ data }: TeacherOverviewClientProps) {
                         {sub.submittedAt.slice(0, 16).replace("T", " ")}
                       </p>
                     </div>
-                    <Badge variant="outline" className="bg-transparent">
+                    <Badge
+                      variant="outline"
+                      className="shrink-0 bg-transparent"
+                    >
                       {sub.scoreLabel}
                     </Badge>
                   </div>
