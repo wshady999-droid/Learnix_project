@@ -1,41 +1,28 @@
 declare module "pdf-parse-fork" {
-  interface PDFParseOptions {
-    data: Uint8Array | Buffer | ArrayBuffer;
-    version?: string;
+  interface PDFOptions {
+    pagerender?: (pageData: PDFPageProxy) => Promise<string>;
     max?: number;
+    version?: string;
   }
 
-  interface PDFPageText {
+  interface PDFResult {
+    numpages: number;
+    numrender: number;
+    info: Record<string, unknown> | null;
+    metadata: Record<string, unknown> | null;
     text: string;
-    num: number;
+    version: string;
   }
 
-  interface PDFTextResult {
-    total: number;
-    pages: PDFPageText[];
-  }
-
-  interface ScreenshotOptions {
-    partial?: number[];
-    scale?: number;
-    imageDataUrl?: boolean;
-    imageBuffer?: boolean;
-  }
-
-  interface ScreenshotResult {
-    pages: Array<{
-      pageNumber: number;
-      dataUrl?: string;
-      imageBuffer?: Buffer;
+  // Minimal PDF.js page proxy type for the pagerender callback
+  interface PDFPageProxy {
+    getTextContent(options: { normalizeWhitespace?: boolean; disableCombineTextItems?: boolean }): Promise<{
+      items: Array<{ str: string; transform: number[] }>;
     }>;
   }
 
-  class PDFParse {
-    constructor(options: PDFParseOptions);
-    getText(options?: { pageJoiner?: string }): Promise<PDFTextResult>;
-    getScreenshot(options: ScreenshotOptions): Promise<ScreenshotResult>;
-    destroy(): Promise<void>;
-  }
+  function PDF(dataBuffer: Uint8Array | Buffer | ArrayBuffer, options?: PDFOptions): Promise<PDFResult>;
 
-  export { PDFParse };
+  export default PDF;
+  export { PDFPageProxy };
 }

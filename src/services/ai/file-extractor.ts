@@ -1,8 +1,7 @@
 import "server-only";
 
 import zlib from "node:zlib";
-import { PDFParse } from "pdf-parse-fork";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import PDF, { PDFPageProxy } from "pdf-parse-fork";
 
 export type SupportedExamFileKind = "pdf" | "docx" | "pptx" | "txt" | "xlsx";
 
@@ -69,12 +68,6 @@ export interface ExamGenerationBatchPlan {
   formattedContextBlock: string;
   chunks: ContextPreservingChunk[];
 }
-
-const GROQ_CHAT_COMPLETIONS_URL = "https://api.groq.com/openai/v1/chat/completions";
-const GROQ_VISION_MODELS = [
-  "meta-llama/llama-4-scout-17b-16e-instruct",
-  "meta-llama/llama-4-maverick-17b-128e-instruct",
-] as const;
 
 const UNSUPPORTED_EXTENSIONS = new Set([
   "mp4",
@@ -1044,138 +1037,24 @@ function extractStructuredPlainText(
 /**
  * Performs Vision OCR on rendered scanned PDF page screenshots via Groq Vision
  * (through Edge Function `ocr_images` or server-only `GROQ_API_KEY`).
+ * Note: This requires a PDF parser with screenshot capability.
+ * pdf-parse-fork does not support getScreenshot, so this is a no-op.
+ * For OCR support, a separate pdf.js-based renderer would be needed.
  */
 async function performScannedPdfVisionOcr(
-  parser: PDFParse,
-  totalPages: number,
+  _parser: unknown,
+  _totalPages: number,
 ): Promise<Array<{ pageNumber: number; text: string }>> {
-  const maxPagesToOcr = Math.min(totalPages, 10);
-  const pageNums = Array.from({ length: maxPagesToOcr }, (_, i) => i + 1);
-
-  let screenshots: Array<{ pageNumber: number; dataUrl: string }> = [];
-  try {
-    const shotRes = await parser.getScreenshot({
-      partial: pageNums,
-      scale: 1.5,
-      imageDataUrl: true,
-      imageBuffer: false,
-    });
-    screenshots = shotRes.pages
-      .filter((p): p is { pageNumber: number; dataUrl: string } => Boolean(p.dataUrl && p.dataUrl.startsWith("data:image/")))
-      .map((p) => ({ pageNumber: p.pageNumber, dataUrl: p.dataUrl }));
-  } catch {
-    return [];
-  }
-
-  if (screenshots.length === 0) return [];
-
-  const extractedPages: Array<{ pageNumber: number; text: string }> = [];
-  const groqKey = (process.env.GROQ_API_KEY ?? "").trim();
-  const hasLocalGroqKey =
-    Boolean(groqKey) && !groqKey.toLowerCase().includes("your_groq_api_key");
-
-  // Process up to 2 pages per request to stay safely under payload & token limits
-  const BATCH_SIZE = 2;
-  for (let i = 0; i < screenshots.length; i += BATCH_SIZE) {
-    const batch = screenshots.slice(i, i + BATCH_SIZE);
-
-    // 1. Try Edge Function `ocr_images` mode first if no local key
-    if (!hasLocalGroqKey) {
-      try {
-        const supabase = await createSupabaseServerClient();
-        const { data, error } = await supabase.functions.invoke("learnix-ai", {
-          body: {
-            mode: "ocr_images",
-            pages: batch.map((b) => ({
-              pageNumber: b.pageNumber,
-              dataUrl: b.dataUrl,
-            })),
-          },
-        });
-        const parsed = data as {
-          ok?: boolean;
-          pages?: Array<{ pageNumber: number; text: string }>;
-        } | null;
-        if (!error && parsed?.ok && Array.isArray(parsed.pages)) {
-          for (const p of parsed.pages) {
-            const clean = normalizeExtractedTextBlock(p.text ?? "");
-            if (clean && countMeaningfulWords(clean) >= 3) {
-              extractedPages.push({ pageNumber: p.pageNumber, text: clean });
-            }
-          }
-          continue;
-        }
-      } catch {
-        // Fall through
-      }
-    }
-
-    // 2. Server-only Groq Vision OCR
-    if (hasLocalGroqKey) {
-      for (const pageShot of batch) {
-        let pageOcrText = "";
-        for (const visionModel of GROQ_VISION_MODELS) {
-          try {
-            const res = await fetch(GROQ_CHAT_COMPLETIONS_URL, {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${groqKey}`,
-              },
-              body: JSON.stringify({
-                model: visionModel,
-                temperature: 0,
-                max_tokens: 2048,
-                messages: [
-                  {
-                    role: "user",
-                    content: [
-                      {
-                        type: "text",
-                        text: "Transcribe ALL readable educational text on this document page verbatim, preserving headings, bullet points, formulas, and original language (including Arabic or English). Do NOT add commentary or descriptions. If the page has no readable text, output ONLY: EMPTY_PAGE",
-                      },
-                      {
-                        type: "image_url",
-                        image_url: { url: pageShot.dataUrl },
-                      },
-                    ],
-                  },
-                ],
-              }),
-              signal: AbortSignal.timeout(25000),
-            });
-
-            if (res.ok) {
-              const json = (await res.json()) as {
-                choices?: Array<{ message?: { content?: string | null } }>;
-              };
-              const content = (json.choices?.[0]?.message?.content ?? "").trim();
-              if (content && !/^EMPTY_PAGE$/i.test(content)) {
-                pageOcrText = normalizeExtractedTextBlock(content);
-              }
-              break;
-            }
-          } catch {
-            // Try fallback vision model
-          }
-        }
-
-        if (pageOcrText && countMeaningfulWords(pageOcrText) >= 3) {
-          extractedPages.push({
-            pageNumber: pageShot.pageNumber,
-            text: pageOcrText,
-          });
-        }
-      }
-    }
-  }
-
-  return extractedPages;
+  console.warn(
+    "OCR requested but pdf-parse-fork does not support getScreenshot. " +
+      "Skipping OCR. Consider using a text-based PDF or implementing a separate OCR pipeline.",
+  );
+  return [];
 }
 
 /**
- * Extracts per-page text from a PDF using PDF.js (`PDFParse`), with automatic
- * Vision OCR fallback for scanned image-only PDFs.
+ * Extracts per-page text from a PDF using pdf-parse-fork (pdf.js),
+ * with a custom pagerender to collect per-page text.
  */
 async function extractStructuredPdf(
   fileName: string,
@@ -1191,15 +1070,48 @@ async function extractStructuredPdf(
     };
   }
 
-  const parser = new PDFParse({ data: new Uint8Array(buffer) });
+  // Collect per-page text using a custom pagerender
+  const pagesText: Array<{ num: number; text: string }> = [];
+
+  const customPageRender = async (pageData: PDFPageProxy): Promise<string> => {
+    const render_options = {
+      normalizeWhitespace: false,
+      disableCombineTextItems: false,
+    };
+
+    const textContent = await pageData.getTextContent(render_options);
+    let lastY: number | null = null;
+    let text = "";
+    for (const item of textContent.items) {
+      const y = item.transform[5] ?? null;
+      if (lastY === y || lastY === null) {
+        text += item.str;
+      } else {
+        text += "\n" + item.str;
+      }
+      lastY = y;
+    }
+    return text;
+  };
+
   try {
-    const textResult = await parser.getText({ pageJoiner: "" });
-    const totalPages = textResult.total || textResult.pages.length;
+    const dataBuffer = new Uint8Array(buffer);
+    const result = await PDF(dataBuffer, {
+      pagerender: async (pageData: PDFPageProxy) => {
+        const text = await customPageRender(pageData);
+        pagesText.push({ num: pagesText.length + 1, text });
+        return text;
+      },
+      max: 0,
+      version: "v1.10.100",
+    });
 
-    let units: ExtractedDocumentUnit[] = [];
-    let usedOcr = false;
+    const totalPages = result.numpages;
 
-    for (const page of textResult.pages) {
+    const units: ExtractedDocumentUnit[] = [];
+    const usedOcr = false;
+
+    for (const page of pagesText) {
       const cleaned = normalizeExtractedTextBlock(page.text ?? "");
       if (!cleaned) continue;
       const wc = countMeaningfulWords(cleaned);
@@ -1221,30 +1133,18 @@ async function extractStructuredPdf(
       });
     }
 
-    let totalWords = units.reduce((sum, u) => sum + u.wordCount, 0);
+    const totalWords = units.reduce((sum, u) => sum + u.wordCount, 0);
 
     // Scanned PDF detection: PDF has pages, but selectable text is missing / near-empty
+    // Note: OCR via getScreenshot is not available in pdf-parse-fork
+    // If OCR is needed, a separate pdf.js-based renderer would be required
     if (totalWords < 15 && totalPages > 0 && enableOcr) {
-      const ocrPages = await performScannedPdfVisionOcr(parser, totalPages);
-      if (ocrPages.length > 0) {
-        usedOcr = true;
-        units = ocrPages.map((op, idx) => {
-          const heading = detectSectionHeading(op.text);
-          const locatorLabel = heading
-            ? `Page ${op.pageNumber} – ${heading}`
-            : `Page ${op.pageNumber}`;
-          return {
-            unitIndex: idx + 1,
-            unitType: "page" as const,
-            unitNumber: op.pageNumber,
-            heading,
-            locatorLabel,
-            text: op.text,
-            wordCount: countMeaningfulWords(op.text),
-          };
-        });
-        totalWords = units.reduce((sum, u) => sum + u.wordCount, 0);
-      }
+      // OCR not available with current pdf-parse-fork; return what we have
+      // with a warning that OCR was skipped
+      console.warn(
+        `PDF "${fileName}" appears to be scanned but OCR is not available with pdf-parse-fork. ` +
+          `Consider converting to a text-based PDF.`,
+      );
     }
 
     if (units.length === 0 || totalWords === 0) {
@@ -1254,7 +1154,7 @@ async function extractStructuredPdf(
         errorCode: totalPages > 0 ? "SCANNED_PDF_NO_TEXT" : "EMPTY_DOCUMENT",
         error:
           totalPages > 0
-            ? `Could not extract readable text from "${fileName}". The PDF appears to contain scanned images or blank pages without recognizable text.`
+            ? `Could not extract readable text from "${fileName}". The PDF appears to contain scanned images or blank pages without recognizable text. OCR is not available for this file type.`
             : `The PDF "${fileName}" is empty.`,
       };
     }
@@ -1286,10 +1186,6 @@ async function extractStructuredPdf(
       errorCode: "EXTRACTION_FAILED",
       error: `Failed to extract text from PDF "${fileName}". The file may be password-protected or corrupted.`,
     };
-  } finally {
-    await parser.destroy().catch(() => {
-      // Ignore cleanup errors
-    });
   }
 }
 
