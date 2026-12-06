@@ -402,7 +402,7 @@ export function MyLearningOrbitClient({ data }: MyLearningOrbitClientProps) {
                                 </div>
 
                                 <Button asChild variant="gold-outline" size="sm">
-                                  <Link href={`/student/courses/${lesson.id}`}>
+                                  <Link href={`/student/lessons/${lesson.id}`}>
                                     <span>Open Lesson</span>
                                     <ArrowRight className="size-3.5" />
                                   </Link>

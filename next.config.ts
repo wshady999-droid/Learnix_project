@@ -10,8 +10,6 @@ const nextConfig: NextConfig = {
   serverExternalPackages: [
     "onnxruntime-web", 
     "rtmlib-ts", 
-    "pdf-parse", 
-    "pdfjs-dist",
     "@napi-rs/canvas"
   ],
   

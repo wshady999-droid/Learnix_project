@@ -1,7 +1,7 @@
 import "server-only";
 
 import zlib from "node:zlib";
-import { PDFParse } from "pdf-parse";
+import { PDFParse } from "pdf-parse-fork";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export type SupportedExamFileKind = "pdf" | "docx" | "pptx" | "txt" | "xlsx";
@@ -1061,7 +1061,7 @@ async function performScannedPdfVisionOcr(
       imageBuffer: false,
     });
     screenshots = shotRes.pages
-      .filter((p) => Boolean(p.dataUrl && p.dataUrl.startsWith("data:image/")))
+      .filter((p): p is { pageNumber: number; dataUrl: string } => Boolean(p.dataUrl && p.dataUrl.startsWith("data:image/")))
       .map((p) => ({ pageNumber: p.pageNumber, dataUrl: p.dataUrl }));
   } catch {
     return [];
