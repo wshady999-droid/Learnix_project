@@ -266,14 +266,23 @@ export function StudentShell({
               </div>
             }
             mobileActions={
-              <div className="flex items-center gap-1.5 md:hidden">
+              <div className="flex shrink-0 items-center gap-1.5 md:hidden">
                 <GlobalSearchTrigger />
                 <NotificationBell />
                 <LanguageSelector />
-                <ThemeSwitcher />
+
+                {/* wrapper بحجم ثابت عشان الثيم ميبقاش أكبر من باقي الزراير */}
+                <div className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full [&>*]:size-8 [&>*]:shrink-0 [&>*]:rounded-full">
+                  <ThemeSwitcher />
+                </div>
+
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="sm" className="h-8 w-8 gap-0 rounded-full bg-white/20 backdrop-blur-md dark:bg-[#121a19]">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="size-8 shrink-0 gap-0 rounded-full bg-white/20 p-0 backdrop-blur-md dark:bg-[#121a19]"
+                    >
                       {studentAvatarUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
@@ -332,7 +341,7 @@ export function StudentShell({
 
           <main
             id="main-content"
-            className="mx-auto w-full max-w-[1600px] flex-1 px-4 pt-6 pb-24 sm:px-6 md:pb-12 lg:px-8"
+            className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-4 pt-6 pb-24 sm:px-6 md:pb-12 lg:px-8"
           >
             {children}
           </main>
