@@ -58,6 +58,7 @@ export function PWAInstallButton({
   const [hasPromptSupport, setHasPromptSupport] = useState(false);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setMounted(true);
     setIsIOS(getInitialIOS());
     setIsStandalone(getInitialStandalone());

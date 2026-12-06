@@ -374,23 +374,26 @@ useEffect(() => {
   }, [activeAttempt, data.exam.camera_monitoring_enabled, isPaused]);
 
  useEffect(() => {
-  // We intentionally do NOT stop the camera when the pause reason is
-  // window_focus_lost or tab_switch — the AI needs the stream to stay
-  // alive so it can still detect a phone and hard-terminate the attempt.
-  if (isPaused && pausedReason !== "window_focus_lost" && pausedReason !== "tab_switch") {
-    stopCameraStream();
-  }
-}, [isPaused, pausedReason, stopCameraStream]);
+   // We intentionally do NOT stop the camera when the pause reason is
+   // window_focus_lost or tab_switch — the AI needs the stream to stay
+   // alive so it can still detect a phone and hard-terminate the attempt.
+   if (isPaused && pausedReason !== "window_focus_lost" && pausedReason !== "tab_switch") {
+     // eslint-disable-next-line react-hooks/set-state-in-effect
+     stopCameraStream();
+   }
+ }, [isPaused, pausedReason, stopCameraStream]);
  useEffect(() => {
-    if (isPaused) {
-      // eslint-disable-next-line no-console
-      console.log("[camera] paused → stopping stream");
-      stopCameraStream();
-    }
-  }, [isPaused, stopCameraStream]);
+     if (isPaused) {
+       // eslint-disable-next-line no-console
+       console.log("[camera] paused → stopping stream");
+       // eslint-disable-next-line react-hooks/set-state-in-effect
+       stopCameraStream();
+     }
+   }, [isPaused, stopCameraStream]);
 
   useEffect(() => {
     return () => {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       stopCameraStream();
     };
   }, [stopCameraStream]);

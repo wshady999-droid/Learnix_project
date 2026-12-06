@@ -383,10 +383,10 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
       clearInterval(interval);
       setLoadingState((prev) => ({ ...prev, progress: 100, isCompleted: true }));
       setTimeout(() => setLoadingState((prev) => ({ ...prev, isOpen: false })), 1000);
-    } catch (error: any) {
+    } catch (error: unknown) {
       clearInterval(interval);
       setLoadingState((prev) => ({ ...prev, isOpen: false }));
-      toast.error(error.message || "Upload failed");
+      toast.error(error instanceof Error ? error.message : "Upload failed");
     } finally {
       setUploadingMaterial(false);
       e.target.value = "";

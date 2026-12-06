@@ -774,10 +774,10 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
       setTimeout(() => {
         setLoadingState((prev) => ({ ...prev, isOpen: false }));
       }, 1500);
-    } catch (error: any) {
+    } catch (error: unknown) {
       clearInterval(interval);
       setLoadingState((prev) => ({ ...prev, isOpen: false }));
-      toast.error(error.message || "Failed to upload file.");
+      toast.error(error instanceof Error ? error.message : "Failed to upload file.");
     } finally {
       setUploadingLessonMedia(false);
       e.target.value = "";

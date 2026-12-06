@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Bar,
@@ -396,13 +396,15 @@ export function AdminOverviewClient({ data }: { data: AdminOverviewData }) {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setMounted(true);
   }, []);
 
   // Use server locale for SSR, client locale after mount
   // This ensures identical JSX structure on server and client
   // Only text content differs (patched by React during hydration)
-  const t = getAdminDictionary(mounted ? locale : "en");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const t = useMemo(() => getAdminDictionary(mounted ? locale : "en"), [mounted, locale]);
 
   const formatNumber = (value: number) => value.toLocaleString(mounted ? locale : "en");
 

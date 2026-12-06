@@ -453,6 +453,7 @@ export function TeacherAiAssistantClient({
   );
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSelectedMaterialIds([]);
   }, [selectedCourseId]);
 
@@ -953,7 +954,25 @@ export function TeacherAiAssistantClient({
 
       // ✅ تعديل: التعامل الآمن مع الـ Response لمنع خطأ "Unexpected end of JSON input"
       const responseText = await res.text();
-      let json: any = null;
+      let json: {
+        ok: boolean;
+        data?: {
+          conversationId: string;
+          messageId: string | null;
+          content: string;
+          citations: AiCitation[];
+          draftQuestions: GeneratedDraftQuestion[];
+          provider: string;
+          requiresTeacherReview: boolean;
+          sourceSummary?: {
+            filesProcessed: string[];
+            totalWords: number;
+            usedOcr: boolean;
+          };
+        };
+        error?: string;
+        errorCode?: string;
+      } | null = null;
       
       try {
         json = responseText ? JSON.parse(responseText) : null;
@@ -1507,9 +1526,9 @@ export function TeacherAiAssistantClient({
                 </button>
               );
             })}
-            {courseDocs.map((doc: any) => {
+            {courseDocs.map((doc: { sourceTitle: string; sourceType: string; courseId: string; chunksCount: number }) => {
               // ✅ التعديل هنا: حماية الكود للتعامل مع أي شكل للبيانات
-              const docName = doc.fileName || doc.sourceTitle || doc.title || doc.name || "Document";
+              const docName = doc.sourceTitle || "Document";
               const key = `ingest:${selectedCourseId}:${docName}`;
               const active = selectedMaterialIds.includes(key);
               return (

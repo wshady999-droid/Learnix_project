@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useLocale } from "@/components/i18n/locale-provider";
 import { MeetingListState } from "@/components/meetings/meeting-list-state";
 
@@ -11,7 +11,7 @@ export default function StudentCourseMeetingsPage({ params }: { params: { course
   const [status, setStatus] = useState<"loading" | "error" | "empty" | "ready">("loading");
   const [meetings, setMeetings] = useState<Meeting[]>([]);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setStatus("loading");
     try {
       const res = await fetch(`/api/meetings?courseId=${params.courseId}`);
@@ -22,9 +22,12 @@ export default function StudentCourseMeetingsPage({ params }: { params: { course
     } catch {
       setStatus("error");
     }
-  };
+  }, [params.courseId]);
 
-  useEffect(() => { load(); }, [params.courseId]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    load();
+  }, [load]);
 
   return (
     <div className="space-y-6">

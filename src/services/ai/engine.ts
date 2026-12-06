@@ -402,7 +402,7 @@ function extractTextFromPdf(buffer: Buffer): string {
     const parenRegex = /\(([^()\\]{2,400})\)/g;
     let m: RegExpExecArray | null = parenRegex.exec(text);
     while (m !== null) {
-      let candidate = (m[1] ?? "")
+      const candidate = (m[1] ?? "")
         .replace(/\\([nrtbf()\\])/g, " ")
         .replace(/[^\x20-\x7E\u0600-\u06FF\n]/g, " ")
         .replace(/\s+/g, " ")
@@ -431,7 +431,7 @@ function extractTextFromPdf(buffer: Buffer): string {
         for (let i = 0; i < hex.length; i += 4) {
           decoded += String.fromCharCode(parseInt(hex.slice(i, i + 4), 16));
         }
-        let clean = decoded.replace(/[^\x20-\x7E\u0600-\u06FF\n]/g, " ").replace(/\s+/g, " ").trim();
+        const clean = decoded.replace(/[^\x20-\x7E\u0600-\u06FF\n]/g, " ").replace(/\s+/g, " ").trim();
         // ✅ تجاهل الروابط هنا كمان
         if (
           clean && 
