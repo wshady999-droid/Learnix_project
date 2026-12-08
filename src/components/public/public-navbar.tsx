@@ -36,9 +36,7 @@ export function PublicNavbar({ overlayHero = false }: PublicNavbarProps) {
   const [scrolled, setScrolled] = useState(false);
 
   const scrollToSection = useCallback((sectionId: string) => {
-    const prefersReducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const behavior: ScrollBehavior = prefersReducedMotion ? "auto" : "smooth";
 
     if (sectionId === "home") {
@@ -50,10 +48,7 @@ export function PublicNavbar({ overlayHero = false }: PublicNavbarProps) {
     const targetEl = document.getElementById(sectionId);
     if (!targetEl) return;
 
-    const targetTop =
-      targetEl.getBoundingClientRect().top +
-      window.scrollY -
-      NAVBAR_HEIGHT_OFFSET;
+    const targetTop = targetEl.getBoundingClientRect().top + window.scrollY - NAVBAR_HEIGHT_OFFSET;
 
     window.scrollTo({
       top: Math.max(0, targetTop),
@@ -106,10 +101,7 @@ export function PublicNavbar({ overlayHero = false }: PublicNavbarProps) {
   useEffect(() => {
     if (pathname !== "/") return;
     const rawHash = window.location.hash.replace(/^#/, "");
-    if (
-      rawHash &&
-      (SECTION_IDS as readonly string[]).includes(rawHash)
-    ) {
+    if (rawHash && (SECTION_IDS as readonly string[]).includes(rawHash)) {
       const timer = window.setTimeout(() => {
         setActiveAnchor(rawHash);
         scrollToSection(rawHash);
@@ -118,10 +110,7 @@ export function PublicNavbar({ overlayHero = false }: PublicNavbarProps) {
     }
   }, [pathname, scrollToSection]);
 
-  function handleNavClick(
-    event: React.MouseEvent<HTMLAnchorElement>,
-    sectionId: string,
-  ) {
+  function handleNavClick(event: React.MouseEvent<HTMLAnchorElement>, sectionId: string) {
     setActiveAnchor(sectionId);
     if (pathname === "/") {
       event.preventDefault();
@@ -140,10 +129,10 @@ export function PublicNavbar({ overlayHero = false }: PublicNavbarProps) {
   // شفاف تماماً في الأعلى، ويصبح له خلفية عند التمرير
   const headerClasses = cn(
     "z-40 w-full transition-all duration-300",
-    overlayHero ? "fixed top-0 inset-x-0" : "sticky top-0",
+    overlayHero ? "fixed inset-x-0 top-0" : "sticky top-0",
     overlayHero
       ? scrolled
-        ? "border-b border-gray-200 bg-white/90 backdrop-blur-md shadow-sm dark:border-[#1A453B] dark:bg-[#09251F]/95 dark:shadow-lg"
+        ? "border-b border-gray-200 bg-white/90 shadow-sm backdrop-blur-md dark:border-[#1A453B] dark:bg-[#09251F]/95 dark:shadow-lg"
         : "border-b border-transparent bg-transparent"
       : "border-b border-gray-200 bg-white/90 backdrop-blur-md dark:border-[#1A453B] dark:bg-[#09251F]/95",
   );
@@ -189,7 +178,7 @@ export function PublicNavbar({ overlayHero = false }: PublicNavbarProps) {
                   aria-hidden="true"
                   className={cn(
                     "absolute inset-x-6 -bottom-0.5 h-0.5 rounded-full bg-[#20B89A] transition-all duration-200",
-                    isActive ? "opacity-100 scale-x-100" : "opacity-0 scale-x-0",
+                    isActive ? "scale-x-100 opacity-100" : "scale-x-0 opacity-0",
                   )}
                 />
               </Link>
@@ -198,10 +187,10 @@ export function PublicNavbar({ overlayHero = false }: PublicNavbarProps) {
         </nav>
 
         <div className="flex items-center gap-2.5">
-          <div className="[&_button]:border-gray-300 [&_button]:bg-gray-50 [&_button]:text-gray-700 [&_button:hover]:border-[#20B89A] [&_button:hover]:bg-gray-100 [&_svg]:!text-[#20B89A] dark:[&_button]:border-[#1A453B] dark:[&_button]:bg-[#12352D]/80 dark:[&_button]:text-white">
+          <div className="[&_button]:border-gray-300 [&_button]:bg-gray-50 [&_button]:text-gray-700 dark:[&_button]:border-[#1A453B] dark:[&_button]:bg-[#12352D]/80 dark:[&_button]:text-white [&_button:hover]:border-[#20B89A] [&_button:hover]:bg-gray-100 [&_svg]:!text-[#20B89A]">
             <LanguageSelector />
           </div>
-          <div className="[&_button]:border-gray-300 [&_button]:bg-gray-50 [&_button]:text-gray-700 [&_button:hover]:border-[#20B89A] [&_button:hover]:bg-gray-100 [&_svg]:!text-[#20B89A] dark:[&_button]:border-[#1A453B] dark:[&_button]:bg-[#12352D]/80 dark:[&_button]:text-white">
+          <div className="[&_button]:border-gray-300 [&_button]:bg-gray-50 [&_button]:text-gray-700 dark:[&_button]:border-[#1A453B] dark:[&_button]:bg-[#12352D]/80 dark:[&_button]:text-white [&_button:hover]:border-[#20B89A] [&_button:hover]:bg-gray-100 [&_svg]:!text-[#20B89A]">
             <ThemeSwitcher />
           </div>
 
@@ -274,7 +263,11 @@ export function PublicNavbar({ overlayHero = false }: PublicNavbarProps) {
               </nav>
 
               <div className="flex flex-col gap-2.5 border-t border-gray-200 p-4 dark:border-[#1A453B]">
-                <PWAInstallButton variant="default" showLabel={true} className="w-full justify-start" />
+                <PWAInstallButton
+                  variant="default"
+                  showLabel={true}
+                  className="w-full justify-start"
+                />
                 <Link
                   href="/login"
                   onClick={() => setMobileMenuOpen(false)}

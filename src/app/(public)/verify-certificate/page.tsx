@@ -6,13 +6,7 @@ import { ArrowLeft, Award, CheckCircle2, Search, ShieldAlert } from "lucide-reac
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
 interface VerifiedCert {
@@ -40,9 +34,7 @@ export default function VerifyCertificatePage() {
     setResult(null);
 
     try {
-      const res = await fetch(
-        `/api/certificates/verify?code=${encodeURIComponent(code.trim())}`,
-      );
+      const res = await fetch(`/api/certificates/verify?code=${encodeURIComponent(code.trim())}`);
       const json = (await res.json()) as {
         ok: boolean;
         error?: string;
@@ -62,7 +54,7 @@ export default function VerifyCertificatePage() {
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-2xl flex-col justify-center space-y-6 px-4 py-12">
-      <Button asChild variant="ghost" size="sm" className="w-fit -ml-2">
+      <Button asChild variant="ghost" size="sm" className="-ml-2 w-fit">
         <Link href="/">
           <ArrowLeft className="size-4" />
           <span>Back to Learnix Home</span>
@@ -77,12 +69,10 @@ export default function VerifyCertificatePage() {
               Learnix Official Credential Registry
             </span>
           </div>
-          <CardTitle className="mt-2 text-2xl">
-            Certificate Verification
-          </CardTitle>
+          <CardTitle className="mt-2 text-2xl">Certificate Verification</CardTitle>
           <CardDescription>
-            Enter a Learnix Certificate ID (e.g. LRX-XXXXXX-XXXXXX) or
-            verification hash to confirm authenticity.
+            Enter a Learnix Certificate ID (e.g. LRX-XXXXXX-XXXXXX) or verification hash to confirm
+            authenticity.
           </CardDescription>
         </CardHeader>
 
@@ -110,15 +100,10 @@ export default function VerifyCertificatePage() {
           {result && (
             <div className="space-y-2 rounded-xl border border-gold-primary/60 bg-gold-primary/5 p-4 text-xs">
               <div className="flex items-center justify-between">
-                <Badge
-                  variant={result.isRevoked ? "destructive" : "gold"}
-                  className="gap-1"
-                >
+                <Badge variant={result.isRevoked ? "destructive" : "gold"} className="gap-1">
                   <CheckCircle2 className="size-3.5" />
                   <span>
-                    {result.isRevoked
-                      ? "Revoked Credential"
-                      : "Authentic Verified Certificate"}
+                    {result.isRevoked ? "Revoked Credential" : "Authentic Verified Certificate"}
                   </span>
                 </Badge>
                 <span className="font-mono text-muted-foreground">
@@ -129,8 +114,7 @@ export default function VerifyCertificatePage() {
                 {result.courseCode} — {result.courseTitle}
               </p>
               <p className="text-muted-foreground">
-                Awarded to:{" "}
-                <strong className="text-foreground">{result.studentName}</strong>
+                Awarded to: <strong className="text-foreground">{result.studentName}</strong>
               </p>
               <p className="font-mono text-[11px] text-muted-foreground">
                 Certificate ID: {result.certificateNumber}

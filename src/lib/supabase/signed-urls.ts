@@ -28,8 +28,7 @@ export async function getFileSignedUrl(params: {
   const supabase = await createSupabaseServerClient();
   const ttl = params.expiresIn ?? 3600;
   const segments = params.storagePath.split("/");
-  const resolvedName =
-    params.fileName?.trim() || segments[segments.length - 1] || "file";
+  const resolvedName = params.fileName?.trim() || segments[segments.length - 1] || "file";
 
   const [viewRes, downloadRes] = await Promise.all([
     supabase.storage.from(params.bucketId).createSignedUrl(params.storagePath, ttl),
@@ -105,11 +104,7 @@ function readZipEntries(buf: Buffer): Map<string, string> {
     ) {
       try {
         const contentBuf =
-          method === 0
-            ? rawCompressed
-            : method === 8
-              ? inflateRawSync(rawCompressed)
-              : null;
+          method === 0 ? rawCompressed : method === 8 ? inflateRawSync(rawCompressed) : null;
         if (contentBuf) {
           entries.set(entryName, contentBuf.toString("utf8"));
         }
@@ -189,9 +184,9 @@ export async function extractDocumentPreviewAction(params: {
     const docXml = zipXml.get("word/document.xml") ?? "";
     const paragraphs = Array.from(docXml.matchAll(/<w:p\b[^>]*>([\s\S]*?)<\/w:p>/g))
       .map((m) => {
-        const texts = Array.from(
-          (m[1] ?? "").matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g),
-        ).map((t) => decodeXmlEntities(t[1] ?? ""));
+        const texts = Array.from((m[1] ?? "").matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g)).map(
+          (t) => decodeXmlEntities(t[1] ?? ""),
+        );
         return texts.join("").trim();
       })
       .filter((line) => line.length > 0);
@@ -247,11 +242,10 @@ export async function extractDocumentPreviewAction(params: {
 
   if (lower.endsWith(".xlsx")) {
     const sharedXml = zipXml.get("xl/sharedStrings.xml") ?? "";
-    const sharedStrings = Array.from(sharedXml.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)).map(
-      (si) =>
-        Array.from((si[1] ?? "").matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g))
-          .map((t) => decodeXmlEntities(t[1] ?? ""))
-          .join(""),
+    const sharedStrings = Array.from(sharedXml.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)).map((si) =>
+      Array.from((si[1] ?? "").matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g))
+        .map((t) => decodeXmlEntities(t[1] ?? ""))
+        .join(""),
     );
 
     const sheetKeys = Array.from(zipXml.keys())

@@ -87,8 +87,7 @@ export const STUDENT_AI_TOOLS: AiFunctionDeclaration[] = [
   },
   {
     name: "compare_published_courses",
-    description:
-      "Compare two or more published courses side by side using catalog metadata.",
+    description: "Compare two or more published courses side by side using catalog metadata.",
     parameters: {
       type: "OBJECT",
       properties: {
@@ -103,8 +102,7 @@ export const STUDENT_AI_TOOLS: AiFunctionDeclaration[] = [
   },
   {
     name: "get_available_course_categories",
-    description:
-      "List all course categories on Learnix with published course counts.",
+    description: "List all course categories on Learnix with published course counts.",
     parameters: {
       type: "OBJECT",
       properties: {},
@@ -114,8 +112,7 @@ export const STUDENT_AI_TOOLS: AiFunctionDeclaration[] = [
   // --- 2. Student Enrollment ---
   {
     name: "get_my_enrolled_courses",
-    description:
-      "Get the student's enrolled courses, status, and completion progress.",
+    description: "Get the student's enrolled courses, status, and completion progress.",
     parameters: {
       type: "OBJECT",
       properties: {},
@@ -123,8 +120,7 @@ export const STUDENT_AI_TOOLS: AiFunctionDeclaration[] = [
   },
   {
     name: "get_my_enrollment_details",
-    description:
-      "Get detailed progress and lesson completion count for an enrolled course.",
+    description: "Get detailed progress and lesson completion count for an enrolled course.",
     parameters: {
       type: "OBJECT",
       properties: {
@@ -154,8 +150,7 @@ export const STUDENT_AI_TOOLS: AiFunctionDeclaration[] = [
   },
   {
     name: "get_assignment_details",
-    description:
-      "Get full details and submission status for a specific published assignment.",
+    description: "Get full details and submission status for a specific published assignment.",
     parameters: {
       type: "OBJECT",
       properties: {
@@ -169,8 +164,7 @@ export const STUDENT_AI_TOOLS: AiFunctionDeclaration[] = [
   },
   {
     name: "get_assignment_submission_status",
-    description:
-      "Check the student's assignment submission status, grade, and teacher feedback.",
+    description: "Check the student's assignment submission status, grade, and teacher feedback.",
     parameters: {
       type: "OBJECT",
       properties: {
@@ -199,8 +193,7 @@ export const STUDENT_AI_TOOLS: AiFunctionDeclaration[] = [
   },
   {
     name: "get_exam_details",
-    description:
-      "Get metadata, instructions, duration, and attempt count for a published exam.",
+    description: "Get metadata, instructions, duration, and attempt count for a published exam.",
     parameters: {
       type: "OBJECT",
       properties: {
@@ -214,8 +207,7 @@ export const STUDENT_AI_TOOLS: AiFunctionDeclaration[] = [
   },
   {
     name: "get_my_exam_results",
-    description:
-      "Get the student's published exam scores, pass/fail status, and feedback.",
+    description: "Get the student's published exam scores, pass/fail status, and feedback.",
     parameters: {
       type: "OBJECT",
       properties: {
@@ -230,8 +222,7 @@ export const STUDENT_AI_TOOLS: AiFunctionDeclaration[] = [
   // --- 5. Academic Performance ---
   {
     name: "get_my_grades",
-    description:
-      "Get consolidated exam and assignment grades plus overall average.",
+    description: "Get consolidated exam and assignment grades plus overall average.",
     parameters: {
       type: "OBJECT",
       properties: {
@@ -253,8 +244,7 @@ export const STUDENT_AI_TOOLS: AiFunctionDeclaration[] = [
   },
   {
     name: "get_my_attendance",
-    description:
-      "Get class attendance rate and session records.",
+    description: "Get class attendance rate and session records.",
     parameters: {
       type: "OBJECT",
       properties: {
@@ -278,8 +268,7 @@ export const STUDENT_AI_TOOLS: AiFunctionDeclaration[] = [
   // --- 6. Course Metadata & Verified Duration ---
   {
     name: "get_course_duration",
-    description:
-      "Get verified duration (hours/minutes) of a published course.",
+    description: "Get verified duration (hours/minutes) of a published course.",
     parameters: {
       type: "OBJECT",
       properties: {
@@ -293,8 +282,7 @@ export const STUDENT_AI_TOOLS: AiFunctionDeclaration[] = [
   },
   {
     name: "get_course_metadata",
-    description:
-      "Get structured metadata and verified duration breakdown for a published course.",
+    description: "Get structured metadata and verified duration breakdown for a published course.",
     parameters: {
       type: "OBJECT",
       properties: {
@@ -345,9 +333,7 @@ export const STUDENT_AI_TOOLS: AiFunctionDeclaration[] = [
   },
 ];
 
-const ALLOWED_TOOL_NAMES = new Set(
-  STUDENT_AI_TOOLS.map((t) => t.name),
-);
+const ALLOWED_TOOL_NAMES = new Set(STUDENT_AI_TOOLS.map((t) => t.name));
 
 export function isAllowedStudentAiTool(toolName: string): boolean {
   return ALLOWED_TOOL_NAMES.has(toolName);
@@ -478,8 +464,7 @@ function matchCoursesByIdentifier<
 
   // 1. Exact ID or exact course code match
   const exact = courses.filter(
-    (c) =>
-      c.id.toLowerCase() === lowerId || c.code.toLowerCase() === lowerId,
+    (c) => c.id.toLowerCase() === lowerId || c.code.toLowerCase() === lowerId,
   );
   if (exact.length > 0) {
     return exact.map((c) => ({ ...c, matchScore: 100 }));
@@ -506,11 +491,7 @@ function matchCoursesByIdentifier<
         .filter(Boolean)
         .join(" ")
         .toLowerCase();
-      const fullHay = [
-        codeTitleCat,
-        c.description,
-        c.completion_requirements,
-      ]
+      const fullHay = [codeTitleCat, c.description, c.completion_requirements]
         .filter(Boolean)
         .join(" ")
         .toLowerCase();
@@ -634,14 +615,10 @@ export async function executeStudentAiTool(params: {
           };
 
     const publishedEnrolledCourses = enrolledCoursesMetaRes.data ?? [];
-    const publishedEnrolledCourseMap = new Map(
-      publishedEnrolledCourses.map((c) => [c.id, c]),
-    );
+    const publishedEnrolledCourseMap = new Map(publishedEnrolledCourses.map((c) => [c.id, c]));
 
     // Filter active enrollments strictly to published courses (`status = 'published'`)
-    const enrollments = rawEnrollments.filter((e) =>
-      publishedEnrolledCourseMap.has(e.course_id),
-    );
+    const enrollments = rawEnrollments.filter((e) => publishedEnrolledCourseMap.has(e.course_id));
     const enrolledCourseIds = enrollments.map((e) => e.course_id);
     const enrolledSet = new Set(enrolledCourseIds);
 
@@ -683,10 +660,7 @@ export async function executeStudentAiTool(params: {
         // PRIVACY RULE: Select ONLY `id, full_name` from `profiles`. Never select or fall back to teacher `email`.
         const profilesRes =
           teacherIds.length > 0
-            ? await supabase
-                .from("profiles")
-                .select("id, full_name")
-                .in("id", teacherIds)
+            ? await supabase.from("profiles").select("id, full_name").in("id", teacherIds)
             : {
                 data: [] as Array<{
                   id: string;
@@ -694,10 +668,7 @@ export async function executeStudentAiTool(params: {
                 }>,
               };
         const teacherMap = new Map(
-          (profilesRes.data ?? []).map((p) => [
-            p.id,
-            p.full_name?.trim() || "Learnix Instructor",
-          ]),
+          (profilesRes.data ?? []).map((p) => [p.id, p.full_name?.trim() || "Learnix Instructor"]),
         );
 
         let filtered = rows;
@@ -715,9 +686,7 @@ export async function executeStudentAiTool(params: {
           : filtered.map((c) => ({ ...c, matchScore: 1 }));
 
         const finalCourses = (
-          matched.length > 0
-            ? matched
-            : filtered.map((c) => ({ ...c, matchScore: 0 }))
+          matched.length > 0 ? matched : filtered.map((c) => ({ ...c, matchScore: 0 }))
         ).map((c) => ({
           id: c.id,
           code: c.code,
@@ -729,8 +698,7 @@ export async function executeStudentAiTool(params: {
           estimatedHours: Number(c.estimated_hours ?? 0),
           language: c.language,
           passingScore: Number(c.passing_score ?? 60),
-          instructorName:
-            teacherMap.get(c.teacher_id) || "Learnix Instructor",
+          instructorName: teacherMap.get(c.teacher_id) || "Learnix Instructor",
           isEnrolled: enrolledSet.has(c.id),
           matchScore: c.matchScore,
         }));
@@ -801,10 +769,7 @@ export async function executeStudentAiTool(params: {
           .eq("status", "published")
           .limit(50);
 
-        const matched = matchCoursesByIdentifier(
-          publishedRows ?? [],
-          parsed.data.courseIdentifier,
-        );
+        const matched = matchCoursesByIdentifier(publishedRows ?? [], parsed.data.courseIdentifier);
 
         if (matched.length === 0) {
           return {
@@ -821,9 +786,7 @@ export async function executeStudentAiTool(params: {
         }
 
         const topCourses = matched.slice(0, 3);
-        const teacherIds = Array.from(
-          new Set(topCourses.map((c) => c.teacher_id)),
-        );
+        const teacherIds = Array.from(new Set(topCourses.map((c) => c.teacher_id)));
 
         // ENROLLMENT BOUNDARY: Only query `chapters` and `lessons` for courses in which the authenticated student is enrolled!
         // Public catalog queries (`get_published_course_details`) for non-enrolled students must NEVER retrieve chapter or lesson details.
@@ -833,10 +796,7 @@ export async function executeStudentAiTool(params: {
 
         const [profilesRes, chaptersRes, lessonsMetaRes] = await Promise.all([
           teacherIds.length > 0
-            ? supabase
-                .from("profiles")
-                .select("id, full_name")
-                .in("id", teacherIds)
+            ? supabase.from("profiles").select("id, full_name").in("id", teacherIds)
             : Promise.resolve({
                 data: [] as Array<{ id: string; full_name: string | null }>,
               }),
@@ -874,10 +834,7 @@ export async function executeStudentAiTool(params: {
         ]);
 
         const teacherMap = new Map(
-          (profilesRes.data ?? []).map((p) => [
-            p.id,
-            p.full_name?.trim() || "Learnix Instructor",
-          ]),
+          (profilesRes.data ?? []).map((p) => [p.id, p.full_name?.trim() || "Learnix Instructor"]),
         );
 
         const detailedList = topCourses.map((c) => {
@@ -918,8 +875,7 @@ export async function executeStudentAiTool(params: {
             verifiedDuration: durationInfo,
             language: c.language,
             passingScore: Number(c.passing_score ?? 60),
-            instructorName:
-              teacherMap.get(c.teacher_id) || "Learnix Instructor",
+            instructorName: teacherMap.get(c.teacher_id) || "Learnix Instructor",
             isEnrolled: isStudentEnrolled,
             ...(isStudentEnrolled
               ? {
@@ -982,18 +938,12 @@ export async function executeStudentAiTool(params: {
         const teacherIds = Array.from(new Set(rows.map((r) => r.teacher_id)));
         const profilesRes =
           teacherIds.length > 0
-            ? await supabase
-                .from("profiles")
-                .select("id, full_name")
-                .in("id", teacherIds)
+            ? await supabase.from("profiles").select("id, full_name").in("id", teacherIds)
             : {
                 data: [] as Array<{ id: string; full_name: string | null }>,
               };
         const teacherMap = new Map(
-          (profilesRes.data ?? []).map((p) => [
-            p.id,
-            p.full_name?.trim() || "Learnix Instructor",
-          ]),
+          (profilesRes.data ?? []).map((p) => [p.id, p.full_name?.trim() || "Learnix Instructor"]),
         );
 
         const comparedMap = new Map<string, (typeof rows)[number]>();
@@ -1006,9 +956,7 @@ export async function executeStudentAiTool(params: {
         }
 
         const selectedCourses =
-          comparedMap.size > 0
-            ? Array.from(comparedMap.values())
-            : rows.slice(0, 4);
+          comparedMap.size > 0 ? Array.from(comparedMap.values()) : rows.slice(0, 4);
 
         const comparisons = selectedCourses.map((c) => ({
           id: c.id,
@@ -1020,8 +968,7 @@ export async function executeStudentAiTool(params: {
           estimatedHours: Number(c.estimated_hours ?? 0),
           language: c.language,
           passingScore: Number(c.passing_score ?? 60),
-          instructorName:
-            teacherMap.get(c.teacher_id) || "Learnix Instructor",
+          instructorName: teacherMap.get(c.teacher_id) || "Learnix Instructor",
           isEnrolled: enrolledSet.has(c.id),
         }));
 
@@ -1072,10 +1019,7 @@ export async function executeStudentAiTool(params: {
           .select("id, category, code, title")
           .eq("status", "published");
 
-        const countsByCategory: Record<
-          string,
-          { count: number; sampleCourses: string[] }
-        > = {};
+        const countsByCategory: Record<string, { count: number; sampleCourses: string[] }> = {};
         for (const cat of COURSE_CATEGORIES) {
           countsByCategory[cat] = { count: 0, sampleCourses: [] };
         }
@@ -1315,8 +1259,7 @@ export async function executeStudentAiTool(params: {
             citations: [],
             summaryTextEn:
               "You have no course assignments because you are not enrolled in any courses yet.",
-            summaryTextAr:
-              "لا توجد واجبات دراسية لأنك غير مسجل في أي دورة حالياً.",
+            summaryTextAr: "لا توجد واجبات دراسية لأنك غير مسجل في أي دورة حالياً.",
           };
         }
 
@@ -1331,25 +1274,21 @@ export async function executeStudentAiTool(params: {
             .order("due_at", { ascending: true }),
           supabase
             .from("assignment_submissions")
-            .select(
-              "id, assignment_id, status, grade_points, feedback, submitted_at, graded_at",
-            )
+            .select("id, assignment_id, status, grade_points, feedback, submitted_at, graded_at")
             .eq("student_id", studentId),
         ]);
 
-        const subMap = new Map(
-          (submissionsRes.data ?? []).map((s) => [s.assignment_id, s]),
-        );
+        const subMap = new Map((submissionsRes.data ?? []).map((s) => [s.assignment_id, s]));
 
-        const rawFilter =
-          (typeof rawArgs.courseIdentifier === "string"
+        const rawFilter = (
+          typeof rawArgs.courseIdentifier === "string"
             ? rawArgs.courseIdentifier
             : typeof rawArgs.assignmentIdentifier === "string"
               ? rawArgs.assignmentIdentifier
               : ""
-          )
-            .trim()
-            .toLowerCase();
+        )
+          .trim()
+          .toLowerCase();
 
         let list = (assignmentsRes.data ?? [])
           .filter((a) => a.is_published === true && enrolledSet.has(a.course_id))
@@ -1413,9 +1352,7 @@ export async function executeStudentAiTool(params: {
           ok: true,
           data: {
             totalAssignmentsCount: list.length,
-            submittedCount: list.filter(
-              (a) => a.submissionStatus !== "not_submitted",
-            ).length,
+            submittedCount: list.filter((a) => a.submissionStatus !== "not_submitted").length,
             assignments: list,
           },
           citations: [
@@ -1472,8 +1409,7 @@ export async function executeStudentAiTool(params: {
             citations: [],
             summaryTextEn:
               "You have no assigned exams because you are not enrolled in any courses yet.",
-            summaryTextAr:
-              "لا توجد اختبارات متاحة لأنك غير مسجل في أي دورة حالياً.",
+            summaryTextAr: "لا توجد اختبارات متاحة لأنك غير مسجل في أي دورة حالياً.",
           };
         }
 
@@ -1499,27 +1435,23 @@ export async function executeStudentAiTool(params: {
             .eq("is_published", true),
         ]);
 
-        const resultsByExam = new Map(
-          (resultsRes.data ?? []).map((r) => [r.exam_id, r]),
-        );
+        const resultsByExam = new Map((resultsRes.data ?? []).map((r) => [r.exam_id, r]));
 
-        const rawFilter =
-          (typeof rawArgs.courseIdentifier === "string"
+        const rawFilter = (
+          typeof rawArgs.courseIdentifier === "string"
             ? rawArgs.courseIdentifier
             : typeof rawArgs.examIdentifier === "string"
               ? rawArgs.examIdentifier
               : ""
-          )
-            .trim()
-            .toLowerCase();
+        )
+          .trim()
+          .toLowerCase();
 
         let examList = (examsRes.data ?? [])
           .filter((e) => e.status === "published" && enrolledSet.has(e.course_id))
           .map((e) => {
             const c = publishedEnrolledCourseMap.get(e.course_id);
-            const examAttempts = (attemptsRes.data ?? []).filter(
-              (a) => a.exam_id === e.id,
-            );
+            const examAttempts = (attemptsRes.data ?? []).filter((a) => a.exam_id === e.id);
             const publishedResult = resultsByExam.get(e.id);
 
             return {
@@ -1538,9 +1470,7 @@ export async function executeStudentAiTool(params: {
               availableFrom: e.available_from,
               availableUntil: e.available_until,
               hasPublishedResult: Boolean(publishedResult),
-              scorePercent: publishedResult
-                ? Number(publishedResult.score_percent)
-                : null,
+              scorePercent: publishedResult ? Number(publishedResult.score_percent) : null,
               passed: publishedResult ? publishedResult.passed : null,
             };
           });
@@ -1581,10 +1511,8 @@ export async function executeStudentAiTool(params: {
           ok: true,
           data: {
             totalPublishedExamsCount: examList.length,
-            upcomingExamsCount: examList.filter((e) => !e.hasPublishedResult)
-              .length,
-            completedExamsCount: examList.filter((e) => e.hasPublishedResult)
-              .length,
+            upcomingExamsCount: examList.filter((e) => !e.hasPublishedResult).length,
+            completedExamsCount: examList.filter((e) => e.hasPublishedResult).length,
             exams: examList,
           },
           citations: [
@@ -1622,18 +1550,13 @@ export async function executeStudentAiTool(params: {
           .eq("is_published", true)
           .order("graded_at", { ascending: false });
 
-        const results = (resultsData ?? []).filter(
-          (r) => r.is_published === true,
-        );
+        const results = (resultsData ?? []).filter((r) => r.is_published === true);
         const courseIds = Array.from(new Set(results.map((r) => r.course_id)));
         const examIds = Array.from(new Set(results.map((r) => r.exam_id)));
 
         const [coursesRes, examsRes] = await Promise.all([
           courseIds.length > 0
-            ? supabase
-                .from("courses")
-                .select("id, code, title")
-                .in("id", courseIds)
+            ? supabase.from("courses").select("id, code, title").in("id", courseIds)
             : Promise.resolve({
                 data: [] as Array<{ id: string; code: string; title: string }>,
               }),
@@ -1644,12 +1567,8 @@ export async function executeStudentAiTool(params: {
               }),
         ]);
 
-        const courseMap = new Map(
-          (coursesRes.data ?? []).map((c) => [c.id, c]),
-        );
-        const examMap = new Map(
-          (examsRes.data ?? []).map((e) => [e.id, e.title]),
-        );
+        const courseMap = new Map((coursesRes.data ?? []).map((c) => [c.id, c]));
+        const examMap = new Map((examsRes.data ?? []).map((e) => [e.id, e.title]));
 
         let formattedResults = results.map((r) => {
           const c = courseMap.get(r.course_id);
@@ -1683,8 +1602,7 @@ export async function executeStudentAiTool(params: {
           formattedResults.length > 0
             ? Number(
                 (
-                  formattedResults.reduce((s, r) => s + r.scorePercent, 0) /
-                  formattedResults.length
+                  formattedResults.reduce((s, r) => s + r.scorePercent, 0) / formattedResults.length
                 ).toFixed(1),
               )
             : 0;
@@ -1784,28 +1702,22 @@ export async function executeStudentAiTool(params: {
           };
         }
 
-        const [studyRes, completedLessonsRes, notesRes, certsRes] =
-          await Promise.all([
-            supabase
-              .from("study_sessions")
-              .select("duration_seconds")
-              .eq("student_id", studentId),
-            supabase
-              .from("lesson_progress")
-              .select("id", { count: "exact", head: true })
-              .eq("student_id", studentId)
-              .eq("is_completed", true),
-            supabase
-              .from("lesson_notes")
-              .select("id", { count: "exact", head: true })
-              .eq("student_id", studentId),
-            supabase
-              .from("certificates")
-              .select(
-                "id, certificate_number, course_id, final_score, issued_at",
-              )
-              .eq("student_id", studentId),
-          ]);
+        const [studyRes, completedLessonsRes, notesRes, certsRes] = await Promise.all([
+          supabase.from("study_sessions").select("duration_seconds").eq("student_id", studentId),
+          supabase
+            .from("lesson_progress")
+            .select("id", { count: "exact", head: true })
+            .eq("student_id", studentId)
+            .eq("is_completed", true),
+          supabase
+            .from("lesson_notes")
+            .select("id", { count: "exact", head: true })
+            .eq("student_id", studentId),
+          supabase
+            .from("certificates")
+            .select("id, certificate_number, course_id, final_score, issued_at")
+            .eq("student_id", studentId),
+        ]);
 
         const totalStudySeconds = (studyRes.data ?? []).reduce(
           (s, r) => s + Number(r.duration_seconds ?? 0),
@@ -1885,9 +1797,7 @@ export async function executeStudentAiTool(params: {
           .order("recorded_at", { ascending: false });
 
         const records = recordsData ?? [];
-        const attendanceIds = Array.from(
-          new Set(records.map((r) => r.attendance_id)),
-        );
+        const attendanceIds = Array.from(new Set(records.map((r) => r.attendance_id)));
 
         const sessionsRes =
           attendanceIds.length > 0
@@ -1904,22 +1814,15 @@ export async function executeStudentAiTool(params: {
                 }>,
               };
 
-        const sessionMap = new Map(
-          (sessionsRes.data ?? []).map((s) => [s.id, s]),
-        );
+        const sessionMap = new Map((sessionsRes.data ?? []).map((s) => [s.id, s]));
 
         const totalSessions = records.length;
         const presentCount = records.filter(
-          (r) =>
-            r.status === "present" ||
-            r.status === "late" ||
-            r.status === "excused",
+          (r) => r.status === "present" || r.status === "late" || r.status === "excused",
         ).length;
         const absentCount = records.filter((r) => r.status === "absent").length;
         const attendanceRatePercent =
-          totalSessions > 0
-            ? Number(((presentCount / totalSessions) * 100).toFixed(1))
-            : 100;
+          totalSessions > 0 ? Number(((presentCount / totalSessions) * 100).toFixed(1)) : 100;
 
         const sessionsList = records.slice(0, 12).map((r) => {
           const sess = sessionMap.get(r.attendance_id);
@@ -1967,34 +1870,33 @@ export async function executeStudentAiTool(params: {
           };
         }
 
-        const [progressTool, examsTool, resultsTool, assignTool, attendTool] =
-          await Promise.all([
-            executeStudentAiTool({
-              toolName: "get_my_academic_progress",
-              rawArgs: {},
-              context,
-            }),
-            executeStudentAiTool({
-              toolName: "get_my_exams",
-              rawArgs: {},
-              context,
-            }),
-            executeStudentAiTool({
-              toolName: "get_my_exam_results",
-              rawArgs: {},
-              context,
-            }),
-            executeStudentAiTool({
-              toolName: "get_my_assignments",
-              rawArgs: {},
-              context,
-            }),
-            executeStudentAiTool({
-              toolName: "get_my_attendance",
-              rawArgs: {},
-              context,
-            }),
-          ]);
+        const [progressTool, examsTool, resultsTool, assignTool, attendTool] = await Promise.all([
+          executeStudentAiTool({
+            toolName: "get_my_academic_progress",
+            rawArgs: {},
+            context,
+          }),
+          executeStudentAiTool({
+            toolName: "get_my_exams",
+            rawArgs: {},
+            context,
+          }),
+          executeStudentAiTool({
+            toolName: "get_my_exam_results",
+            rawArgs: {},
+            context,
+          }),
+          executeStudentAiTool({
+            toolName: "get_my_assignments",
+            rawArgs: {},
+            context,
+          }),
+          executeStudentAiTool({
+            toolName: "get_my_attendance",
+            rawArgs: {},
+            context,
+          }),
+        ]);
 
         return {
           toolName,
@@ -2043,8 +1945,7 @@ export async function executeStudentAiTool(params: {
               message: "Please provide a valid courseIdentifier.",
             },
             citations: [],
-            summaryTextEn:
-              "Please specify which course you want duration or metadata for.",
+            summaryTextEn: "Please specify which course you want duration or metadata for.",
             summaryTextAr: "يرجى تحديد الدورة المطلوب معرفة مدتها أو بياناتها.",
           };
         }
@@ -2059,13 +1960,8 @@ export async function executeStudentAiTool(params: {
           .eq("status", "published")
           .limit(60);
 
-        const visibleRows = (allPublishedCourses ?? []).filter(
-          (c) => c.status === "published",
-        );
-        let matched = matchCoursesByIdentifier(
-          visibleRows,
-          parsed.data.courseIdentifier,
-        );
+        const visibleRows = (allPublishedCourses ?? []).filter((c) => c.status === "published");
+        let matched = matchCoursesByIdentifier(visibleRows, parsed.data.courseIdentifier);
 
         // Stage 2 deep content fallback: if course title/metadata didn't match the student's topic keyword
         // (e.g. "Mobile App" when the official course name is different), search ONLY the student's enrolled published courses
@@ -2079,9 +1975,7 @@ export async function executeStudentAiTool(params: {
             query: parsed.data.courseIdentifier,
           });
           if (grounded.matchedCourses.length > 0) {
-            const matchedIds = new Set(
-              grounded.matchedCourses.map((m) => m.courseId),
-            );
+            const matchedIds = new Set(grounded.matchedCourses.map((m) => m.courseId));
             matched = visibleRows
               .filter((r) => matchedIds.has(r.id))
               .map((r) => ({ ...r, matchScore: 50 }));
@@ -2103,22 +1997,15 @@ export async function executeStudentAiTool(params: {
         }
 
         const topMatched = matched.slice(0, 4);
-        const teacherIds = Array.from(
-          new Set(topMatched.map((c) => c.teacher_id)),
-        );
+        const teacherIds = Array.from(new Set(topMatched.map((c) => c.teacher_id)));
 
         // ENROLLMENT BOUNDARY: Query `lessons` and `chapters` ONLY for courses in which the authenticated student is enrolled!
         // Non-enrolled courses must NEVER trigger queries against `public.chapters` or `public.lessons`.
-        const enrolledMatchedIds = topMatched
-          .filter((c) => enrolledSet.has(c.id))
-          .map((c) => c.id);
+        const enrolledMatchedIds = topMatched.filter((c) => enrolledSet.has(c.id)).map((c) => c.id);
 
         const [profilesRes, lessonsRes, chaptersRes] = await Promise.all([
           teacherIds.length > 0
-            ? supabase
-                .from("profiles")
-                .select("id, full_name")
-                .in("id", teacherIds)
+            ? supabase.from("profiles").select("id, full_name").in("id", teacherIds)
             : Promise.resolve({
                 data: [] as Array<{ id: string; full_name: string | null }>,
               }),
@@ -2155,10 +2042,7 @@ export async function executeStudentAiTool(params: {
         ]);
 
         const teacherMap = new Map(
-          (profilesRes.data ?? []).map((p) => [
-            p.id,
-            p.full_name?.trim() || "Learnix Instructor",
-          ]),
+          (profilesRes.data ?? []).map((p) => [p.id, p.full_name?.trim() || "Learnix Instructor"]),
         );
 
         const durationResults: Array<{
@@ -2180,9 +2064,7 @@ export async function executeStudentAiTool(params: {
             ? (lessonsRes.data ?? []).filter((l) => l.course_id === c.id)
             : [];
           const courseChapters = isStudentEnrolled
-            ? (chaptersRes.data ?? [])
-                .filter((ch) => ch.course_id === c.id)
-                .map((ch) => ch.title)
+            ? (chaptersRes.data ?? []).filter((ch) => ch.course_id === c.id).map((ch) => ch.title)
             : undefined;
 
           const durationInfo = computeVerifiedCourseDuration({
@@ -2205,8 +2087,7 @@ export async function executeStudentAiTool(params: {
             completionRequirements: c.completion_requirements,
             language: c.language,
             passingScore: Number(c.passing_score ?? 60),
-            instructorName:
-              teacherMap.get(c.teacher_id) || "Learnix Instructor",
+            instructorName: teacherMap.get(c.teacher_id) || "Learnix Instructor",
             isEnrolled: isStudentEnrolled,
             ...(isStudentEnrolled ? { chapters: courseChapters } : {}),
             durationInfo,
@@ -2259,8 +2140,7 @@ export async function executeStudentAiTool(params: {
             citations: [],
             summaryTextEn:
               "Please provide a valid topic or question to search your course materials.",
-            summaryTextAr:
-              "يرجى تحديد الموضوع المطلوب البحث عنه في مواد دورتك.",
+            summaryTextAr: "يرجى تحديد الموضوع المطلوب البحث عنه في مواد دورتك.",
           };
         }
 
@@ -2318,9 +2198,7 @@ export async function executeStudentAiTool(params: {
             };
           }
 
-          const matchedEnrolled = matchedAny.filter((c) =>
-            enrolledSet.has(c.id),
-          );
+          const matchedEnrolled = matchedAny.filter((c) => enrolledSet.has(c.id));
           if (matchedEnrolled.length === 0) {
             const nonEnrolledCourse = matchedAny[0]!;
             return {
@@ -2342,8 +2220,7 @@ export async function executeStudentAiTool(params: {
         }
 
         const grounded = await retrieveGroundedCourseContext({
-          courseId:
-            targetCourseIds.length === 1 ? targetCourseIds[0]! : null,
+          courseId: targetCourseIds.length === 1 ? targetCourseIds[0]! : null,
           courseIds: targetCourseIds,
           preloadedCourses: publishedEnrolledCourses,
           query: parsed.data.query,

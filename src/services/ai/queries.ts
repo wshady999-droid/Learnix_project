@@ -20,9 +20,7 @@ export async function getAiWorkspaceHistoryData(
   roleContext: "student" | "teacher",
 ): Promise<ServiceResult<AiWorkspaceHistoryData>> {
   const auth = await requireRole(
-    roleContext === "teacher"
-      ? ["teacher", "admin"]
-      : ["student", "teacher", "admin"],
+    roleContext === "teacher" ? ["teacher", "admin"] : ["student", "teacher", "admin"],
   );
   if (!auth.ok) return auth;
 

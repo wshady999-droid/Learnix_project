@@ -137,11 +137,11 @@ export async function fetchAllCoursesCatalog(): Promise<CatalogCourseItem[]> {
           avatar_url: rawTeacher.avatar_url,
           email: rawTeacher.email,
         }
-      : fallbackTeacherMap.get(row.teacher_id) ?? {
+      : (fallbackTeacherMap.get(row.teacher_id) ?? {
           id: row.teacher_id,
           full_name: "Learnix Instructor",
           avatar_url: null,
-        };
+        });
 
     const rawThumbnail =
       typeof row.thumbnail_url === "string" && row.thumbnail_url.trim()
@@ -151,19 +151,13 @@ export async function fetchAllCoursesCatalog(): Promise<CatalogCourseItem[]> {
 
     const hours = Number(row.estimated_hours ?? 0);
     const unit = row.duration_unit === "days" ? "day" : "hour";
-    const duration =
-      hours > 0
-        ? `${hours} ${hours === 1 ? unit : `${unit}s`}`
-        : "Self-paced";
+    const duration = hours > 0 ? `${hours} ${hours === 1 ? unit : `${unit}s`}` : "Self-paced";
 
     const courseRevs = allReviews.filter((r) => r.course_id === row.id);
     const ratingAvg =
       courseRevs.length > 0
         ? Number(
-            (
-              courseRevs.reduce((s, r) => s + Number(r.rating), 0) /
-              courseRevs.length
-            ).toFixed(1),
+            (courseRevs.reduce((s, r) => s + Number(r.rating), 0) / courseRevs.length).toFixed(1),
           )
         : 0;
 
@@ -199,9 +193,7 @@ export async function fetchAllCoursesCatalog(): Promise<CatalogCourseItem[]> {
 
 export function useCoursesCatalog(initialCourses?: CatalogCourseItem[]) {
   const hasInitial = initialCourses !== undefined;
-  const [fetchedCourses, setFetchedCourses] = useState<
-    CatalogCourseItem[] | null
-  >(null);
+  const [fetchedCourses, setFetchedCourses] = useState<CatalogCourseItem[] | null>(null);
   const [loading, setLoading] = useState<boolean>(!hasInitial);
   const [error, setError] = useState<string | null>(null);
 
@@ -215,9 +207,7 @@ export function useCoursesCatalog(initialCourses?: CatalogCourseItem[]) {
       setFetchedCourses(data);
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "Failed to load courses catalog from Supabase.",
+        err instanceof Error ? err.message : "Failed to load courses catalog from Supabase.",
       );
     } finally {
       setLoading(false);
@@ -240,9 +230,7 @@ export function useCoursesCatalog(initialCourses?: CatalogCourseItem[]) {
       } catch (err) {
         if (active) {
           setError(
-            err instanceof Error
-              ? err.message
-              : "Failed to load courses catalog from Supabase.",
+            err instanceof Error ? err.message : "Failed to load courses catalog from Supabase.",
           );
         }
       } finally {

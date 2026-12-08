@@ -20,14 +20,26 @@ export async function createDailyRoom(roomName: string) {
   return res.json();
 }
 
-export async function createDailyToken(roomName: string, userName: string, userId: string, isOwner: boolean, exp: number) {
+export async function createDailyToken(
+  roomName: string,
+  userName: string,
+  userId: string,
+  isOwner: boolean,
+  exp: number,
+) {
   const key = getDailyApiKey();
   if (!key) throw new Error("Missing DAILY_API_KEY");
   const res = await fetch("https://api.daily.co/v1/meeting-tokens", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({
-      properties: { room_name: roomName, user_name: userName, user_id: userId, is_owner: isOwner, exp },
+      properties: {
+        room_name: roomName,
+        user_name: userName,
+        user_id: userId,
+        is_owner: isOwner,
+        exp,
+      },
     }),
   });
   if (!res.ok) throw new Error(`Daily token creation failed: ${res.status}`);

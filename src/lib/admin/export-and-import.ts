@@ -76,11 +76,7 @@ export function parseAndValidateBulkUsers(rawContent: string): BulkImportParseRe
   }
 
   const headerLine = lines[0]!;
-  const delimiter = headerLine.includes("\t")
-    ? "\t"
-    : headerLine.includes(";")
-      ? ";"
-      : ",";
+  const delimiter = headerLine.includes("\t") ? "\t" : headerLine.includes(";") ? ";" : ",";
 
   const headers = splitCsvLine(headerLine, delimiter).map((h) =>
     h.toLowerCase().replace(/[^a-z0-9_]/g, ""),
@@ -228,9 +224,7 @@ export function exportPrintablePdfReport(params: {
 
   const headCells = params.headers.map((h) => `<th>${escapeHtml(h)}</th>`).join("");
   const bodyRows = params.rows
-    .map(
-      (r) => `<tr>${r.map((c) => `<td>${escapeHtml(c)}</td>`).join("")}</tr>`,
-    )
+    .map((r) => `<tr>${r.map((c) => `<td>${escapeHtml(c)}</td>`).join("")}</tr>`)
     .join("");
 
   printWin.document.write(`<!DOCTYPE html>

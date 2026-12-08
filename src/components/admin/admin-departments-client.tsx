@@ -9,13 +9,7 @@ import { EmptyState } from "@/components/feedback/empty-state";
 import { useLocale } from "@/components/i18n/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogClose,
@@ -58,9 +52,9 @@ export function AdminDepartmentsClient({ data }: AdminDepartmentsClientProps) {
   const { locale } = useLocale();
   const adminT = getAdminDictionary(locale);
 
-  const [activeTab, setActiveTab] = useState<
-    "departments" | "levels" | "classes" | "assignments"
-  >("departments");
+  const [activeTab, setActiveTab] = useState<"departments" | "levels" | "classes" | "assignments">(
+    "departments",
+  );
 
   // Department form state
   const [editingDeptId, setEditingDeptId] = useState<string | undefined>(undefined);
@@ -231,9 +225,7 @@ export function AdminDepartmentsClient({ data }: AdminDepartmentsClientProps) {
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
           {adminT.departments.title}
         </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {adminT.departments.subtitle}
-        </p>
+        <p className="mt-1 text-sm text-muted-foreground">{adminT.departments.subtitle}</p>
       </div>
 
       {/* Tabs */}
@@ -279,9 +271,7 @@ export function AdminDepartmentsClient({ data }: AdminDepartmentsClientProps) {
           <Card variant="premium">
             <CardHeader>
               <CardTitle className="text-base">
-                {editingDeptId
-                  ? adminT.common.edit
-                  : adminT.departments.createDepartment}
+                {editingDeptId ? adminT.common.edit : adminT.departments.createDepartment}
               </CardTitle>
               <CardDescription>{adminT.departments.subtitle}</CardDescription>
             </CardHeader>
@@ -308,9 +298,7 @@ export function AdminDepartmentsClient({ data }: AdminDepartmentsClientProps) {
                   />
                 </div>
                 <div className="grid gap-1.5">
-                  <Label htmlFor="dept-head">
-                    {adminT.departments.headTeacherLabel}
-                  </Label>
+                  <Label htmlFor="dept-head">{adminT.departments.headTeacherLabel}</Label>
                   <select
                     id="dept-head"
                     value={deptHeadId}
@@ -326,9 +314,7 @@ export function AdminDepartmentsClient({ data }: AdminDepartmentsClientProps) {
                   </select>
                 </div>
                 <div className="grid gap-1.5">
-                  <Label htmlFor="dept-desc">
-                    {adminT.departments.descriptionLabel}
-                  </Label>
+                  <Label htmlFor="dept-desc">{adminT.departments.descriptionLabel}</Label>
                   <Input
                     id="dept-desc"
                     value={deptDesc}
@@ -363,9 +349,7 @@ export function AdminDepartmentsClient({ data }: AdminDepartmentsClientProps) {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">
-                {adminT.departments.tabDepartments}
-              </CardTitle>
+              <CardTitle className="text-base">{adminT.departments.tabDepartments}</CardTitle>
             </CardHeader>
             <CardContent>
               {data.departments.length === 0 ? (
@@ -381,9 +365,7 @@ export function AdminDepartmentsClient({ data }: AdminDepartmentsClientProps) {
                       <TableHead>{adminT.departments.codeLabel}</TableHead>
                       <TableHead>{adminT.departments.nameLabel}</TableHead>
                       <TableHead>{adminT.departments.headTeacherLabel}</TableHead>
-                      <TableHead className="text-end">
-                        {adminT.common.actions}
-                      </TableHead>
+                      <TableHead className="text-end">{adminT.common.actions}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -398,9 +380,7 @@ export function AdminDepartmentsClient({ data }: AdminDepartmentsClientProps) {
                               {dept.code}
                             </Badge>
                           </TableCell>
-                          <TableCell className="font-medium text-foreground">
-                            {dept.name}
-                          </TableCell>
+                          <TableCell className="font-medium text-foreground">{dept.name}</TableCell>
                           <TableCell className="text-xs text-muted-foreground">
                             {head ? head.full_name || head.email : "—"}
                           </TableCell>
@@ -432,10 +412,7 @@ export function AdminDepartmentsClient({ data }: AdminDepartmentsClientProps) {
                                   })
                                 }
                               >
-                                <Trash2
-                                  className="size-4 text-destructive"
-                                  aria-hidden="true"
-                                />
+                                <Trash2 className="size-4 text-destructive" aria-hidden="true" />
                               </Button>
                             </div>
                           </TableCell>
@@ -455,9 +432,7 @@ export function AdminDepartmentsClient({ data }: AdminDepartmentsClientProps) {
         <div className="grid gap-6 lg:grid-cols-[0.9fr_1.4fr]">
           <Card variant="premium">
             <CardHeader>
-              <CardTitle className="text-base">
-                {adminT.departments.createLevel}
-              </CardTitle>
+              <CardTitle className="text-base">{adminT.departments.createLevel}</CardTitle>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleSaveLevel} className="space-y-3.5">
@@ -498,9 +473,7 @@ export function AdminDepartmentsClient({ data }: AdminDepartmentsClientProps) {
                   </select>
                 </div>
                 <div className="grid gap-1.5">
-                  <Label htmlFor="lvl-rank">
-                    {adminT.departments.rankOrderLabel}
-                  </Label>
+                  <Label htmlFor="lvl-rank">{adminT.departments.rankOrderLabel}</Label>
                   <Input
                     id="lvl-rank"
                     type="number"
@@ -522,9 +495,7 @@ export function AdminDepartmentsClient({ data }: AdminDepartmentsClientProps) {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">
-                {adminT.departments.tabLevels}
-              </CardTitle>
+              <CardTitle className="text-base">{adminT.departments.tabLevels}</CardTitle>
             </CardHeader>
             <CardContent>
               {data.educationalLevels.length === 0 ? (
@@ -541,28 +512,22 @@ export function AdminDepartmentsClient({ data }: AdminDepartmentsClientProps) {
                       <TableHead>{adminT.departments.codeLabel}</TableHead>
                       <TableHead>{adminT.departments.nameLabel}</TableHead>
                       <TableHead>{adminT.users.departmentLabel}</TableHead>
-                      <TableHead className="text-end">
-                        {adminT.common.actions}
-                      </TableHead>
+                      <TableHead className="text-end">{adminT.common.actions}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {data.educationalLevels.map((lvl) => (
                       <TableRow key={lvl.id}>
-                        <TableCell className="font-mono text-xs">
-                          {lvl.rank_order}
-                        </TableCell>
+                        <TableCell className="font-mono text-xs">{lvl.rank_order}</TableCell>
                         <TableCell>
                           <Badge variant="gold-subtle" className="font-mono">
                             {lvl.code}
                           </Badge>
                         </TableCell>
-                        <TableCell className="font-medium text-foreground">
-                          {lvl.name}
-                        </TableCell>
+                        <TableCell className="font-medium text-foreground">{lvl.name}</TableCell>
                         <TableCell className="text-xs text-muted-foreground">
                           {lvl.department_id
-                            ? deptsById.get(lvl.department_id)?.name ?? "—"
+                            ? (deptsById.get(lvl.department_id)?.name ?? "—")
                             : "All"}
                         </TableCell>
                         <TableCell className="text-end">
@@ -578,10 +543,7 @@ export function AdminDepartmentsClient({ data }: AdminDepartmentsClientProps) {
                               })
                             }
                           >
-                            <Trash2
-                              className="size-4 text-destructive"
-                              aria-hidden="true"
-                            />
+                            <Trash2 className="size-4 text-destructive" aria-hidden="true" />
                           </Button>
                         </TableCell>
                       </TableRow>
@@ -599,9 +561,7 @@ export function AdminDepartmentsClient({ data }: AdminDepartmentsClientProps) {
         <div className="grid gap-6 lg:grid-cols-[0.95fr_1.35fr]">
           <Card variant="premium">
             <CardHeader>
-              <CardTitle className="text-base">
-                {adminT.departments.createClass}
-              </CardTitle>
+              <CardTitle className="text-base">{adminT.departments.createClass}</CardTitle>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleSaveClass} className="space-y-3.5">
@@ -617,9 +577,7 @@ export function AdminDepartmentsClient({ data }: AdminDepartmentsClientProps) {
                     />
                   </div>
                   <div className="grid gap-1.5">
-                    <Label htmlFor="cls-year">
-                      {adminT.departments.academicYearLabel}
-                    </Label>
+                    <Label htmlFor="cls-year">{adminT.departments.academicYearLabel}</Label>
                     <Input
                       id="cls-year"
                       value={classYear}
@@ -679,9 +637,7 @@ export function AdminDepartmentsClient({ data }: AdminDepartmentsClientProps) {
 
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="grid gap-1.5">
-                    <Label htmlFor="cls-advisor">
-                      {adminT.departments.advisorTeacherLabel}
-                    </Label>
+                    <Label htmlFor="cls-advisor">{adminT.departments.advisorTeacherLabel}</Label>
                     <select
                       id="cls-advisor"
                       value={classAdvisorId}
@@ -697,9 +653,7 @@ export function AdminDepartmentsClient({ data }: AdminDepartmentsClientProps) {
                     </select>
                   </div>
                   <div className="grid gap-1.5">
-                    <Label htmlFor="cls-cap">
-                      {adminT.departments.maxCapacityLabel}
-                    </Label>
+                    <Label htmlFor="cls-cap">{adminT.departments.maxCapacityLabel}</Label>
                     <Input
                       id="cls-cap"
                       type="number"
@@ -723,9 +677,7 @@ export function AdminDepartmentsClient({ data }: AdminDepartmentsClientProps) {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">
-                {adminT.departments.tabClasses}
-              </CardTitle>
+              <CardTitle className="text-base">{adminT.departments.tabClasses}</CardTitle>
             </CardHeader>
             <CardContent>
               {data.classes.length === 0 ? (
@@ -742,9 +694,7 @@ export function AdminDepartmentsClient({ data }: AdminDepartmentsClientProps) {
                       <TableHead>{adminT.departments.nameLabel}</TableHead>
                       <TableHead>{adminT.users.departmentLabel}</TableHead>
                       <TableHead>{adminT.users.levelLabel}</TableHead>
-                      <TableHead className="text-end">
-                        {adminT.common.actions}
-                      </TableHead>
+                      <TableHead className="text-end">{adminT.common.actions}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -755,9 +705,7 @@ export function AdminDepartmentsClient({ data }: AdminDepartmentsClientProps) {
                             {cls.code}
                           </Badge>
                         </TableCell>
-                        <TableCell className="font-medium text-foreground">
-                          {cls.name}
-                        </TableCell>
+                        <TableCell className="font-medium text-foreground">{cls.name}</TableCell>
                         <TableCell className="text-xs text-muted-foreground">
                           {deptsById.get(cls.department_id)?.code ?? "—"}
                         </TableCell>
@@ -777,10 +725,7 @@ export function AdminDepartmentsClient({ data }: AdminDepartmentsClientProps) {
                               })
                             }
                           >
-                            <Trash2
-                              className="size-4 text-destructive"
-                              aria-hidden="true"
-                            />
+                            <Trash2 className="size-4 text-destructive" aria-hidden="true" />
                           </Button>
                         </TableCell>
                       </TableRow>
@@ -798,16 +743,12 @@ export function AdminDepartmentsClient({ data }: AdminDepartmentsClientProps) {
         <div className="grid gap-6 lg:grid-cols-[0.9fr_1.4fr]">
           <Card variant="premium">
             <CardHeader>
-              <CardTitle className="text-base">
-                {adminT.departments.createAssignment}
-              </CardTitle>
+              <CardTitle className="text-base">{adminT.departments.createAssignment}</CardTitle>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleAssignStudent} className="space-y-3.5">
                 <div className="grid gap-1.5">
-                  <Label htmlFor="sta-student">
-                    {adminT.departments.studentLabel}
-                  </Label>
+                  <Label htmlFor="sta-student">{adminT.departments.studentLabel}</Label>
                   <select
                     id="sta-student"
                     value={assignStudentId}
@@ -825,9 +766,7 @@ export function AdminDepartmentsClient({ data }: AdminDepartmentsClientProps) {
                 </div>
 
                 <div className="grid gap-1.5">
-                  <Label htmlFor="sta-teacher">
-                    {adminT.departments.teacherLabel}
-                  </Label>
+                  <Label htmlFor="sta-teacher">{adminT.departments.teacherLabel}</Label>
                   <select
                     id="sta-teacher"
                     value={assignTeacherId}
@@ -873,9 +812,7 @@ export function AdminDepartmentsClient({ data }: AdminDepartmentsClientProps) {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">
-                {adminT.departments.tabAssignments}
-              </CardTitle>
+              <CardTitle className="text-base">{adminT.departments.tabAssignments}</CardTitle>
             </CardHeader>
             <CardContent>
               {data.assignments.length === 0 ? (
@@ -891,9 +828,7 @@ export function AdminDepartmentsClient({ data }: AdminDepartmentsClientProps) {
                       <TableHead>{adminT.departments.studentLabel}</TableHead>
                       <TableHead>{adminT.departments.teacherLabel}</TableHead>
                       <TableHead>{adminT.departments.classLabel}</TableHead>
-                      <TableHead className="text-end">
-                        {adminT.common.actions}
-                      </TableHead>
+                      <TableHead className="text-end">{adminT.common.actions}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -925,10 +860,7 @@ export function AdminDepartmentsClient({ data }: AdminDepartmentsClientProps) {
                                 })
                               }
                             >
-                              <Trash2
-                                className="size-4 text-destructive"
-                                aria-hidden="true"
-                              />
+                              <Trash2 className="size-4 text-destructive" aria-hidden="true" />
                             </Button>
                           </TableCell>
                         </TableRow>
@@ -951,12 +883,8 @@ export function AdminDepartmentsClient({ data }: AdminDepartmentsClientProps) {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>
-              {adminT.departments.safeDeleteConfirmTitle}
-            </DialogTitle>
-            <DialogDescription>
-              {adminT.departments.safeDeleteConfirmDescription}
-            </DialogDescription>
+            <DialogTitle>{adminT.departments.safeDeleteConfirmTitle}</DialogTitle>
+            <DialogDescription>{adminT.departments.safeDeleteConfirmDescription}</DialogDescription>
           </DialogHeader>
           {pendingDelete ? (
             <p className="rounded-lg border border-border bg-muted/40 p-3 font-mono text-xs text-foreground">
@@ -967,11 +895,7 @@ export function AdminDepartmentsClient({ data }: AdminDepartmentsClientProps) {
             <DialogClose asChild>
               <Button variant="secondary">{adminT.common.cancel}</Button>
             </DialogClose>
-            <Button
-              variant="destructive"
-              loading={deleting}
-              onClick={handleConfirmDelete}
-            >
+            <Button variant="destructive" loading={deleting} onClick={handleConfirmDelete}>
               {adminT.common.delete}
             </Button>
           </DialogFooter>

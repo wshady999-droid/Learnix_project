@@ -20,13 +20,7 @@ import { useLocale } from "@/components/i18n/locale-provider";
 import { useTheme } from "@/components/theme/theme-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Textarea, fieldBase } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LOCALE_METADATA, SUPPORTED_LOCALES, type Locale } from "@/i18n";
@@ -35,6 +29,7 @@ import {
   COUNTRY_CALLING_CODES,
   DEFAULT_COUNTRY_ISO2,
   findCountryByIso2,
+  type CountryCode,
 } from "@/lib/auth/countries";
 import { evaluatePasswordStrength } from "@/lib/auth/validation";
 import type { Theme } from "@/lib/preferences";
@@ -64,8 +59,7 @@ interface ProfileSettingsClientProps {
 const DARK_GLASS_CARD =
   "border-border bg-card text-foreground backdrop-blur-xl shadow-[0_10px_34px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)] dark:border-border dark:bg-card";
 
-const DARK_GLASS_INNER =
-  "border-border bg-muted backdrop-blur-md";
+const DARK_GLASS_INNER = "border-border bg-muted backdrop-blur-md";
 
 const DARK_GLASS_FIELD =
   "border-border bg-muted text-foreground backdrop-blur-md focus-visible:border-emerald-400/50";
@@ -113,16 +107,12 @@ export function ProfileSettingsClient({
   const authT = getAuthDictionary(locale);
 
   const [fullName, setFullName] = useState(profile.full_name ?? "");
-  const [countryIso2, setCountryIso2] = useState(
-    profile.country_code || DEFAULT_COUNTRY_ISO2,
+  const [countryIso2, setCountryIso2] = useState<CountryCode>(
+    (profile.country_code as CountryCode) || DEFAULT_COUNTRY_ISO2,
   );
-  const [phone, setPhone] = useState(
-    extractNationalDigits(profile.phone, profile.country_code),
-  );
+  const [phone, setPhone] = useState(extractNationalDigits(profile.phone, profile.country_code));
   const [bio, setBio] = useState(profile.bio ?? "");
-  const [specialization, setSpecialization] = useState(
-    profile.specialization ?? "",
-  );
+  const [specialization, setSpecialization] = useState(profile.specialization ?? "");
   const [avatarUrl, setAvatarUrl] = useState<string | null>(profile.avatar_url);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
@@ -178,9 +168,7 @@ export function ProfileSettingsClient({
         return;
       }
 
-      const { data: urlData } = supabase.storage
-        .from("profile-pictures")
-        .getPublicUrl(filePath);
+      const { data: urlData } = supabase.storage.from("profile-pictures").getPublicUrl(filePath);
 
       const publicUrl = urlData.publicUrl;
       setAvatarUrl(publicUrl);
@@ -312,9 +300,7 @@ export function ProfileSettingsClient({
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
               {authT.profile.pageTitle}
             </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {authT.profile.pageSubtitle}
-            </p>
+            <p className="mt-1 text-sm text-muted-foreground">{authT.profile.pageSubtitle}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="gold">
@@ -427,7 +413,7 @@ export function ProfileSettingsClient({
                   <select
                     id="profile-country"
                     value={countryIso2}
-                    onChange={(e) => setCountryIso2(e.target.value)}
+                    onChange={(e) => setCountryIso2(e.target.value as CountryCode)}
                     className={cn(fieldBase, "h-10 py-2", DARK_GLASS_FIELD)}
                   >
                     {COUNTRY_CALLING_CODES.map((c) => (
@@ -453,9 +439,7 @@ export function ProfileSettingsClient({
 
               {profile.role === "teacher" && (
                 <div className="grid gap-2">
-                  <Label htmlFor="profile-specialization">
-                    Academic Specialization
-                  </Label>
+                  <Label htmlFor="profile-specialization">Academic Specialization</Label>
                   <Input
                     id="profile-specialization"
                     value={specialization}
@@ -502,9 +486,7 @@ export function ProfileSettingsClient({
             <form onSubmit={handleSavePreferences} className="space-y-6">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="grid gap-2">
-                  <Label htmlFor="pref-locale">
-                    {authT.profile.languagePreferenceLabel}
-                  </Label>
+                  <Label htmlFor="pref-locale">{authT.profile.languagePreferenceLabel}</Label>
                   <select
                     id="pref-locale"
                     value={preferredLocale}
@@ -527,9 +509,15 @@ export function ProfileSettingsClient({
                     onChange={(e) => setPreferredTheme(e.target.value as Theme)}
                     className={cn(fieldBase, "h-10 py-2", DARK_GLASS_FIELD)}
                   >
-                    <option value="light" className="bg-popover text-foreground">{t.theme.light}</option>
-                    <option value="dark" className="bg-popover text-foreground">{t.theme.dark}</option>
-                    <option value="system" className="bg-popover text-foreground">{t.theme.system}</option>
+                    <option value="light" className="bg-popover text-foreground">
+                      {t.theme.light}
+                    </option>
+                    <option value="dark" className="bg-popover text-foreground">
+                      {t.theme.dark}
+                    </option>
+                    <option value="system" className="bg-popover text-foreground">
+                      {t.theme.system}
+                    </option>
                   </select>
                 </div>
               </div>
@@ -558,7 +546,7 @@ export function ProfileSettingsClient({
                   ).map((item) => (
                     <label
                       key={item.key}
-                      className="flex cursor-pointer items-center justify-between rounded-lg border border-border bg-muted px-3.5 py-2.5 text-xs font-medium text-foreground select-none transition-colors hover:border-border hover:bg-popover/65"
+                      className="flex cursor-pointer items-center justify-between rounded-lg border border-border bg-muted px-3.5 py-2.5 text-xs font-medium text-foreground transition-colors select-none hover:border-border hover:bg-popover/65"
                     >
                       <span>{item.label}</span>
                       <input
@@ -599,9 +587,7 @@ export function ProfileSettingsClient({
             <form onSubmit={handleChangePassword} className="space-y-4" noValidate>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="grid gap-2">
-                  <Label htmlFor="profile-new-password">
-                    {authT.recovery.newPasswordLabel}
-                  </Label>
+                  <Label htmlFor="profile-new-password">{authT.recovery.newPasswordLabel}</Label>
                   <Input
                     id="profile-new-password"
                     type="password"
@@ -631,10 +617,7 @@ export function ProfileSettingsClient({
                 </div>
               </div>
 
-              <PasswordStrengthChecklist
-                password={newPassword}
-                labels={authT.passwordRules}
-              />
+              <PasswordStrengthChecklist password={newPassword} labels={authT.passwordRules} />
 
               {passwordError ? (
                 <div

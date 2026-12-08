@@ -4,26 +4,12 @@ import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import {
-  Bell,
-  CheckCheck,
-  ExternalLink,
-  Mail,
-  MailOpen,
-  Settings2,
-  Trash2,
-} from "lucide-react";
+import { Bell, CheckCheck, ExternalLink, Mail, MailOpen, Settings2, Trash2 } from "lucide-react";
 
 import { EmptyState } from "@/components/feedback/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import {
@@ -36,10 +22,7 @@ import {
   translateNotificationType,
 } from "@/i18n/notification-translations";
 import { useLocale } from "@/components/i18n/locale-provider";
-import type {
-  NotificationPreferencesMap,
-  SharedNotificationItem,
-} from "@/services/shared/queries";
+import type { NotificationPreferencesMap, SharedNotificationItem } from "@/services/shared/queries";
 
 interface NotificationsCenterClientProps {
   userId: string;
@@ -51,8 +34,7 @@ interface NotificationsCenterClientProps {
 const DARK_GLASS_CARD =
   "border-border bg-card text-foreground backdrop-blur-xl shadow-[0_10px_34px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)] dark:border-border dark:bg-card";
 
-const DARK_GLASS_ITEM =
-  "border-border bg-muted backdrop-blur-md";
+const DARK_GLASS_ITEM = "border-border bg-muted backdrop-blur-md";
 
 const DARK_GLASS_UNREAD_ITEM =
   "border-[#C99A22]/50 bg-card backdrop-blur-md shadow-[0_0_20px_rgba(201,154,34,0.1)]";
@@ -68,8 +50,7 @@ export function NotificationsCenterClient({
   const notifT = getNotificationStrings(locale);
   const [isPending, startTransition] = useTransition();
   const [filter, setFilter] = useState<"all" | "unread">("all");
-  const [prefs, setPrefs] =
-    useState<NotificationPreferencesMap>(initialPreferences);
+  const [prefs, setPrefs] = useState<NotificationPreferencesMap>(initialPreferences);
 
   useEffect(() => {
     const supabase = createSupabaseBrowserClient();
@@ -94,8 +75,7 @@ export function NotificationsCenterClient({
     };
   }, [userId, router]);
 
-  const visibleItems =
-    filter === "unread" ? items.filter((i) => !i.isRead) : items;
+  const visibleItems = filter === "unread" ? items.filter((i) => !i.isRead) : items;
 
   function handleToggleRead(item: SharedNotificationItem) {
     startTransition(async () => {
@@ -207,9 +187,7 @@ export function NotificationsCenterClient({
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
             {notifT.pageTitle.split(" | ")[0]}
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {notifT.pageDescription}
-          </p>
+          <p className="mt-1 text-sm text-muted-foreground">{notifT.pageDescription}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -235,7 +213,7 @@ export function NotificationsCenterClient({
               size="sm"
               disabled={isPending}
               onClick={handleMarkAllRead}
-              className="border-border bg-card hover:bg-card min-h-[44px]"
+              className="min-h-[44px] border-border bg-card hover:bg-card"
             >
               <CheckCheck className="mr-1.5 size-4" />
               {notifT.markAllRead}
@@ -247,7 +225,7 @@ export function NotificationsCenterClient({
               size="sm"
               disabled={isPending}
               onClick={handleDeleteAll}
-              className="border-destructive/35 bg-destructive/10 text-destructive hover:bg-destructive/20 min-h-[44px]"
+              className="min-h-[44px] border-destructive/35 bg-destructive/10 text-destructive hover:bg-destructive/20"
             >
               <Trash2 className="mr-1.5 size-4" />
               {notifT.deleteAll}
@@ -263,19 +241,13 @@ export function NotificationsCenterClient({
               <Bell className="size-4 text-[#C99A22]" />
               <span>{notifT.sectionTitle}</span>
             </CardTitle>
-            <CardDescription>
-              {notifT.sectionDescription}
-            </CardDescription>
+            <CardDescription>{notifT.sectionDescription}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 pt-4">
             {visibleItems.length === 0 ? (
               <EmptyState
                 icon={Bell}
-                title={
-                  filter === "unread"
-                    ? notifT.emptyCaughtUp
-                    : notifT.emptyNone
-                }
+                title={filter === "unread" ? notifT.emptyCaughtUp : notifT.emptyNone}
                 description={notifT.emptyDescription}
               />
             ) : (
@@ -298,12 +270,8 @@ export function NotificationsCenterClient({
                         {item.createdAt.slice(0, 16).replace("T", " ")}
                       </span>
                     </div>
-                    <p className="text-sm font-semibold text-foreground">
-                      {item.title}
-                    </p>
-                    <p className="text-xs leading-relaxed text-muted-foreground">
-                      {item.body}
-                    </p>
+                    <p className="text-sm font-semibold text-foreground">{item.title}</p>
+                    <p className="text-xs leading-relaxed text-muted-foreground">{item.body}</p>
                   </div>
 
                   <div className="flex shrink-0 items-center gap-2">
@@ -325,11 +293,7 @@ export function NotificationsCenterClient({
                       size="sm"
                       disabled={isPending}
                       onClick={() => handleToggleRead(item)}
-                      title={
-                        item.isRead
-                          ? notifT.markAsUnread
-                          : notifT.markAsRead
-                      }
+                      title={item.isRead ? notifT.markAsUnread : notifT.markAsRead}
                     >
                       {item.isRead ? (
                         <>
@@ -367,9 +331,7 @@ export function NotificationsCenterClient({
               <Settings2 className="size-4 text-[#C99A22]" />
               <span>{notifT.preferencesTitle}</span>
             </CardTitle>
-            <CardDescription>
-              {notifT.preferencesDescription}
-            </CardDescription>
+            <CardDescription>{notifT.preferencesDescription}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 pt-4">
             {prefItems.map((pref) => {
@@ -383,12 +345,8 @@ export function NotificationsCenterClient({
                   )}
                 >
                   <div className="space-y-0.5">
-                    <p className="text-xs font-semibold text-foreground">
-                      {pref.label}
-                    </p>
-                    <p className="text-[11px] leading-snug text-muted-foreground">
-                      {pref.desc}
-                    </p>
+                    <p className="text-xs font-semibold text-foreground">{pref.label}</p>
+                    <p className="text-[11px] leading-snug text-muted-foreground">{pref.desc}</p>
                   </div>
                   <button
                     type="button"

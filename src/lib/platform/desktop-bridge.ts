@@ -21,10 +21,7 @@ declare global {
 }
 
 export function isDesktopAppRuntime(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    typeof window.learnixDesktop !== "undefined"
-  );
+  return typeof window !== "undefined" && typeof window.learnixDesktop !== "undefined";
 }
 
 export function getDesktopBridge(): LearnixDesktopBridge | null {

@@ -1,13 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import {
-  GraduationCap,
-  Layers,
-  Settings,
-  ShieldCheck,
-  Sparkles,
-} from "lucide-react";
+import { GraduationCap, Layers, Settings, ShieldCheck, Sparkles } from "lucide-react";
 
 import { UserAccountBar } from "@/components/auth/user-account-bar";
 import { useLocale } from "@/components/i18n/locale-provider";
@@ -30,10 +24,7 @@ interface RoleWorkspaceLandingProps {
   profile: ProfileRow;
 }
 
-export function RoleWorkspaceLanding({
-  workspaceRole,
-  profile,
-}: RoleWorkspaceLandingProps) {
+export function RoleWorkspaceLanding({ workspaceRole, profile }: RoleWorkspaceLandingProps) {
   const { locale, t } = useLocale();
   const authT = getAuthDictionary(locale);
   const roleLabel = t.roles[workspaceRole];
@@ -65,22 +56,15 @@ export function RoleWorkspaceLanding({
             <CardTitle className="text-2xl font-bold tracking-tight">
               {profile.full_name || profile.email}
             </CardTitle>
-            <CardDescription className="font-mono text-xs">
-              {profile.email}
-            </CardDescription>
+            <CardDescription className="font-mono text-xs">{profile.email}</CardDescription>
           </CardHeader>
 
           <CardContent className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="rounded-xl border border-border bg-muted/40 p-4">
-                <p className="text-xs text-muted-foreground">
-                  {authT.profile.roleBadgeLabel}
-                </p>
+                <p className="text-xs text-muted-foreground">{authT.profile.roleBadgeLabel}</p>
                 <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                  <GraduationCap
-                    className="size-4 text-gold-foreground"
-                    aria-hidden="true"
-                  />
+                  <GraduationCap className="size-4 text-gold-foreground" aria-hidden="true" />
                   <span>{t.roles[profile.role]}</span>
                 </p>
               </div>

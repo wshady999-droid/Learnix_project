@@ -68,11 +68,7 @@ export async function createExam(
     status: "draft",
   };
 
-  const { data, error } = await supabase
-    .from("exams")
-    .insert(payload)
-    .select("*")
-    .single();
+  const { data, error } = await supabase.from("exams").insert(payload).select("*").single();
 
   if (error) return { ok: false, error: error.message };
   return { ok: true, data };

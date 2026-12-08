@@ -198,14 +198,14 @@ export function StudentShell({
             sections={sections}
             title={`${studentT.overview.welcomePrefix} ${studentName}`}
             actions={
-              <div className="hidden md:flex items-center gap-2">
+              <div className="hidden items-center gap-2 md:flex">
                 <GlobalSearchTrigger />
                 <NotificationBell />
                 <LanguageSelector />
               </div>
             }
             endActions={
-              <div className="hidden md:flex items-center">
+              <div className="hidden items-center md:flex">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button
@@ -250,7 +250,11 @@ export function StudentShell({
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem asChild>
-                      <PWAInstallButton variant="default" showLabel={true} className="w-full justify-start" />
+                      <PWAInstallButton
+                        variant="default"
+                        showLabel={true}
+                        className="w-full justify-start"
+                      />
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
@@ -291,10 +295,7 @@ export function StudentShell({
                           className="size-5 rounded-full object-cover"
                         />
                       ) : (
-                        <GraduationCap
-                          className="size-4 text-emerald-500"
-                          aria-hidden="true"
-                        />
+                        <GraduationCap className="size-4 text-emerald-500" aria-hidden="true" />
                       )}
                     </Button>
                   </DropdownMenuTrigger>
@@ -322,7 +323,11 @@ export function StudentShell({
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem asChild>
-                      <PWAInstallButton variant="default" showLabel={true} className="w-full justify-start" />
+                      <PWAInstallButton
+                        variant="default"
+                        showLabel={true}
+                        className="w-full justify-start"
+                      />
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
@@ -341,7 +346,7 @@ export function StudentShell({
 
           <main
             id="main-content"
-            className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-4 pt-6 pb-24 sm:px-6 md:pb-12 lg:px-8"
+            className="mx-auto w-full max-w-[1600px] min-w-0 flex-1 px-4 pt-6 pb-24 sm:px-6 md:pb-12 lg:px-8"
           >
             {children}
           </main>

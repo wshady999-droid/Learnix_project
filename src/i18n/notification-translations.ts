@@ -19,7 +19,7 @@ export interface NotificationStrings {
   filterAll: string;
   filterUnread: string;
   preferencesTitle: string;
-    preferencesDescription: string;
+  preferencesDescription: string;
   bellTitle: (unreadCount: number) => string;
   bellMarkAllRead: string;
   bellEmpty: string;
@@ -38,11 +38,9 @@ export interface NotificationStrings {
 const base: Record<Locale, Omit<NotificationStrings, "bellTitle">> = {
   en: {
     pageTitle: "Notifications | Learnix",
-    pageDescription:
-      "Realtime academic notifications and alert preferences.",
+    pageDescription: "Realtime academic notifications and alert preferences.",
     sectionTitle: "Notification History",
-    sectionDescription:
-      "Notifications remain in your history until you explicitly delete them.",
+    sectionDescription: "Notifications remain in your history until you explicitly delete them.",
     emptyCaughtUp: "You're all caught up!",
     emptyNone: "No notifications yet",
     emptyDescription:
@@ -58,8 +56,7 @@ const base: Record<Locale, Omit<NotificationStrings, "bellTitle">> = {
     filterAll: "All",
     filterUnread: "Unread",
     preferencesTitle: "Notification Preferences",
-    preferencesDescription:
-      "Control which realtime academic alerts are delivered to you.",
+    preferencesDescription: "Control which realtime academic alerts are delivered to you.",
     bellMarkAllRead: "Mark all read",
     bellEmpty: "No notifications yet.",
     bellAllPreferences: "All & Preferences",
@@ -75,15 +72,12 @@ const base: Record<Locale, Omit<NotificationStrings, "bellTitle">> = {
   },
   ar: {
     pageTitle: "الإشعارات | Learnix",
-    pageDescription:
-      "التنبيهات الأكاديمية المباشرة وتفضيلات الإشعارات.",
+    pageDescription: "التنبيهات الأكاديمية المباشرة وتفضيلات الإشعارات.",
     sectionTitle: "سجل الإشعارات",
-    sectionDescription:
-      "تبقى الإشعارات في سجلحك حتى تحذفها بشكل صريح.",
+    sectionDescription: "تبقى الإشعارات في سجلحك حتى تحذفها بشكل صريح.",
     emptyCaughtUp: "لقد اطلعت على كل شيء!",
     emptyNone: "لا توجد إشعارات بعد",
-    emptyDescription:
-      "ستظهر الواجبات والاختبارات والدرجات والرسائل الجديدة هنا بشكل فوري.",
+    emptyDescription: "ستظهر الواجبات والاختبارات والدرجات والرسائل الجديدة هنا بشكل فوري.",
     announcementLabel: "إعلان",
     markAllRead: "تحديد الكل كمقروء",
     deleteAll: "حذف الكل",
@@ -95,8 +89,7 @@ const base: Record<Locale, Omit<NotificationStrings, "bellTitle">> = {
     filterAll: "الكل",
     filterUnread: "غير مقروء",
     preferencesTitle: "تفضيلات الإشعارات",
-    preferencesDescription:
-      "تحكم في التنبيهات الأكاديمية المباشرة التي تصلك.",
+    preferencesDescription: "تحكم في التنبيهات الأكاديمية المباشرة التي تصلك.",
     bellMarkAllRead: "تحديد الكل كمقروء",
     bellEmpty: "لا توجد إشعارات بعد.",
     bellAllPreferences: "الكل و التفضيلات",
@@ -112,15 +105,13 @@ const base: Record<Locale, Omit<NotificationStrings, "bellTitle">> = {
   },
   de: {
     pageTitle: "Benachrichtigungen | Learnix",
-    pageDescription:
-      "Echtzeit-Akademische Benachrichtigungen und Einstellungen.",
+    pageDescription: "Echtzeit-Akademische Benachrichtigungen und Einstellungen.",
     sectionTitle: "Benachrichtigungshistorie",
     sectionDescription:
       "Benachrichtigungen bleiben in Ihrem Verlauf, bis Sie sie explizit löschen.",
     emptyCaughtUp: "Sie sind auf dem neuesten Stand!",
     emptyNone: "Noch keine Benachrichtigungen",
-    emptyDescription:
-      "Neue Aufgaben, Quizze, Noten und Nachrichten erscheinen hier in Echtzeit.",
+    emptyDescription: "Neue Aufgaben, Quizze, Noten und Nachrichten erscheinen hier in Echtzeit.",
     announcementLabel: "Ankündigung",
     markAllRead: "Alle als gelesen markieren",
     deleteAll: "Alle löschen",
@@ -149,15 +140,13 @@ const base: Record<Locale, Omit<NotificationStrings, "bellTitle">> = {
   },
   it: {
     pageTitle: "Notifiche | Learnix",
-    pageDescription:
-      "Notifiche accademiche in tempo reale e preferenze di avviso.",
+    pageDescription: "Notifiche accademiche in tempo reale e preferenze di avviso.",
     sectionTitle: "Cronologia Notifiche",
     sectionDescription:
       "Le notifiche rimangono nella tua cronologia finché non le elimini esplicitamente.",
     emptyCaughtUp: "Sei aggiornato!",
     emptyNone: "Nessuna notifica ancora",
-    emptyDescription:
-      "Nuovi compiti, verifiche, voti e messaggi appariranno qui in tempo reale.",
+    emptyDescription: "Nuovi compiti, verifiche, voti e messaggi appariranno qui in tempo reale.",
     announcementLabel: "Annuncio",
     markAllRead: "Segna tutto come letto",
     deleteAll: "Elimina tutto",
@@ -169,8 +158,7 @@ const base: Record<Locale, Omit<NotificationStrings, "bellTitle">> = {
     filterAll: "Tutti",
     filterUnread: "Non letti",
     preferencesTitle: "Preferenze Notifiche",
-    preferencesDescription:
-      "Controlla quali avvisi accademici in tempo reale ti vengono inviati.",
+    preferencesDescription: "Controlla quali avvisi accademici in tempo reale ti vengono inviati.",
     bellMarkAllRead: "Segna tutto come letto",
     bellEmpty: "Nessuna notifica ancora.",
     bellAllPreferences: "Tutti & Preferenze",
@@ -186,8 +174,7 @@ const base: Record<Locale, Omit<NotificationStrings, "bellTitle">> = {
   },
   fr: {
     pageTitle: "Notifications | Learnix",
-    pageDescription:
-      "Alertes académiques en temps réel et préférences de notification.",
+    pageDescription: "Alertes académiques en temps réel et préférences de notification.",
     sectionTitle: "Historique des Notifications",
     sectionDescription:
       "Les notifications restent dans votre historique jusqu'à ce que vous les supprimiez explicitement.",
@@ -225,7 +212,16 @@ const base: Record<Locale, Omit<NotificationStrings, "bellTitle">> = {
 
 export function getNotificationStrings(locale: Locale): NotificationStrings {
   const strings = base[locale];
-  const bellBase = locale === "ar" ? "الإشعارات" : locale === "de" ? "Benachrichtigungen" : locale === "it" ? "Notifiche" : locale === "fr" ? "Notifications" : "Notifications";
+  const bellBase =
+    locale === "ar"
+      ? "الإشعارات"
+      : locale === "de"
+        ? "Benachrichtigungen"
+        : locale === "it"
+          ? "Notifiche"
+          : locale === "fr"
+            ? "Notifications"
+            : "Notifications";
   return {
     ...strings,
     bellTitle: (unreadCount: number) =>
@@ -233,10 +229,7 @@ export function getNotificationStrings(locale: Locale): NotificationStrings {
   };
 }
 
-export function translateNotificationType(
-  locale: Locale,
-  type: string | null | undefined,
-): string {
+export function translateNotificationType(locale: Locale, type: string | null | undefined): string {
   if (!type) return "";
   const t = base[locale];
   const key = `type${type.charAt(0).toUpperCase()}${type.slice(1)}` as

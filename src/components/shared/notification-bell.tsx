@@ -20,7 +20,10 @@ import {
   sharedDeleteNotificationAction,
   sharedMarkNotificationReadAction,
 } from "@/services/shared/actions";
-import { getNotificationStrings, translateNotificationType } from "@/i18n/notification-translations";
+import {
+  getNotificationStrings,
+  translateNotificationType,
+} from "@/i18n/notification-translations";
 import { useLocale } from "@/components/i18n/locale-provider";
 
 interface BellItem {
@@ -208,9 +211,7 @@ export function NotificationBell() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-80 p-0">
         <DropdownMenuLabel className="flex items-center justify-between px-3 py-2.5">
-          <span className="text-xs font-semibold">
-            {notifT.bellTitle(unreadCount)}
-          </span>
+          <span className="text-xs font-semibold">{notifT.bellTitle(unreadCount)}</span>
           <div className="flex items-center gap-1">
             {unreadCount > 0 && (
               <Button
@@ -228,7 +229,7 @@ export function NotificationBell() {
               <Button
                 variant="outline"
                 size="sm"
-                className="h-7 px-2 text-[11px] border-destructive/35 bg-destructive/10 text-destructive hover:bg-destructive/20"
+                className="h-7 border-destructive/35 bg-destructive/10 px-2 text-[11px] text-destructive hover:bg-destructive/20"
                 disabled={isPending || deleteAllConfirm}
                 onClick={handleDeleteAll}
               >
@@ -240,9 +241,7 @@ export function NotificationBell() {
         <DropdownMenuSeparator />
         <div className="max-h-80 space-y-1 overflow-y-auto p-2">
           {items.length === 0 ? (
-            <p className="py-6 text-center text-xs text-muted-foreground">
-              {notifT.bellEmpty}
-            </p>
+            <p className="py-6 text-center text-xs text-muted-foreground">{notifT.bellEmpty}</p>
           ) : (
             items.map((item) => (
               <div

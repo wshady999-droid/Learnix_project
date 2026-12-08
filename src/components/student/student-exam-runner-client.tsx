@@ -18,12 +18,16 @@ import {
   RefreshCw,
   Save,
   Send,
-  ShieldAlert,
   ShieldCheck,
   XCircle,
 } from "lucide-react";
 
 import { useLocale } from "@/components/i18n/locale-provider";
+import {
+  preloadExamPhoneDetector,
+  type MonitorStatus,
+  type PhoneDetectionPayload,
+} from "@/components/student/exam-monitor";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -44,6 +48,7 @@ import {
 } from "@/lib/quiz-format";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
+  studentConfirmExamResumeAction,
   studentLogExamViolationAction,
   studentLogPhoneDetectionAction,
   studentSaveExamAnswerAction,
@@ -51,7 +56,6 @@ import {
   studentSubmitExamAttemptAction,
 } from "@/services/student/actions";
 import type { StudentExamRunnerData } from "@/services/student/queries";
-import type { MonitorStatus, PhoneDetectionPayload } from "@/components/student/exam-monitor";
 
 const ExamAiMonitor = dynamic(() => import("./exam-monitor"), { ssr: false });
 
@@ -82,22 +86,67 @@ function describeCameraError(err: unknown): string {
   }
   const name = err.name || "";
   const msg = err.message || "";
-  if (name === "NotAllowedError" || /permission/i.test(msg)) {
+  if (name === "NotAllowedError" || /permission|denied/i.test(msg)) {
     return "Camera permission was denied. Click the camera icon in your browser's address bar, allow camera access for this site, then press Retry.";
   }
   if (name === "NotFoundError" || /no.*(device|camera)/i.test(msg)) {
-    return "No camera was detected on this device. Please connect a webcam and press Retry.";
+    return "No camera was detected on this device. Please connect a functioning webcam and press Retry.";
   }
-  if (name === "NotReadableError" || /in use/i.test(msg)) {
-    return "The camera is currently in use by another application (Zoom, Teams, another browser tab). Close those apps, then press Retry.";
+  if (name === "NotReadableError" || /in use|could not start/i.test(msg)) {
+    return "The camera is unavailable or currently in use by another application (Zoom, Teams, another tab). Close other camera apps, then press Retry.";
   }
   if (name === "OverconstrainedError") {
-    return "Your camera does not support the required video settings. Please press Retry or use a different camera.";
+    return "Your camera does not support the required video settings. Please press Retry or select a different camera.";
   }
   if (name === "SecurityError") {
     return "Camera access is blocked on insecure pages. Please use HTTPS (or localhost) to take this exam.";
   }
   return msg || "Camera could not be started. Please check your device and browser settings.";
+}
+
+function isLiveCameraStreamHealthy(
+  stream: MediaStream | null,
+  video: HTMLVideoElement | null,
+  requireVideoFrames: boolean,
+): boolean {
+  if (!stream || !stream.active) return false;
+  const videoTracks = stream.getVideoTracks();
+  if (videoTracks.length === 0) return false;
+  const allTracksLive = videoTracks.every(
+    (track) => track.readyState === "live" && track.enabled && !track.muted,
+  );
+  if (!allTracksLive) return false;
+
+  if (requireVideoFrames) {
+    if (!video) return false;
+    if (video.ended || video.readyState < 2 || video.videoWidth <= 0 || video.videoHeight <= 0) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+function formatViolationLabel(reason: string | null): string {
+  if (!reason) return "proctoring monitoring event";
+  switch (reason) {
+    case "PHONE_DETECTED":
+      return "mobile phone detected on camera";
+    case "camera_permission_revoked":
+      return "camera permission removed during exam";
+    case "camera_disconnected":
+      return "camera stream interrupted or disconnected";
+    case "navigation_exit":
+      return "leaving the examination page";
+    case "browser_back_navigation":
+      return "browser back navigation attempt";
+    case "page_exit":
+      return "refreshing or closing the examination page";
+    case "session_interrupted":
+      return "examination session interrupted";
+    default:
+      return reason.replace(/_/g, " ");
+  }
 }
 
 export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) {
@@ -106,59 +155,91 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
   const t = getStudentDictionary(locale);
   const [isPending, startTransition] = useTransition();
 
-  const [cameraConsent, setCameraConsent] = useState(false);
-  const [guardianConsent, setGuardianConsent] = useState(false);
+  const activeAttempt = data.activeAttempt;
+
+  const [cameraConsent, setCameraConsent] = useState(
+    Boolean(activeAttempt?.camera_consent_granted),
+  );
+  const [guardianConsent, setGuardianConsent] = useState(
+    Boolean(activeAttempt?.guardian_consent_confirmed),
+  );
   const [cameraVerified, setCameraVerified] = useState(false);
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [isRequestingCamera, setIsRequestingCamera] = useState(false);
-  const [monitorStatus, setMonitorStatus] = useState<MonitorStatus>("initializing");
+  const [, setMonitorStatus] = useState<MonitorStatus>("initializing");
   const [videoReady, setVideoReady] = useState(false);
+
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
+  const trackCleanupRef = useRef<(() => void) | null>(null);
+  const streamActivatedAtRef = useRef<number>(0);
 
-  const [awaitingCameraReVerify, setAwaitingCameraReVerify] = useState(false);
-  const resumeHandledRef = useRef(false);
+  const initialResumeApproved = Boolean(
+    activeAttempt &&
+    activeAttempt.status === "in_progress" &&
+    activeAttempt.resume_status === "approved",
+  );
 
-  const stopCameraStream = useCallback(() => {
-    if (mediaStreamRef.current) {
-      for (const track of mediaStreamRef.current.getTracks()) {
-        track.stop();
-      }
-      mediaStreamRef.current = null;
-    }
-    if (videoRef.current) {
-      videoRef.current.srcObject = null;
-    }
-    setCameraActive(false);
-    setVideoReady(false);
-  }, []);
+  const [awaitingCameraReVerify, setAwaitingCameraReVerify] =
+    useState<boolean>(initialResumeApproved);
+  const [activeExpiresAtIso, setActiveExpiresAtIso] = useState<string>(
+    () =>
+      activeAttempt?.expires_at ??
+      new Date(Date.now() + data.exam.duration_minutes * 60000).toISOString(),
+  );
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isSavingAnswer, setIsSavingAnswer] = useState(false);
   const [lastSavedIso, setLastSavedIso] = useState<string | null>(null);
   const [submitDialogOpen, setSubmitDialogOpen] = useState(false);
-  const [isPaused, setIsPaused] = useState<boolean>(Boolean(data.activeAttempt?.is_paused));
+  const [exitWarningOpen, setExitWarningOpen] = useState(false);
+  const [pendingExitHref, setPendingExitHref] = useState<string | null>(null);
+
+  const [isPaused, setIsPaused] = useState<boolean>(
+    Boolean(activeAttempt?.is_paused) || initialResumeApproved,
+  );
   const [pausedReason, setPausedReason] = useState<string | null>(
-    data.activeAttempt?.paused_reason ?? null,
+    activeAttempt?.paused_reason ?? null,
   );
-  const [pausedAtIso, setPausedAtIso] = useState<string | null>(
-    data.activeAttempt?.paused_at ?? null,
-  );
-  const [localViolationCount, setLocalViolationCount] = useState(
-    data.activeAttempt?.violations_count ?? 0,
-  );
+  const [pausedAtIso, setPausedAtIso] = useState<string | null>(activeAttempt?.paused_at ?? null);
+  const [, setLocalViolationCount] = useState(activeAttempt?.violations_count ?? 0);
   const [remainingSeconds, setRemainingSeconds] = useState<number>(() => {
-    if (data.activeAttempt?.is_paused && typeof data.activeAttempt.remaining_seconds === "number") {
-      return Math.max(0, data.activeAttempt.remaining_seconds);
+    if (
+      activeAttempt &&
+      (activeAttempt.is_paused || activeAttempt.resume_status === "approved") &&
+      typeof activeAttempt.remaining_seconds === "number"
+    ) {
+      return Math.max(0, activeAttempt.remaining_seconds);
+    }
+    if (activeAttempt) {
+      return Math.max(
+        0,
+        Math.floor((new Date(activeAttempt.expires_at).getTime() - Date.now()) / 1000),
+      );
     }
     return data.exam.duration_minutes * 60;
   });
 
   const autoSubmitTriggeredRef = useRef(false);
+  const isSubmittingRef = useRef(false);
   const pauseInFlightRef = useRef(false);
+  const exitBeaconSentRef = useRef(false);
   const hadFullscreenRef = useRef(false);
+  const isPausedRef = useRef(isPaused);
+  const awaitingReVerifyRef = useRef(awaitingCameraReVerify);
+  const activeAttemptRef = useRef(activeAttempt);
   const remainingSecondsRef = useRef<number>(remainingSeconds);
+
+  useEffect(() => {
+    isPausedRef.current = isPaused;
+  }, [isPaused]);
+  useEffect(() => {
+    awaitingReVerifyRef.current = awaitingCameraReVerify;
+  }, [awaitingCameraReVerify]);
+  useEffect(() => {
+    activeAttemptRef.current = activeAttempt;
+  }, [activeAttempt]);
   useEffect(() => {
     remainingSecondsRef.current = remainingSeconds;
   }, [remainingSeconds]);
@@ -175,7 +256,6 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
     return init;
   });
 
-  const activeAttempt = data.activeAttempt;
   const currentQuestion = data.questions[currentIndex] ?? null;
   const answersMapRef = useRef(answersMap);
   const currentQuestionRef = useRef(currentQuestion);
@@ -186,32 +266,66 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
     currentQuestionRef.current = currentQuestion;
   }, [currentQuestion]);
 
-  // ===== DEBUG: log the flags ONCE per mount =====
-  useEffect(() => {
-    // eslint-disable-next-line no-console
-    console.log("[DEBUG exam-runner] flags:", {
-      examId: data.exam.id,
-      camera_monitoring_enabled: data.exam.camera_monitoring_enabled,
-      activeAttempt_id: activeAttempt?.id ?? null,
-      camera_consent_granted: activeAttempt?.camera_consent_granted ?? null,
-      isPaused,
-      videosInDom: document.querySelectorAll("video").length,
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  const stopCameraStream = useCallback(() => {
+    if (trackCleanupRef.current) {
+      trackCleanupRef.current();
+      trackCleanupRef.current = null;
+    }
+    if (mediaStreamRef.current) {
+      for (const track of mediaStreamRef.current.getTracks()) {
+        track.stop();
+      }
+      mediaStreamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    setCameraActive(false);
+    setVideoReady(false);
   }, []);
 
+  const buildCurrentDraftAnswer = useCallback(() => {
+    const q = currentQuestionRef.current;
+    if (!q) return undefined;
+    const curAns = answersMapRef.current[q.id];
+    if (
+      !curAns ||
+      (!curAns.selectedOptionId &&
+        curAns.selectedOptionIds.length === 0 &&
+        curAns.answerText.trim().length === 0)
+    ) {
+      return undefined;
+    }
+    return {
+      questionId: q.id,
+      selectedOptionId: curAns.selectedOptionId,
+      selectedOptionIds: curAns.selectedOptionIds,
+      answerText: curAns.answerText || null,
+    };
+  }, []);
+
+  // Synchronize server props when router.refresh() brings updated attempt state
   const attemptSyncKey = activeAttempt
-    ? `${activeAttempt.id}:${Boolean(activeAttempt.is_paused)}:${activeAttempt.paused_at ?? ""}:${activeAttempt.remaining_seconds ?? ""}`
+    ? `${activeAttempt.id}:${Boolean(activeAttempt.is_paused)}:${activeAttempt.resume_status}:${activeAttempt.paused_at ?? ""}:${activeAttempt.remaining_seconds ?? ""}:${activeAttempt.expires_at}`
     : "none";
   const [prevAttemptSyncKey, setPrevAttemptSyncKey] = useState(attemptSyncKey);
-  if (prevAttemptSyncKey !== attemptSyncKey && !awaitingCameraReVerify) {
+  if (prevAttemptSyncKey !== attemptSyncKey) {
     setPrevAttemptSyncKey(attemptSyncKey);
     if (activeAttempt) {
-      setIsPaused(Boolean(activeAttempt.is_paused));
-      setPausedReason(activeAttempt.paused_reason ?? null);
-      setPausedAtIso(activeAttempt.paused_at ?? null);
-      if (activeAttempt.is_paused && typeof activeAttempt.remaining_seconds === "number") {
-        setRemainingSeconds(Math.max(0, activeAttempt.remaining_seconds));
+      setActiveExpiresAtIso(activeAttempt.expires_at);
+      if (activeAttempt.resume_status === "approved") {
+        setAwaitingCameraReVerify(true);
+        setIsPaused(true);
+        if (typeof activeAttempt.remaining_seconds === "number") {
+          setRemainingSeconds(Math.max(0, activeAttempt.remaining_seconds));
+        }
+      } else if (!awaitingCameraReVerify) {
+        setIsPaused(Boolean(activeAttempt.is_paused));
+        setPausedReason(activeAttempt.paused_reason ?? null);
+        setPausedAtIso(activeAttempt.paused_at ?? null);
+        if (activeAttempt.is_paused && typeof activeAttempt.remaining_seconds === "number") {
+          setRemainingSeconds(Math.max(0, activeAttempt.remaining_seconds));
+        }
       }
     }
   }
@@ -219,67 +333,92 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
   useEffect(() => {
     if (!isPaused) {
       pauseInFlightRef.current = false;
+      exitBeaconSentRef.current = false;
     }
   }, [isPaused]);
 
-  useEffect(() => {
-    if (!activeAttempt) return;
-    const supabase = createSupabaseBrowserClient();
-    const channel = supabase
-      .channel(`learnix-exam-attempt-${activeAttempt.id}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "exam_attempts",
-          filter: `id=eq.${activeAttempt.id}`,
-        },
-        (payload) => {
-          const updated = payload.new as {
-            is_paused?: boolean;
-            status?: string;
-            resume_status?: string;
-          };
-          if (updated.is_paused === false && updated.resume_status === "approved") {
-            toast.success("Your instructor approved resuming your examination!");
-            setAwaitingCameraReVerify(true);
-            setIsPaused(true);
-            pauseInFlightRef.current = false;
-            router.refresh();
-          } else if (updated.status === "invalidated") {
-            toast.error("Your examination attempt was closed by your instructor.");
-            stopCameraStream();
-            router.refresh();
-          }
-        },
-      )
-      .subscribe();
+  const recordViolation = useCallback(
+    async (
+      violationType: string,
+      severity: "low" | "medium" | "high" | "critical",
+      details: Record<string, unknown> = {},
+      pauseExam = false,
+    ) => {
+      const attempt = activeAttemptRef.current;
+      if (!attempt) return;
+      if (
+        pauseExam &&
+        (isPausedRef.current || pauseInFlightRef.current || isSubmittingRef.current)
+      ) {
+        return;
+      }
 
-    return () => {
-      void supabase.removeChannel(channel);
-    };
-  }, [activeAttempt, router, stopCameraStream]);
+      const timestampIso = new Date().toISOString();
+      const snapshotRemaining = remainingSecondsRef.current;
+      const draftAnswer = pauseExam ? buildCurrentDraftAnswer() : undefined;
 
-  useEffect(() => {
-    if (
-      activeAttempt &&
-      activeAttempt.resume_status === "approved" &&
-      !activeAttempt.is_paused &&
-      !resumeHandledRef.current &&
-      !awaitingCameraReVerify
-    ) {
-      resumeHandledRef.current = true;
-      setAwaitingCameraReVerify(true);
-      setIsPaused(true);
-      toast.success("Your instructor approved resuming your examination!");
-    }
-  }, [activeAttempt, awaitingCameraReVerify]);
+      if (pauseExam) {
+        pauseInFlightRef.current = true;
+        isPausedRef.current = true;
+        setIsPaused(true);
+        setPausedReason(violationType);
+        setPausedAtIso(timestampIso);
+        setCameraVerified(false);
+        stopCameraStream();
+      }
+
+      setLocalViolationCount((c) => c + 1);
+      const res = await studentLogExamViolationAction({
+        attemptId: attempt.id,
+        violationType,
+        severity,
+        pauseExam,
+        remainingSeconds: snapshotRemaining,
+        draftAnswer,
+        details: {
+          ...details,
+          clientTimestamp: timestampIso,
+        },
+      });
+
+      if (pauseExam && draftAnswer && res.ok) {
+        setLastSavedIso(timestampIso);
+      }
+    },
+    [buildCurrentDraftAnswer, stopCameraStream],
+  );
+
+  const handleUnexpectedCameraLoss = useCallback(
+    (reason: "camera_permission_revoked" | "camera_disconnected", message: string) => {
+      stopCameraStream();
+      setCameraVerified(false);
+      setCameraError(message);
+
+      const attempt = activeAttemptRef.current;
+      if (
+        attempt &&
+        !isPausedRef.current &&
+        !awaitingReVerifyRef.current &&
+        !isSubmittingRef.current
+      ) {
+        toast.error("Camera access is required during examinations. Your exam has been paused.");
+        void recordViolation(reason, "critical", { reason: message }, true);
+      } else {
+        toast.warning(message);
+      }
+    },
+    [recordViolation, stopCameraStream],
+  );
 
   const requestCameraStream = useCallback(async (): Promise<boolean> => {
     setCameraError(null);
     setIsRequestingCamera(true);
+    setCameraVerified(false);
 
+    if (trackCleanupRef.current) {
+      trackCleanupRef.current();
+      trackCleanupRef.current = null;
+    }
     if (mediaStreamRef.current) {
       for (const track of mediaStreamRef.current.getTracks()) {
         track.stop();
@@ -293,6 +432,22 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
       );
       setIsRequestingCamera(false);
       return false;
+    }
+
+    // Check explicit browser permission state first if Permissions API is supported
+    if (navigator.permissions?.query) {
+      try {
+        const perm = await navigator.permissions.query({ name: "camera" as PermissionName });
+        if (perm.state === "denied") {
+          setCameraError(
+            "Camera permission is blocked in your browser settings. Allow camera access in the address bar and click Retry.",
+          );
+          setIsRequestingCamera(false);
+          return false;
+        }
+      } catch {
+        // Permissions API for 'camera' not supported in all browsers; fall through to getUserMedia
+      }
     }
 
     let stream: MediaStream | null = null;
@@ -312,218 +467,338 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
       return false;
     }
 
+    if (!isLiveCameraStreamHealthy(stream, null, false)) {
+      for (const tr of stream.getTracks()) tr.stop();
+      setCameraError(
+        "Camera stream could not be activated. Ensure your camera is connected and not blocked by a hardware privacy shutter or another app.",
+      );
+      setIsRequestingCamera(false);
+      return false;
+    }
+
     mediaStreamRef.current = stream;
+    streamActivatedAtRef.current = Date.now();
     setCameraActive(true);
 
-    const video = videoRef.current;
-    if (video) {
-      video.srcObject = stream;
-      try {
-        await video.play();
-        setVideoReady(true);
-      } catch (err) {
-        // eslint-disable-next-line no-console
-        console.warn("[camera] initial play() failed, will retry on mount:", err);
+    // Attach immediate track termination & mute listeners to every video track
+    const tracks = stream.getVideoTracks();
+    const onTrackEnded = () => {
+      if (mediaStreamRef.current !== stream) return;
+      handleUnexpectedCameraLoss(
+        "camera_permission_revoked",
+        "Camera stream ended or camera permission was revoked. Restore camera access to continue.",
+      );
+    };
+    const onTrackMuted = () => {
+      if (mediaStreamRef.current !== stream) return;
+      // Verify after 400ms whether track remained muted/dead
+      setTimeout(() => {
+        if (mediaStreamRef.current === stream && !isLiveCameraStreamHealthy(stream, null, false)) {
+          handleUnexpectedCameraLoss(
+            "camera_disconnected",
+            "Camera feed was interrupted or muted. Restore camera access to continue.",
+          );
+        }
+      }, 400);
+    };
+
+    for (const tr of tracks) {
+      tr.addEventListener("ended", onTrackEnded);
+      tr.addEventListener("mute", onTrackMuted);
+    }
+    trackCleanupRef.current = () => {
+      for (const tr of tracks) {
+        tr.removeEventListener("ended", onTrackEnded);
+        tr.removeEventListener("mute", onTrackMuted);
       }
+    };
+
+    // Attach to video element and verify actual live video frames are produced
+    let liveFramesConfirmed = false;
+    const deadline = Date.now() + 3000;
+    while (Date.now() < deadline) {
+      const video = videoRef.current;
+      if (video) {
+        if (video.srcObject !== stream) {
+          video.srcObject = stream;
+        }
+        if (video.paused) {
+          try {
+            await video.play();
+          } catch {
+            // Will retry on next poll tick
+          }
+        }
+        if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
+          liveFramesConfirmed = true;
+          break;
+        }
+      }
+      if (!isLiveCameraStreamHealthy(stream, null, false)) {
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 120));
     }
 
+    if (!isLiveCameraStreamHealthy(stream, videoRef.current, Boolean(videoRef.current))) {
+      stopCameraStream();
+      setCameraVerified(false);
+      setCameraError(
+        "Camera did not produce an active video stream. Please verify your webcam is functioning and uncovered, then retry.",
+      );
+      setIsRequestingCamera(false);
+      return false;
+    }
+
+    if (liveFramesConfirmed) {
+      setVideoReady(true);
+    }
     setCameraVerified(true);
     setIsRequestingCamera(false);
+
+    // Preload and warm up the singleton AI phone detector while on the pre-exam / re-verify screen
+    void preloadExamPhoneDetector().catch(() => undefined);
+
     return true;
-  }, []);
+  }, [handleUnexpectedCameraLoss, stopCameraStream]);
 
-// Create a ref to track video readiness without adding it to useEffect deps
-const videoReadyRef = useRef(videoReady);
-useEffect(() => {
-  videoReadyRef.current = videoReady;
-}, [videoReady]);
+  // Realtime subscription for teacher resume approval or attempt cancellation
+  useEffect(() => {
+    if (!activeAttempt) return;
+    const supabase = createSupabaseBrowserClient();
+    const channel = supabase
+      .channel(`learnix-exam-attempt-${activeAttempt.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "exam_attempts",
+          filter: `id=eq.${activeAttempt.id}`,
+        },
+        (payload) => {
+          const updated = payload.new as {
+            is_paused?: boolean;
+            status?: string;
+            resume_status?: string;
+            remaining_seconds?: number | null;
+          };
+          if (updated.status === "in_progress" && updated.resume_status === "approved") {
+            toast.success(
+              "Your instructor authorized resuming your examination! Please re-verify your camera.",
+            );
+            setAwaitingCameraReVerify(true);
+            setIsPaused(true);
+            setCameraVerified(false);
+            if (typeof updated.remaining_seconds === "number") {
+              setRemainingSeconds(Math.max(0, updated.remaining_seconds));
+            }
+            pauseInFlightRef.current = false;
+            router.refresh();
+          } else if (updated.status === "invalidated" || updated.status === "graded") {
+            toast.error("Your examination attempt was closed by your instructor.");
+            stopCameraStream();
+            router.refresh();
+          }
+        },
+      )
+      .subscribe();
 
-useEffect(() => {
-  const interval = setInterval(() => {
-    const video = videoRef.current;
-    const stream = mediaStreamRef.current;
-    
-    if (video && stream) {
-      if (video.srcObject !== stream) {
-        video.srcObject = stream;
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [activeAttempt, router, stopCameraStream]);
+
+  // Browser Camera Permissions API monitoring (detects permission revocation both pre-exam and mid-exam)
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !navigator.permissions?.query) return;
+    let permStatus: PermissionStatus | null = null;
+    let disposed = false;
+
+    const handlePermChange = () => {
+      if (disposed || !permStatus) return;
+      if (permStatus.state !== "granted") {
+        if (cameraVerified || cameraActive || (activeAttemptRef.current && !isPausedRef.current)) {
+          handleUnexpectedCameraLoss(
+            "camera_permission_revoked",
+            "Camera permission was revoked in your browser. Restore camera permission to start or continue the examination.",
+          );
+        }
       }
-      if (video.paused) {
-        video.play().catch(() => {});
-      }
-      if (!videoReadyRef.current && video.readyState >= 2) {
-        setVideoReady(true);
-        clearInterval(interval); // Stop trying once video is ready
-      }
-    }
-  }, 500);
+    };
 
-  return () => clearInterval(interval);
-}, [cameraActive, awaitingCameraReVerify, isPaused]); // نرجعهم 3 بس زي الأول
+    void navigator.permissions
+      .query({ name: "camera" as PermissionName })
+      .then((status) => {
+        if (disposed) return;
+        permStatus = status;
+        permStatus.addEventListener("change", handlePermChange);
+      })
+      .catch(() => undefined);
 
+    return () => {
+      disposed = true;
+      if (permStatus) {
+        permStatus.removeEventListener("change", handlePermChange);
+      }
+    };
+  }, [cameraActive, cameraVerified, handleUnexpectedCameraLoss]);
+
+  // Continuous stream-health watchdog (covers pre-exam verified stream AND active exam stream)
+  useEffect(() => {
+    const isActiveExamUnpaused = Boolean(activeAttempt && !isPaused && !awaitingCameraReVerify);
+    if (!cameraVerified && !cameraActive && !isActiveExamUnpaused) return;
+
+    const interval = setInterval(() => {
+      const stream = mediaStreamRef.current;
+      const video = videoRef.current;
+
+      if (video && stream) {
+        if (video.srcObject !== stream) {
+          video.srcObject = stream;
+        }
+        if (video.paused) {
+          video.play().catch(() => {});
+        }
+        if (!videoReady && video.readyState >= 2 && video.videoWidth > 0) {
+          setVideoReady(true);
+        }
+      }
+
+      const graceElapsed = Date.now() - streamActivatedAtRef.current > 3500;
+      if (stream) {
+        const healthy = isLiveCameraStreamHealthy(stream, video, graceElapsed && Boolean(video));
+        if (!healthy) {
+          handleUnexpectedCameraLoss(
+            "camera_disconnected",
+            "Camera stream stopped or disconnected. Camera access is mandatory for examinations.",
+          );
+        }
+      }
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [
+    activeAttempt,
+    awaitingCameraReVerify,
+    cameraActive,
+    cameraVerified,
+    handleUnexpectedCameraLoss,
+    isPaused,
+    videoReady,
+  ]);
+
+  // Auto-attach mandatory camera stream when entering an active, unpaused exam attempt.
+  // If camera permission was revoked or webcam is unavailable, immediately pause the exam!
+  useEffect(() => {
+    if (!activeAttempt || isPaused || awaitingCameraReVerify) return;
+    if (isLiveCameraStreamHealthy(mediaStreamRef.current, null, false)) return;
+
+    let cancelled = false;
+    void requestCameraStream().then((ok) => {
+      if (cancelled) return;
+      if (!ok && activeAttemptRef.current && !isPausedRef.current && !awaitingReVerifyRef.current) {
+        void recordViolation(
+          "camera_permission_revoked",
+          "critical",
+          { reason: "Camera unavailable or permission denied upon entering active examination" },
+          true,
+        );
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeAttempt, awaitingCameraReVerify, isPaused, recordViolation, requestCameraStream]);
 
   useEffect(() => {
-    if (isPaused) return;
-    if (
-       activeAttempt &&
-       data.exam.camera_monitoring_enabled &&
-       !mediaStreamRef.current
-      ) {
-     void requestCameraStream();
-      }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeAttempt, data.exam.camera_monitoring_enabled, isPaused]);
-
- useEffect(() => {
-   // We intentionally do NOT stop the camera when the pause reason is
-   // window_focus_lost or tab_switch — the AI needs the stream to stay
-   // alive so it can still detect a phone and hard-terminate the attempt.
-   if (isPaused && pausedReason !== "window_focus_lost" && pausedReason !== "tab_switch") {
-     // eslint-disable-next-line react-hooks/set-state-in-effect
-     stopCameraStream();
-   }
- }, [isPaused, pausedReason, stopCameraStream]);
- useEffect(() => {
-     if (isPaused) {
-       // eslint-disable-next-line no-console
-       console.log("[camera] paused → stopping stream");
-       // eslint-disable-next-line react-hooks/set-state-in-effect
-       stopCameraStream();
-     }
-   }, [isPaused, stopCameraStream]);
+    if (isPaused && !awaitingCameraReVerify) {
+      // Use setTimeout to avoid synchronous state update in effect
+      const timer = setTimeout(() => {
+        stopCameraStream();
+      }, 0);
+      return () => clearTimeout(timer);
+    }
+  }, [awaitingCameraReVerify, isPaused, stopCameraStream]);
 
   useEffect(() => {
     return () => {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       stopCameraStream();
     };
   }, [stopCameraStream]);
 
-  useEffect(() => {
-    const releaseCameraOnLifecycle = () => {
-      if (mediaStreamRef.current) {
-        for (const track of mediaStreamRef.current.getTracks()) {
-          track.stop();
-        }
-        mediaStreamRef.current = null;
-      }
-    };
-    window.addEventListener("pagehide", releaseCameraOnLifecycle);
-    window.addEventListener("beforeunload", releaseCameraOnLifecycle);
-    return () => {
-      window.removeEventListener("pagehide", releaseCameraOnLifecycle);
-      window.removeEventListener("beforeunload", releaseCameraOnLifecycle);
-    };
-  }, []);
-
-  const recordViolation = useCallback(
-    async (
-      violationType: string,
-      severity: "low" | "medium" | "high" | "critical",
-      details: Record<string, unknown> = {},
-      pauseExam = false,
-    ) => {
-      if (!activeAttempt) return;
-      if (pauseExam && (isPaused || pauseInFlightRef.current)) return;
-
-      const timestampIso = new Date().toISOString();
-      const snapshotRemaining = remainingSecondsRef.current;
-
-      if (pauseExam) {
-        pauseInFlightRef.current = true;
-        const q = currentQuestionRef.current;
-        const curAns = q ? answersMapRef.current[q.id] : undefined;
-        if (
-          q &&
-          curAns &&
-          (Boolean(curAns.selectedOptionId) ||
-            curAns.selectedOptionIds.length > 0 ||
-            curAns.answerText.trim().length > 0)
-        ) {
-          await studentSaveExamAnswerAction({
-            examId: data.exam.id,
-            attemptId: activeAttempt.id,
-            questionId: q.id,
-            selectedOptionId: curAns.selectedOptionId,
-            selectedOptionIds: curAns.selectedOptionIds,
-            answerText: curAns.answerText || null,
-          });
-          setLastSavedIso(timestampIso);
-        }
-
-        setIsPaused(true);
-        setPausedReason(violationType);
-        setPausedAtIso(timestampIso);
-      }
-
-      setLocalViolationCount((c) => c + 1);
-      await studentLogExamViolationAction({
-        attemptId: activeAttempt.id,
-        violationType,
-        severity,
-        pauseExam,
-        remainingSeconds: snapshotRemaining,
-        details: {
-          ...details,
-          clientTimestamp: timestampIso,
-        },
-      });
-    },
-    [activeAttempt, data.exam.id, isPaused],
-  );
-
   const handleAiPhoneDetected = useCallback(
-  async (payload: PhoneDetectionPayload) => {
-    if (!activeAttempt || isPaused || pauseInFlightRef.current) return;
-    if (pausedReason === "PHONE_DETECTED") return;
-
-    const timestampIso = payload.detectedAtIso || new Date().toISOString();
-    const snapshotRemaining = remainingSecondsRef.current;
-
-    setIsPaused(true);
-    setPausedReason("PHONE_DETECTED");
-    setPausedAtIso(timestampIso);
-    setLocalViolationCount((c) => c + 1);
-    pauseInFlightRef.current = true;
-
-    stopCameraStream();
-
-    try {
-      const res = await studentLogPhoneDetectionAction({
-        attemptId: activeAttempt.id,
-        confidence: payload.confidence,
-        source: payload.source,
-        remainingSeconds: snapshotRemaining,
-        details: { clientTimestamp: timestampIso, detectionSource: payload.source },
-      });
-
-      if (!res.ok) {
-        toast.error(`Error: ${res.error}`);
-        setIsPaused(false); // نرجع الطالب لو السيرفر رفض
-        pauseInFlightRef.current = false;
-      } else {
-        toast.warning("A phone was detected. Exam paused for instructor review.");
+    async (payload: PhoneDetectionPayload) => {
+      const attempt = activeAttemptRef.current;
+      if (!attempt || isPausedRef.current || pauseInFlightRef.current || isSubmittingRef.current) {
+        return;
       }
-      router.refresh();
-    } catch (e) {
-      console.error("[AI monitor] threw:", e);
-      toast.error("Network error during phone detection.");
-      setIsPaused(false);
-      pauseInFlightRef.current = false;
-    }
-  },
-  [activeAttempt, pausedReason, router, stopCameraStream, isPaused],
-);
+
+      const timestampIso = payload.detectedAtIso || new Date().toISOString();
+      const snapshotRemaining = remainingSecondsRef.current;
+      const draftAnswer = buildCurrentDraftAnswer();
+
+      pauseInFlightRef.current = true;
+      isPausedRef.current = true;
+      setIsPaused(true);
+      setPausedReason("PHONE_DETECTED");
+      setPausedAtIso(timestampIso);
+      setLocalViolationCount((c) => c + 1);
+      setCameraVerified(false);
+      stopCameraStream();
+
+      try {
+        const res = await studentLogPhoneDetectionAction({
+          attemptId: attempt.id,
+          confidence: payload.confidence,
+          source: payload.source,
+          remainingSeconds: snapshotRemaining,
+          draftAnswer,
+          details: { clientTimestamp: timestampIso, detectionSource: payload.source },
+        });
+
+        if (!res.ok) {
+          toast.error(`Proctoring pause notice: ${res.error}`);
+        } else {
+          if (draftAnswer) setLastSavedIso(timestampIso);
+          toast.warning(
+            "Mobile phone detected on camera. Your exam has been paused and your answers were saved awaiting instructor authorization.",
+          );
+        }
+        router.refresh();
+      } catch {
+        toast.error("Connection issue while recording proctoring alert. Refreshing exam status...");
+        router.refresh();
+      }
+    },
+    [buildCurrentDraftAnswer, router, stopCameraStream],
+  );
 
   const handleFinalSubmit = useCallback(
     async (dueToExpiration = false) => {
-      if (!activeAttempt || isPaused) return;
+      if (!activeAttempt || isPausedRef.current || isSubmittingRef.current) return;
+      isSubmittingRef.current = true;
       stopCameraStream();
       startTransition(async () => {
+        const draft = buildCurrentDraftAnswer();
+        if (draft) {
+          await studentSaveExamAnswerAction({
+            examId: data.exam.id,
+            attemptId: activeAttempt.id,
+            questionId: draft.questionId,
+            selectedOptionId: draft.selectedOptionId,
+            selectedOptionIds: draft.selectedOptionIds,
+            answerText: draft.answerText,
+          });
+        }
+
         const res = await studentSubmitExamAttemptAction({
           examId: data.exam.id,
           attemptId: activeAttempt.id,
         });
         if (!res.ok) {
+          isSubmittingRef.current = false;
           toast.error(res.error);
           return;
         }
@@ -534,8 +809,8 @@ useEffect(() => {
     },
     [
       activeAttempt,
+      buildCurrentDraftAnswer,
       data.exam.id,
-      isPaused,
       router,
       stopCameraStream,
       t.exams.submittedSuccessToast,
@@ -543,10 +818,11 @@ useEffect(() => {
     ],
   );
 
+  // Exam countdown timer (strictly paused whenever isPaused or awaitingCameraReVerify is true)
   useEffect(() => {
-    if (!activeAttempt || isPaused) return;
+    if (!activeAttempt || isPaused || awaitingCameraReVerify) return;
     const updateRemaining = () => {
-      const diffMs = new Date(activeAttempt.expires_at).getTime() - Date.now();
+      const diffMs = new Date(activeExpiresAtIso).getTime() - Date.now();
       const nextSec = Math.max(0, Math.floor(diffMs / 1000));
       setRemainingSeconds(nextSec);
 
@@ -559,10 +835,105 @@ useEffect(() => {
     updateRemaining();
     const interval = setInterval(updateRemaining, 1000);
     return () => clearInterval(interval);
-  }, [activeAttempt, isPaused, handleFinalSubmit]);
+  }, [activeAttempt, activeExpiresAtIso, awaitingCameraReVerify, handleFinalSubmit, isPaused]);
 
+  // Server-authoritative 5-second heartbeat during active, unpaused exam attempts
   useEffect(() => {
-    if (!activeAttempt || isPaused) return;
+    if (!activeAttempt || isPaused || awaitingCameraReVerify) return;
+
+    const sendHeartbeat = async () => {
+      if (isPausedRef.current || pauseInFlightRef.current || isSubmittingRef.current) return;
+      try {
+        const res = await fetch("/api/exams/lifecycle", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "heartbeat",
+            attemptId: activeAttempt.id,
+          }),
+        });
+        if (!res.ok) return;
+        const json = (await res.json()) as {
+          ok?: boolean;
+          data?: {
+            is_paused?: boolean;
+            resume_status?: string;
+            paused_reason?: string | null;
+            remaining_seconds?: number;
+          };
+        };
+        if (json.ok && json.data?.is_paused) {
+          if (json.data.resume_status === "approved") {
+            setAwaitingCameraReVerify(true);
+          }
+          setIsPaused(true);
+          setPausedReason(json.data.paused_reason ?? "session_interrupted");
+          if (typeof json.data.remaining_seconds === "number") {
+            setRemainingSeconds(Math.max(0, json.data.remaining_seconds));
+          }
+          stopCameraStream();
+          router.refresh();
+        }
+      } catch {
+        // Transient network hiccup; server stale-heartbeat threshold handles real disconnects
+      }
+    };
+
+    void sendHeartbeat();
+    const interval = setInterval(() => {
+      void sendHeartbeat();
+    }, 5000);
+
+    return () => clearInterval(interval);
+  }, [activeAttempt, awaitingCameraReVerify, isPaused, router, stopCameraStream]);
+
+  // Proctoring, Internal Navigation Interception, Back Button (popstate), and Page Refresh / Tab Close Pause
+  useEffect(() => {
+    if (!activeAttempt || isPaused || awaitingCameraReVerify) return;
+
+    const sendExitPauseBeacon = (reason: string) => {
+      if (
+        exitBeaconSentRef.current ||
+        isPausedRef.current ||
+        pauseInFlightRef.current ||
+        isSubmittingRef.current
+      ) {
+        return;
+      }
+      exitBeaconSentRef.current = true;
+
+      const payload = JSON.stringify({
+        action: "exit_pause",
+        examId: data.exam.id,
+        attemptId: activeAttempt.id,
+        reason,
+        remainingSeconds: remainingSecondsRef.current,
+        draftAnswer: buildCurrentDraftAnswer(),
+        details: {
+          url: typeof window !== "undefined" ? window.location.pathname : "",
+          triggeredAt: new Date().toISOString(),
+        },
+      });
+
+      let queued = false;
+      if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
+        try {
+          const blob = new Blob([payload], { type: "application/json" });
+          queued = navigator.sendBeacon("/api/exams/lifecycle", blob);
+        } catch {
+          queued = false;
+        }
+      }
+
+      if (!queued && typeof fetch === "function") {
+        void fetch("/api/exams/lifecycle", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: payload,
+          keepalive: true,
+        }).catch(() => undefined);
+      }
+    };
 
     const handleVisibilityChange = () => {
       if (document.hidden) {
@@ -611,18 +982,80 @@ useEffect(() => {
     };
 
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (isPausedRef.current || isSubmittingRef.current) return;
       e.preventDefault();
       e.returnValue = "";
     };
 
-    const tracks = mediaStreamRef.current?.getVideoTracks() ?? [];
-    const handleCameraEnded = () => {
-      if (data.exam.camera_monitoring_enabled) {
-        void recordViolation("camera_disconnected", "high", {}, true);
+    const handlePageHide = () => {
+      sendExitPauseBeacon("page_exit");
+      if (mediaStreamRef.current) {
+        for (const track of mediaStreamRef.current.getTracks()) {
+          track.stop();
+        }
+        mediaStreamRef.current = null;
       }
     };
-    tracks.forEach((tr) => tr.addEventListener("ended", handleCameraEnded));
 
+    // Intercept internal Learnix navigation links (sidebar, topbar, breadcrumbs, mobile nav)
+    const handleDocumentLinkClick = (e: MouseEvent) => {
+      if (isPausedRef.current || isSubmittingRef.current) return;
+      if (
+        e.defaultPrevented ||
+        e.button !== 0 ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.shiftKey ||
+        e.altKey
+      ) {
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      const anchor = target?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!anchor) return;
+      const rawHref = anchor.getAttribute("href");
+      if (!rawHref || rawHref.startsWith("#") || rawHref.startsWith("javascript:")) return;
+
+      try {
+        const resolved = new URL(anchor.href, window.location.origin);
+        if (
+          resolved.origin === window.location.origin &&
+          resolved.pathname === window.location.pathname
+        ) {
+          return;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        setPendingExitHref(
+          resolved.origin === window.location.origin
+            ? `${resolved.pathname}${resolved.search}${resolved.hash}`
+            : resolved.href,
+        );
+        setExitWarningOpen(true);
+      } catch {
+        // Ignore malformed anchor URLs
+      }
+    };
+
+    // Guard browser Back / Forward button via History API
+    const examGuardUrl = window.location.href;
+    window.history.pushState({ learnixExamActiveGuard: activeAttempt.id }, "", examGuardUrl);
+    const handlePopState = () => {
+      if (isPausedRef.current || isSubmittingRef.current) return;
+      window.history.pushState({ learnixExamActiveGuard: activeAttempt.id }, "", examGuardUrl);
+      toast.warning(
+        "Browser Back navigation detected. Your examination has been paused and your answers were saved.",
+      );
+      void recordViolation(
+        "browser_back_navigation",
+        "high",
+        { reason: "Student pressed browser Back/Forward during active examination" },
+        true,
+      );
+    };
+
+    document.addEventListener("click", handleDocumentLinkClick, true);
+    window.addEventListener("popstate", handlePopState);
     document.addEventListener("visibilitychange", handleVisibilityChange);
     window.addEventListener("blur", handleWindowBlur);
     document.addEventListener("fullscreenchange", handleFullscreenChange);
@@ -631,9 +1064,11 @@ useEffect(() => {
     document.addEventListener("contextmenu", handleContextMenu);
     window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("beforeunload", handleBeforeUnload);
+    window.addEventListener("pagehide", handlePageHide);
 
     return () => {
-      tracks.forEach((tr) => tr.removeEventListener("ended", handleCameraEnded));
+      document.removeEventListener("click", handleDocumentLinkClick, true);
+      window.removeEventListener("popstate", handlePopState);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("blur", handleWindowBlur);
       document.removeEventListener("fullscreenchange", handleFullscreenChange);
@@ -642,12 +1077,27 @@ useEffect(() => {
       document.removeEventListener("contextmenu", handleContextMenu);
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("beforeunload", handleBeforeUnload);
+      window.removeEventListener("pagehide", handlePageHide);
     };
-  }, [activeAttempt, isPaused, data.exam.camera_monitoring_enabled, recordViolation]);
+  }, [
+    activeAttempt,
+    awaitingCameraReVerify,
+    buildCurrentDraftAnswer,
+    data.exam.id,
+    isPaused,
+    recordViolation,
+  ]);
+
+  const handleConfirmPauseAndLeave = useCallback(async () => {
+    const dest = pendingExitHref || "/student/exams";
+    setExitWarningOpen(false);
+    await recordViolation("navigation_exit", "high", { destination: dest }, true);
+    router.push(dest);
+  }, [pendingExitHref, recordViolation, router]);
 
   const persistAnswer = useCallback(
     async (questionId: string, nextAnswer: LocalAnswerState) => {
-      if (!activeAttempt) return;
+      if (!activeAttempt || isPausedRef.current) return;
       setIsSavingAnswer(true);
       const res = await studentSaveExamAnswerAction({
         examId: data.exam.id,
@@ -706,18 +1156,43 @@ useEffect(() => {
     setAnswersMap((prev) => ({ ...prev, [questionId]: next }));
   }
 
-  function handleStartExam() {
-    if (data.exam.camera_monitoring_enabled) {
-      if (!cameraVerified) {
-        toast.error("Please verify your camera before starting the examination.");
-        return;
+  async function handleStartExam() {
+    // Re-verify live camera stream AND permission state right before entering the exam
+    if (
+      !cameraVerified ||
+      !isLiveCameraStreamHealthy(mediaStreamRef.current, videoRef.current, true)
+    ) {
+      stopCameraStream();
+      setCameraVerified(false);
+      setCameraError(
+        "Your camera stream is not active or permission was revoked. Please enable and verify your camera before starting the examination.",
+      );
+      toast.error("Active camera verification is mandatory before entering the examination.");
+      return;
+    }
+
+    if (typeof navigator !== "undefined" && navigator.permissions?.query) {
+      try {
+        const perm = await navigator.permissions.query({ name: "camera" as PermissionName });
+        if (perm.state !== "granted") {
+          stopCameraStream();
+          setCameraVerified(false);
+          setCameraError(
+            "Camera permission was revoked. Please grant camera access and verify your camera again.",
+          );
+          toast.error("Camera permission is required to start the examination.");
+          return;
+        }
+      } catch {
+        // Fallback to verified live stream check above
       }
-      if (!cameraConsent || !guardianConsent) {
-        toast.error(
-          "Please confirm both camera monitoring and student/guardian privacy consent checkboxes.",
-        );
-        return;
-      }
+    }
+
+    if (!cameraConsent || !guardianConsent) {
+      toast.error(
+        "Please confirm both camera monitoring and student/guardian privacy consent checkboxes.",
+      );
+      return;
     }
 
     startTransition(async () => {
@@ -725,6 +1200,7 @@ useEffect(() => {
         examId: data.exam.id,
         cameraConsentGranted: cameraConsent,
         guardianConsentConfirmed: guardianConsent,
+        cameraVerified: true,
       });
       if (!res.ok) {
         toast.error(res.error);
@@ -735,14 +1211,43 @@ useEffect(() => {
   }
 
   function handleResumeAfterCameraVerify() {
-    if (!cameraVerified || !cameraConsent) {
-      toast.error("Please verify your camera and confirm consent before resuming.");
+    if (!activeAttempt) return;
+    if (
+      !cameraVerified ||
+      !cameraConsent ||
+      !isLiveCameraStreamHealthy(mediaStreamRef.current, videoRef.current, true)
+    ) {
+      stopCameraStream();
+      setCameraVerified(false);
+      setCameraError(
+        "A live, functioning camera stream and consent confirmation are required before resuming.",
+      );
+      toast.error("Please verify your live camera and confirm consent before resuming.");
       return;
     }
-    setAwaitingCameraReVerify(false);
-    setIsPaused(false);
-    pauseInFlightRef.current = false;
-    toast.success("Camera verified. Examination resumed.");
+
+    startTransition(async () => {
+      const res = await studentConfirmExamResumeAction({
+        examId: data.exam.id,
+        attemptId: activeAttempt.id,
+        cameraVerified: true,
+        cameraConsentGranted: cameraConsent,
+      });
+
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+
+      setActiveExpiresAtIso(res.data.expiresAt);
+      setRemainingSeconds(res.data.remainingSeconds);
+      setAwaitingCameraReVerify(false);
+      setIsPaused(false);
+      pauseInFlightRef.current = false;
+      exitBeaconSentRef.current = false;
+      toast.success("Camera verified. Examination resumed from your saved progress.");
+      router.refresh();
+    });
   }
 
   const difficultyBreakdown = useMemo(() => {
@@ -790,19 +1295,19 @@ useEffect(() => {
               </div>
               <CardTitle className="mt-3 text-xl">Camera Re-Verification Required</CardTitle>
               <CardDescription className="text-xs leading-relaxed">
-                Your instructor approved resuming &quot;{data.exam.title}&quot;. Before monitoring
-                resumes, please re-initialize your camera and confirm consent again. Your saved
-                answers and remaining timer are preserved.
+                Your instructor authorized resuming &quot;{data.exam.title}&quot;. Before your timer
+                resumes ({formatSecondsToClock(remainingSeconds)} remaining), please activate and
+                verify a live camera stream. Your saved answers ({answeredCount} /{" "}
+                {data.questions.length}) are preserved.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4 text-xs">
               <div className="rounded-xl border border-border bg-muted p-3.5 text-muted-foreground">
-                Your examination remains paused until camera verification is completed. The camera
-                will only run during your active examination session.
+                Your examination timer remains paused until live camera verification is completed.
               </div>
 
               <video
-              key={cameraActive ? "cam-on" : "cam-off"}
+                key={cameraActive ? "cam-on" : "cam-off"}
                 ref={videoRef}
                 autoPlay
                 muted
@@ -850,11 +1355,11 @@ useEffect(() => {
                   type="button"
                   variant="gold"
                   size="sm"
-                  disabled={!cameraVerified || !cameraConsent}
+                  disabled={isPending || !cameraVerified || !cameraConsent}
                   onClick={handleResumeAfterCameraVerify}
                 >
                   <ShieldCheck className="size-3.5" />
-                  <span>Resume Examination</span>
+                  <span>{isPending ? "Resuming..." : "Resume Examination"}</span>
                 </Button>
               </div>
             </CardContent>
@@ -863,61 +1368,54 @@ useEffect(() => {
       );
     }
 
-        if (isPaused) {
-      const isPhoneTerminated = pausedReason === "PHONE_DETECTED";
+    if (isPaused) {
+      const isPhonePaused = pausedReason === "PHONE_DETECTED";
+      const isCameraPaused =
+        pausedReason === "camera_permission_revoked" || pausedReason === "camera_disconnected";
       return (
         <div className="mx-auto max-w-xl py-10">
-          <Card
-            className={
-              isPhoneTerminated
-                ? "border-destructive/50 bg-card text-foreground shadow-xl backdrop-blur-xl"
-                : "border-destructive/50 bg-card text-foreground shadow-xl backdrop-blur-xl"
-            }
-          >
+          <Card className="border-destructive/50 bg-card text-foreground shadow-xl backdrop-blur-xl">
             <CardHeader className="text-center">
               <div className="mx-auto flex size-14 items-center justify-center rounded-2xl border border-destructive/40 bg-destructive/15 text-destructive">
                 <Lock className="size-7" />
               </div>
               <CardTitle className="mt-3 text-xl">
-                {isPhoneTerminated
-                  ? "Examination Terminated — Phone Detected"
-                  : "Examination Paused — Instructor Approval Required"}
+                {isPhonePaused
+                  ? "Examination Paused — Mobile Phone Detected"
+                  : isCameraPaused
+                    ? "Examination Paused — Camera Access Required"
+                    : "Examination Paused — Instructor Authorization Required"}
               </CardTitle>
               <CardDescription className="text-xs leading-relaxed">
-                {isPhoneTerminated ? (
-                  <>
-                    A cell phone was detected on your camera. Per examination policy, your attempt
-                    was terminated automatically and cannot be resumed. Your instructor has been
-                    notified and may grant you a new attempt from their review queue.
-                  </>
-                ) : (
-                  <>
-                    A browser monitoring event (
-                    <strong className="text-foreground">
-                      {(pausedReason || "focus_change").replace(/_/g, " ")}
-                    </strong>
-                    ) was recorded
-                    {pausedAtIso ? ` at ${pausedAtIso.slice(11, 19)} UTC` : ""}. Your current
-                    answers ({answeredCount} / {data.questions.length}) and remaining timer (
-                    {formatSecondsToClock(remainingSeconds)}) have been saved, and your instructor
-                    has been notified.
-                  </>
-                )}
+                A proctoring security event (
+                <strong className="text-foreground">{formatViolationLabel(pausedReason)}</strong>)
+                was recorded
+                {pausedAtIso ? ` at ${pausedAtIso.slice(11, 19)} UTC` : ""}. Your examination timer
+                has been stopped at{" "}
+                <strong className="text-foreground">
+                  {formatSecondsToClock(remainingSeconds)}
+                </strong>
+                , your current answers ({answeredCount} / {data.questions.length}) have been saved,
+                and your instructor has been notified.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4 text-xs">
+              {isCameraPaused && (
+                <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-3.5 text-destructive">
+                  <strong>Camera Access Mandatory:</strong> Active camera monitoring is required
+                  throughout the entire examination. Restore browser camera permission while waiting
+                  for your instructor&apos;s authorization to resume.
+                </div>
+              )}
               <div className="rounded-xl border border-border bg-muted p-3.5 text-muted-foreground">
-                {isPhoneTerminated
-                  ? "You cannot resume this attempt. Contact your instructor if you believe this was a mistake."
-                  : "You cannot resume this examination until your instructor reviews and approves your attempt. This page updates automatically in real time as soon as approval is granted."}
+                You cannot continue this examination until your instructor authorizes resumption.
+                This page updates automatically in real time as soon as authorization is granted.
               </div>
               <div className="flex flex-wrap items-center justify-center gap-2.5">
-                {!isPhoneTerminated && (
-                  <Button type="button" variant="gold" size="sm" onClick={() => router.refresh()}>
-                    <RefreshCw className="size-3.5" />
-                    <span>Check Approval Status</span>
-                  </Button>
-                )}
+                <Button type="button" variant="gold" size="sm" onClick={() => router.refresh()}>
+                  <RefreshCw className="size-3.5" />
+                  <span>Check Authorization Status</span>
+                </Button>
                 <Button asChild variant="outline" size="sm">
                   <Link
                     href={`/messages?userId=${data.course.teacher_id}&courseId=${data.course.id}`}
@@ -926,14 +1424,11 @@ useEffect(() => {
                     <span>Message Instructor</span>
                   </Link>
                 </Button>
-                {isPhoneTerminated && (
-                  <Button asChild variant="outline" size="sm">
-                    <Link href="/student/exams">
-                      <ArrowLeft className="size-3.5" />
-                      <span>Back to Examinations</span>
-                    </Link>
-                  </Button>
-                )}
+                <Button asChild variant="outline" size="sm">
+                  <Link href="/student/ai-assistant">
+                    <span>AI Study Assistant</span>
+                  </Link>
+                </Button>
               </div>
             </CardContent>
           </Card>
@@ -941,11 +1436,7 @@ useEffect(() => {
       );
     }
 
-    // The video card should always be shown while monitoring is enabled —
-    // whether or not the stream is currently attached.
-      const shouldShowCameraCard =
-        data.exam.camera_monitoring_enabled ||
-        cameraActive; 
+    const cameraFeedReady = cameraActive && videoReady;
 
     return (
       <div className="relative space-y-6 select-none print:hidden">
@@ -970,7 +1461,6 @@ useEffect(() => {
                   <Save className="mr-1 size-3" />
                   {isSavingAnswer ? t.exams.savingBadge : t.exams.autoSavedBadge}
                 </Badge>
-
               </div>
               <h1 className="mt-1 text-base font-bold text-foreground sm:text-lg">
                 {data.exam.title}
@@ -978,14 +1468,17 @@ useEffect(() => {
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-            
-
               <div className="flex items-center gap-2 rounded-lg border border-gold-primary/50 bg-gold-primary/10 px-3 py-1.5 font-mono text-sm font-bold text-foreground">
                 <Clock className="size-4 text-gold-foreground" />
                 <span>{formatSecondsToClock(remainingSeconds)}</span>
               </div>
 
-              <Button variant="gold" size="sm" onClick={() => setSubmitDialogOpen(true)}>
+              <Button
+                variant="gold"
+                size="sm"
+                disabled={!cameraFeedReady}
+                onClick={() => setSubmitDialogOpen(true)}
+              >
                 <Send className="size-3.5" />
                 <span>{t.exams.submitExamButton}</span>
               </Button>
@@ -995,7 +1488,21 @@ useEffect(() => {
 
         <div className="relative z-20 grid gap-6 lg:grid-cols-12">
           <div className="space-y-4 lg:col-span-8">
-            {currentQuestion && currentAnswer ? (
+            {!cameraFeedReady ? (
+              <Card className="border-gold-primary/40">
+                <CardContent className="flex flex-col items-center justify-center gap-3 p-10 text-center">
+                  <Camera className="size-8 animate-pulse text-gold-foreground" />
+                  <p className="text-sm font-semibold text-foreground">
+                    Verifying Live Proctoring Camera Stream...
+                  </p>
+                  <p className="max-w-md text-xs text-muted-foreground">
+                    Camera access is mandatory to view and answer examination questions. Keep your
+                    camera enabled throughout the session.
+                  </p>
+                  {cameraError && <p className="text-xs text-destructive">{cameraError}</p>}
+                </CardContent>
+              </Card>
+            ) : currentQuestion && currentAnswer ? (
               <Card>
                 <CardHeader>
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1172,6 +1679,7 @@ useEffect(() => {
                       key={q.id}
                       type="button"
                       size="sm"
+                      disabled={!cameraFeedReady}
                       variant={isCurrent ? "gold" : isAnswered ? "secondary" : "outline"}
                       onClick={() => setCurrentIndex(idx)}
                       className="font-mono text-xs"
@@ -1183,60 +1691,41 @@ useEffect(() => {
               </CardContent>
             </Card>
 
-            {/* ============ CAMERA CARD (ALWAYS rendered in active exam) ============ */}
-            {shouldShowCameraCard && (
-              <Card className="border-gold-primary/40">
-                <CardContent className="space-y-3 pt-4">
-                  <div className="relative">
-                    <video
-                      ref={videoRef}
-                      autoPlay
-                      muted
-                      playsInline
-                      className="aspect-video w-full rounded-lg border border-border bg-black object-cover"
-                    />
-                    {!cameraActive && (
-                      <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/60 text-center text-[11px] text-white">
-                        Camera is not active. {cameraError ? "See error below." : ""}
-                      </div>
-                    )}
-                    {cameraActive && !videoReady && (
-                      <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/40 text-[11px] text-white">
-                        Starting camera…
-                      </div>
-                    )}
-                  </div>
-
+            {/* Mandatory live proctoring camera feed */}
+            <Card className="border-gold-primary/40">
+              <CardContent className="space-y-3 pt-4">
+                <div className="relative">
+                  <video
+                    ref={videoRef}
+                    autoPlay
+                    muted
+                    playsInline
+                    className="aspect-video w-full rounded-lg border border-border bg-black object-cover"
+                  />
                   {!cameraActive && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="w-full"
-                      disabled={isRequestingCamera}
-                      onClick={() => void requestCameraStream()}
-                    >
-                      <Camera className="size-3.5" />
-                      <span>{isRequestingCamera ? "Starting camera..." : "Start Camera"}</span>
-                    </Button>
+                    <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/60 text-center text-[11px] text-white">
+                      Camera is not active. {cameraError ? "See error below." : ""}
+                    </div>
                   )}
-
-                  {cameraError && <p className="text-xs text-destructive">{cameraError}</p>}
-
-                  {/* The AI monitor component runs silently in the background.
-                      No visible status badge or notice is shown to the student. */}
-                  {cameraActive && videoReady && (
-                    <ExamAiMonitor
-                      videoRef={videoRef}
-                      enabled={data.exam.camera_monitoring_enabled}
-                      onPhoneDetected={handleAiPhoneDetected}
-                      onStatusChange={setMonitorStatus}
-                    />
+                  {cameraActive && !videoReady && (
+                    <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/40 text-[11px] text-white">
+                      Starting camera…
+                    </div>
                   )}
-                </CardContent>
-              </Card>
-            )}
-        
+                </div>
+
+                {cameraError && <p className="text-xs text-destructive">{cameraError}</p>}
+
+                {cameraActive && videoReady && (
+                  <ExamAiMonitor
+                    videoRef={videoRef}
+                    enabled={true}
+                    onPhoneDetected={handleAiPhoneDetected}
+                    onStatusChange={setMonitorStatus}
+                  />
+                )}
+              </CardContent>
+            </Card>
           </div>
         </div>
 
@@ -1260,6 +1749,41 @@ useEffect(() => {
                 onClick={() => void handleFinalSubmit(false)}
               >
                 {t.exams.submitExamButton}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={exitWarningOpen} onOpenChange={setExitWarningOpen}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-destructive">
+                <AlertTriangle className="size-5" />
+                <span>Leave Active Examination?</span>
+              </DialogTitle>
+              <DialogDescription>
+                Leaving this examination page will immediately pause your exam, stop your timer,
+                save your current answers, record an exam exit event, and require instructor
+                authorization before you can resume.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter className="gap-2 sm:justify-end">
+              <Button
+                type="button"
+                variant="gold"
+                onClick={() => {
+                  setExitWarningOpen(false);
+                  setPendingExitHref(null);
+                }}
+              >
+                Stay in Examination
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={() => void handleConfirmPauseAndLeave()}
+              >
+                Save, Pause &amp; Leave
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -1468,7 +1992,7 @@ useEffect(() => {
   }
 
   // =====================================================================
-  // VIEW 3: PRE-EXAM GATE
+  // VIEW 3: PRE-EXAM GATE (Mandatory Live Camera Verification)
   // =====================================================================
   if (!activeAttempt && data.availabilityStatus === "expired") {
     return (
@@ -1594,70 +2118,69 @@ useEffect(() => {
             </p>
           </div>
 
-          {data.exam.camera_monitoring_enabled && (
-            <div className="space-y-3 rounded-xl border border-border p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="flex items-center gap-2 font-semibold text-foreground">
-                  <Camera className="size-4 text-gold-foreground" />
-                  <span>{t.exams.cameraRequiredBadge}</span>
-                </span>
-                {cameraVerified ? (
-                  <Badge variant="gold">{t.exams.cameraVerifiedBadge}</Badge>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={isRequestingCamera}
-                    onClick={() => void requestCameraStream()}
-                  >
-                    <Camera className="size-3.5" />
-                    <span>
-                      {isRequestingCamera
-                        ? "Starting camera..."
-                        : cameraError
-                          ? "Retry Camera"
-                          : t.exams.verifyCameraButton}
-                    </span>
-                  </Button>
-                )}
-              </div>
-
-              {cameraError && <p className="text-xs text-destructive">{cameraError}</p>}
-
-              <video
-                ref={videoRef}
-                autoPlay
-                muted
-                playsInline
-                className={
-                  cameraActive
-                    ? "aspect-video max-h-44 w-full rounded-lg border border-border bg-black object-cover"
-                    : "hidden"
-                }
-              />
-
-              <label className="flex cursor-pointer items-start gap-2.5">
-                <input
-                  type="checkbox"
-                  className="mt-0.5"
-                  checked={cameraConsent}
-                  onChange={(e) => setCameraConsent(e.target.checked)}
-                />
-                <span className="text-foreground">{t.exams.cameraConsentCheckboxLabel}</span>
-              </label>
-
-              <label className="flex cursor-pointer items-start gap-2.5">
-                <input
-                  type="checkbox"
-                  className="mt-0.5"
-                  checked={guardianConsent}
-                  onChange={(e) => setGuardianConsent(e.target.checked)}
-                />
-                <span className="text-foreground">{t.exams.guardianConsentCheckboxLabel}</span>
-              </label>
+          {/* Mandatory Pre-Exam Live Camera Check */}
+          <div className="space-y-3 rounded-xl border border-border p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="flex items-center gap-2 font-semibold text-foreground">
+                <Camera className="size-4 text-gold-foreground" />
+                <span>{t.exams.cameraRequiredBadge}</span>
+              </span>
+              {cameraVerified ? (
+                <Badge variant="gold">{t.exams.cameraVerifiedBadge}</Badge>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isRequestingCamera}
+                  onClick={() => void requestCameraStream()}
+                >
+                  <Camera className="size-3.5" />
+                  <span>
+                    {isRequestingCamera
+                      ? "Starting camera..."
+                      : cameraError
+                        ? "Retry Camera"
+                        : t.exams.verifyCameraButton}
+                  </span>
+                </Button>
+              )}
             </div>
-          )}
+
+            {cameraError && <p className="text-xs text-destructive">{cameraError}</p>}
+
+            <video
+              ref={videoRef}
+              autoPlay
+              muted
+              playsInline
+              className={
+                cameraActive
+                  ? "aspect-video max-h-44 w-full rounded-lg border border-border bg-black object-cover"
+                  : "hidden"
+              }
+            />
+
+            <label className="flex cursor-pointer items-start gap-2.5">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={cameraConsent}
+                onChange={(e) => setCameraConsent(e.target.checked)}
+              />
+              <span className="text-foreground">{t.exams.cameraConsentCheckboxLabel}</span>
+            </label>
+
+            <label className="flex cursor-pointer items-start gap-2.5">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={guardianConsent}
+                onChange={(e) => setGuardianConsent(e.target.checked)}
+              />
+              <span className="text-foreground">{t.exams.guardianConsentCheckboxLabel}</span>
+            </label>
+          </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
             {data.latestCompletedAttempt && data.publishedResult ? (
@@ -1677,12 +2200,8 @@ useEffect(() => {
             <Button
               variant="gold"
               size="lg"
-              disabled={
-                isPending ||
-                (data.exam.camera_monitoring_enabled &&
-                  (!cameraVerified || !cameraConsent || !guardianConsent))
-              }
-              onClick={handleStartExam}
+              disabled={isPending || !cameraVerified || !cameraConsent || !guardianConsent}
+              onClick={() => void handleStartExam()}
             >
               <ShieldCheck className="size-4" />
               <span>{t.exams.confirmStartExamButton}</span>

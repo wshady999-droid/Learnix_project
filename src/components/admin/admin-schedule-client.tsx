@@ -9,12 +9,7 @@ import { EmptyState } from "@/components/feedback/empty-state";
 import { useLocale } from "@/components/i18n/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, fieldBase } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -57,9 +52,7 @@ export function AdminScheduleClient({ data }: AdminScheduleClientProps) {
   const profilesById = new Map(data.profiles.map((p) => [p.id, p]));
   const sessionsById = new Map(data.attendanceSessions.map((s) => [s.id, s]));
 
-  const teachers = data.profiles.filter(
-    (p) => p.role === "teacher" || p.role === "admin",
-  );
+  const teachers = data.profiles.filter((p) => p.role === "teacher" || p.role === "admin");
 
   // Attendance statistics
   const presentCount = data.attendanceRecords.filter((r) => r.status === "present").length;
@@ -112,56 +105,40 @@ export function AdminScheduleClient({ data }: AdminScheduleClientProps) {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-          {adminT.schedule.title}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {adminT.schedule.subtitle}
-        </p>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{adminT.schedule.title}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">{adminT.schedule.subtitle}</p>
       </div>
 
       {/* Attendance Summary Strip */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <Card>
           <CardContent className="pt-2">
-            <p className="text-xs text-muted-foreground">
-              {adminT.schedule.presentCount}
-            </p>
+            <p className="text-xs text-muted-foreground">{adminT.schedule.presentCount}</p>
             <p className="mt-1 text-2xl font-bold text-success">{presentCount}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-2">
-            <p className="text-xs text-muted-foreground">
-              {adminT.schedule.absentCount}
-            </p>
+            <p className="text-xs text-muted-foreground">{adminT.schedule.absentCount}</p>
             <p className="mt-1 text-2xl font-bold text-destructive">{absentCount}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-2">
-            <p className="text-xs text-muted-foreground">
-              {adminT.schedule.lateCount}
-            </p>
+            <p className="text-xs text-muted-foreground">{adminT.schedule.lateCount}</p>
             <p className="mt-1 text-2xl font-bold text-warning">{lateCount}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-2">
-            <p className="text-xs text-muted-foreground">
-              {adminT.schedule.excusedCount}
-            </p>
+            <p className="text-xs text-muted-foreground">{adminT.schedule.excusedCount}</p>
             <p className="mt-1 text-2xl font-bold text-info">{excusedCount}</p>
           </CardContent>
         </Card>
         <Card variant="premium">
           <CardContent className="pt-2">
-            <p className="text-xs text-muted-foreground">
-              {adminT.schedule.absenceRate}
-            </p>
-            <p className="mt-1 text-2xl font-bold text-gold-foreground">
-              {absenceRate}%
-            </p>
+            <p className="text-xs text-muted-foreground">{adminT.schedule.absenceRate}</p>
+            <p className="mt-1 text-2xl font-bold text-gold-foreground">{absenceRate}%</p>
           </CardContent>
         </Card>
       </div>
@@ -198,9 +175,7 @@ export function AdminScheduleClient({ data }: AdminScheduleClientProps) {
         <div className="grid gap-6 lg:grid-cols-[0.9fr_1.4fr]">
           <Card variant="premium">
             <CardHeader>
-              <CardTitle className="text-base">
-                {adminT.schedule.addScheduleSlot}
-              </CardTitle>
+              <CardTitle className="text-base">{adminT.schedule.addScheduleSlot}</CardTitle>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleCreateSchedule} className="space-y-3.5">
@@ -318,9 +293,7 @@ export function AdminScheduleClient({ data }: AdminScheduleClientProps) {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">
-                {adminT.schedule.tabTimetable}
-              </CardTitle>
+              <CardTitle className="text-base">{adminT.schedule.tabTimetable}</CardTitle>
             </CardHeader>
             <CardContent>
               {data.schedules.length === 0 ? (
@@ -338,9 +311,7 @@ export function AdminScheduleClient({ data }: AdminScheduleClientProps) {
                       <TableHead>{adminT.departments.classLabel}</TableHead>
                       <TableHead>{adminT.courses.courseTitleCol}</TableHead>
                       <TableHead>{adminT.departments.teacherLabel}</TableHead>
-                      <TableHead className="text-end">
-                        {adminT.common.actions}
-                      </TableHead>
+                      <TableHead className="text-end">{adminT.common.actions}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -371,10 +342,7 @@ export function AdminScheduleClient({ data }: AdminScheduleClientProps) {
                               size="icon-sm"
                               onClick={() => handleDeleteSchedule(slot.id)}
                             >
-                              <Trash2
-                                className="size-4 text-destructive"
-                                aria-hidden="true"
-                              />
+                              <Trash2 className="size-4 text-destructive" aria-hidden="true" />
                             </Button>
                           </TableCell>
                         </TableRow>
@@ -389,9 +357,7 @@ export function AdminScheduleClient({ data }: AdminScheduleClientProps) {
       ) : (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">
-              {adminT.schedule.tabAttendance}
-            </CardTitle>
+            <CardTitle className="text-base">{adminT.schedule.tabAttendance}</CardTitle>
           </CardHeader>
           <CardContent>
             {data.attendanceRecords.length === 0 ? (
@@ -415,9 +381,7 @@ export function AdminScheduleClient({ data }: AdminScheduleClientProps) {
                   {data.attendanceRecords.map((rec) => {
                     const session = sessionsById.get(rec.attendance_id);
                     const student = profilesById.get(rec.student_id);
-                    const course = session
-                      ? coursesById.get(session.course_id)
-                      : null;
+                    const course = session ? coursesById.get(session.course_id) : null;
                     return (
                       <TableRow key={rec.id}>
                         <TableCell className="font-mono text-xs">

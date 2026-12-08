@@ -30,13 +30,7 @@ import { EmptyState } from "@/components/feedback/empty-state";
 import { useLocale } from "@/components/i18n/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getTeacherDictionary } from "@/i18n/teacher-dictionaries";
 import { getAdminDictionary } from "@/i18n/admin-dictionaries";
 import { cn } from "@/lib/utils";
@@ -101,7 +95,7 @@ export function TeacherOverviewClient({ data }: TeacherOverviewClientProps) {
       </div>
 
       {/* 4 KPI Metric Cards */}
-      <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {kpiCards.map((item) => {
           const Icon = item.icon;
           return (
@@ -116,14 +110,12 @@ export function TeacherOverviewClient({ data }: TeacherOverviewClientProps) {
             >
               <CardContent className="flex items-center justify-between p-3">
                 <div className="min-w-0">
-                  <p className="text-xs font-medium text-muted-foreground transition-colors group-hover:text-foreground truncate">
+                  <p className="truncate text-xs font-medium text-muted-foreground transition-colors group-hover:text-foreground">
                     {item.label}
                   </p>
-                  <p className="mt-1 text-lg font-bold text-foreground">
-                    {item.value}
-                  </p>
+                  <p className="mt-1 text-lg font-bold text-foreground">{item.value}</p>
                 </div>
-                <div className="shrink-0 rounded-full bg-emerald-100 p-1.5 md:p-2 text-emerald-600 transition-all duration-300 group-hover:scale-110 dark:bg-emerald-900/30 dark:text-emerald-400">
+                <div className="shrink-0 rounded-full bg-emerald-100 p-1.5 text-emerald-600 transition-all duration-300 group-hover:scale-110 md:p-2 dark:bg-emerald-900/30 dark:text-emerald-400">
                   <Icon className="size-3.5 md:size-4" />
                 </div>
               </CardContent>
@@ -136,12 +128,8 @@ export function TeacherOverviewClient({ data }: TeacherOverviewClientProps) {
       <div className="grid gap-6 lg:grid-cols-12">
         <Card className="border-border/50 bg-white/30 backdrop-blur-md lg:col-span-8 dark:bg-[#121a19] dark:backdrop-blur-none">
           <CardHeader>
-            <CardTitle className="text-base">
-              {t.overview.performanceChartTitle}
-            </CardTitle>
-            <CardDescription>
-              {t.overview.performanceChartDescription}
-            </CardDescription>
+            <CardTitle className="text-base">{t.overview.performanceChartTitle}</CardTitle>
+            <CardDescription>{t.overview.performanceChartDescription}</CardDescription>
           </CardHeader>
           <CardContent>
             {chartData.length === 0 ? (
@@ -152,17 +140,9 @@ export function TeacherOverviewClient({ data }: TeacherOverviewClientProps) {
               />
             ) : (
               <div className="h-72 w-full">
-                <ResponsiveContainer
-                  width="100%"
-                  height="100%"
-                  minWidth={0}
-                  minHeight={260}
-                >
+                <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={260}>
                   <BarChart data={chartData}>
-                    <CartesianGrid
-                      strokeDasharray="3 3"
-                      stroke="rgba(115,115,115,0.2)"
-                    />
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(115,115,115,0.2)" />
                     <XAxis dataKey="name" fontSize={12} />
                     <YAxis fontSize={12} />
                     <Tooltip cursor={{ fill: "rgba(16, 185, 129, 0.1)" }} />
@@ -188,12 +168,8 @@ export function TeacherOverviewClient({ data }: TeacherOverviewClientProps) {
         <Card className="border-border/50 bg-white/30 backdrop-blur-md lg:col-span-4 dark:bg-[#121a19] dark:backdrop-blur-none">
           <CardHeader className="flex flex-row items-center justify-between gap-2">
             <div>
-              <CardTitle className="text-base">
-                {t.overview.notificationsSectionTitle}
-              </CardTitle>
-              <CardDescription>
-                {data.unreadNotificationsCount} unread alerts
-              </CardDescription>
+              <CardTitle className="text-base">{t.overview.notificationsSectionTitle}</CardTitle>
+              <CardDescription>{data.unreadNotificationsCount} unread alerts</CardDescription>
             </div>
             <Button asChild variant="ghost" size="sm">
               <Link href="/notifications">View All</Link>
@@ -214,9 +190,7 @@ export function TeacherOverviewClient({ data }: TeacherOverviewClientProps) {
                     className="rounded-lg border border-border/50 bg-white/20 p-3 text-xs backdrop-blur-md dark:bg-[#1a2624] dark:backdrop-blur-none"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-foreground">
-                        {notif.title}
-                      </span>
+                      <span className="font-semibold text-foreground">{notif.title}</span>
                       <Badge
                         className={cn(
                           "px-2 py-0.5",
@@ -228,9 +202,7 @@ export function TeacherOverviewClient({ data }: TeacherOverviewClientProps) {
                         {notif.category}
                       </Badge>
                     </div>
-                    <p className="mt-1 line-clamp-2 text-muted-foreground">
-                      {notif.body}
-                    </p>
+                    <p className="mt-1 line-clamp-2 text-muted-foreground">{notif.body}</p>
                     <p className="mt-1.5 font-mono text-[11px] text-muted-foreground">
                       {notif.createdAt.slice(0, 16).replace("T", " ")}
                     </p>
@@ -270,9 +242,7 @@ export function TeacherOverviewClient({ data }: TeacherOverviewClientProps) {
                     className="block rounded-lg border border-border/50 bg-white/20 p-3 text-xs backdrop-blur-md transition-colors hover:border-emerald-500/40 dark:bg-[#1a2624] dark:backdrop-blur-none"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-foreground">
-                        {msg.senderName}
-                      </span>
+                      <span className="font-semibold text-foreground">{msg.senderName}</span>
                       <span className="font-mono text-[11px] text-muted-foreground">
                         {msg.createdAt.slice(0, 16).replace("T", " ")}
                       </span>
@@ -290,12 +260,8 @@ export function TeacherOverviewClient({ data }: TeacherOverviewClientProps) {
         <Card className="border-border/50 bg-white/30 backdrop-blur-md dark:bg-[#121a19] dark:backdrop-blur-none">
           <CardHeader className="flex flex-row items-center justify-between gap-2">
             <div>
-              <CardTitle className="text-base">
-                {t.overview.examsSectionTitle}
-              </CardTitle>
-              <CardDescription>
-                {t.overview.examsSectionDescription}
-              </CardDescription>
+              <CardTitle className="text-base">{t.overview.examsSectionTitle}</CardTitle>
+              <CardDescription>{t.overview.examsSectionDescription}</CardDescription>
             </div>
             <Button asChild variant="ghost" size="sm">
               <Link href="/teacher/exams">Manage</Link>
@@ -316,12 +282,9 @@ export function TeacherOverviewClient({ data }: TeacherOverviewClientProps) {
                     className="flex items-center justify-between rounded-lg border border-border/50 bg-white/20 p-3 text-xs backdrop-blur-md dark:bg-[#1a2624] dark:backdrop-blur-none"
                   >
                     <div className="min-w-0">
-                      <p className="truncate font-semibold text-foreground">
-                        {exam.title}
-                      </p>
+                      <p className="truncate font-semibold text-foreground">{exam.title}</p>
                       <p className="text-muted-foreground">
-                        {exam.duration_minutes} min •{" "}
-                        {Number(exam.total_points)} pts
+                        {exam.duration_minutes} min • {Number(exam.total_points)} pts
                       </p>
                     </div>
                     <Badge
@@ -344,12 +307,8 @@ export function TeacherOverviewClient({ data }: TeacherOverviewClientProps) {
         <Card className="border-border/50 bg-white/30 backdrop-blur-md dark:bg-[#121a19] dark:backdrop-blur-none">
           <CardHeader className="flex flex-row items-center justify-between gap-2">
             <div>
-              <CardTitle className="text-base">
-                {t.overview.submissionsSectionTitle}
-              </CardTitle>
-              <CardDescription>
-                {data.pendingSubmissionsCount} awaiting review
-              </CardDescription>
+              <CardTitle className="text-base">{t.overview.submissionsSectionTitle}</CardTitle>
+              <CardDescription>{data.pendingSubmissionsCount} awaiting review</CardDescription>
             </div>
             <Button asChild variant="ghost" size="sm">
               <Link href="/teacher/assignments">Grade</Link>
@@ -446,7 +405,11 @@ export function AdminOverviewClient({ data }: { data: AdminOverviewData }) {
   const platformDistribution = [
     { name: t.overview.totalStudents, value: data.totalStudents, color: COLORS[0] },
     { name: t.overview.totalTeachers, value: data.totalTeachers, color: COLORS[1] },
-    { name: t.overview.pendingTeacherRequests, value: data.pendingTeacherRequests, color: COLORS[2] },
+    {
+      name: t.overview.pendingTeacherRequests,
+      value: data.pendingTeacherRequests,
+      color: COLORS[2],
+    },
   ].filter((d) => d.value > 0);
 
   const enrollmentBreakdown = [
@@ -458,20 +421,20 @@ export function AdminOverviewClient({ data }: { data: AdminOverviewData }) {
   const courseStatusBreakdown = [
     { name: "Published", value: data.publishedCourses, color: COLORS[0] },
     { name: "Draft", value: data.draftCourses, color: COLORS[1] },
-    { name: "Archived", value: data.totalCourses - data.publishedCourses - data.draftCourses, color: COLORS[2] },
+    {
+      name: "Archived",
+      value: data.totalCourses - data.publishedCourses - data.draftCourses,
+      color: COLORS[2],
+    },
   ].filter((d) => d.value > 0);
 
   return (
     <div className="space-y-8">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-            {t.overview.title}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t.overview.subtitle}
-          </p>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t.overview.title}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t.overview.subtitle}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button asChild variant="gold" size="sm">
@@ -484,28 +447,22 @@ export function AdminOverviewClient({ data }: { data: AdminOverviewData }) {
       </div>
 
       {/* KPI Metric Cards - 6 columns on XL, 3 on LG, 2 on MD, 1 on mobile */}
-      <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         {kpiCards.map((kpi, index) => {
           const Icon = kpi.icon;
           return (
             <Card
               key={index}
               className={cn(
-                "group relative overflow-hidden transition-all duration-300 ease-in-out hover:-translate-y-1 hover:shadow-lg border-border/50 bg-white/30 backdrop-blur-md dark:bg-[#121a19] dark:backdrop-blur-none",
+                "group relative overflow-hidden border-border/50 bg-white/30 backdrop-blur-md transition-all duration-300 ease-in-out hover:-translate-y-1 hover:shadow-lg dark:bg-[#121a19] dark:backdrop-blur-none",
               )}
             >
               <CardContent className="flex items-start justify-between p-4">
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-medium text-muted-foreground truncate">
-                    {kpi.label}
-                  </p>
-                  <p className="mt-1.5 text-2xl font-bold text-foreground">
-                    {kpi.value}
-                  </p>
+                  <p className="truncate text-xs font-medium text-muted-foreground">{kpi.label}</p>
+                  <p className="mt-1.5 text-2xl font-bold text-foreground">{kpi.value}</p>
                 </div>
-                <div
-                  className="shrink-0 rounded-xl p-3 transition-all duration-300 group-hover:scale-110 bg-emerald-500/10 text-emerald-500 dark:bg-emerald-500/20 dark:text-emerald-400"
-                >
+                <div className="shrink-0 rounded-xl bg-emerald-500/10 p-3 text-emerald-500 transition-all duration-300 group-hover:scale-110 dark:bg-emerald-500/20 dark:text-emerald-400">
                   <Icon className="size-5" aria-hidden="true" />
                 </div>
               </CardContent>
@@ -523,9 +480,7 @@ export function AdminOverviewClient({ data }: { data: AdminOverviewData }) {
               <BarChart3 className="size-4 text-emerald-500" aria-hidden="true" />
               <span>{t.overview.activityChartTitle}</span>
             </CardTitle>
-            <CardDescription>
-              {t.overview.activityChartDescription}
-            </CardDescription>
+            <CardDescription>{t.overview.activityChartDescription}</CardDescription>
           </CardHeader>
           <CardContent>
             {platformDistribution.length === 0 ? (
@@ -536,12 +491,7 @@ export function AdminOverviewClient({ data }: { data: AdminOverviewData }) {
               />
             ) : (
               <div className="h-64 w-full">
-                <ResponsiveContainer
-                  width="100%"
-                  height="100%"
-                  minWidth={0}
-                  minHeight={240}
-                >
+                <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={240}>
                   <BarChart
                     data={platformDistribution}
                     layout="vertical"
@@ -561,12 +511,7 @@ export function AdminOverviewClient({ data }: { data: AdminOverviewData }) {
                       tick={{ fill: "currentColor" }}
                     />
                     <Tooltip cursor={{ fill: "rgba(16, 185, 129, 0.1)" }} />
-                    <Bar
-                      dataKey="value"
-                      name="Count"
-                      radius={[0, 6, 6, 0]}
-                      maxBarSize={40}
-                    >
+                    <Bar dataKey="value" name="Count" radius={[0, 6, 6, 0]} maxBarSize={40}>
                       {platformDistribution.map((entry, index) => (
                         <Cell key={`cell-${index}`} fill={entry.color} />
                       ))}
@@ -585,9 +530,7 @@ export function AdminOverviewClient({ data }: { data: AdminOverviewData }) {
               <Award className="size-4 text-emerald-500" aria-hidden="true" />
               <span>{t.overview.completionChartTitle}</span>
             </CardTitle>
-            <CardDescription>
-              {t.overview.completionChartDescription}
-            </CardDescription>
+            <CardDescription>{t.overview.completionChartDescription}</CardDescription>
           </CardHeader>
           <CardContent>
             {enrollmentBreakdown.length === 0 ? (
@@ -598,12 +541,7 @@ export function AdminOverviewClient({ data }: { data: AdminOverviewData }) {
               />
             ) : (
               <div className="h-64 w-full">
-                <ResponsiveContainer
-                  width="100%"
-                  height="100%"
-                  minWidth={0}
-                  minHeight={240}
-                >
+                <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={240}>
                   <BarChart
                     data={enrollmentBreakdown}
                     layout="vertical"
@@ -623,12 +561,7 @@ export function AdminOverviewClient({ data }: { data: AdminOverviewData }) {
                       tick={{ fill: "currentColor" }}
                     />
                     <Tooltip cursor={{ fill: "rgba(16, 185, 129, 0.1)" }} />
-                    <Bar
-                      dataKey="value"
-                      name="Count"
-                      radius={[0, 6, 6, 0]}
-                      maxBarSize={40}
-                    >
+                    <Bar dataKey="value" name="Count" radius={[0, 6, 6, 0]} maxBarSize={40}>
                       {enrollmentBreakdown.map((entry, index) => (
                         <Cell key={`cell-${index}`} fill={entry.color} />
                       ))}
@@ -663,12 +596,7 @@ export function AdminOverviewClient({ data }: { data: AdminOverviewData }) {
               />
             ) : (
               <div className="h-64 w-full">
-                <ResponsiveContainer
-                  width="100%"
-                  height="100%"
-                  minWidth={0}
-                  minHeight={240}
-                >
+                <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={240}>
                   <BarChart
                     data={courseStatusBreakdown}
                     layout="vertical"
@@ -688,12 +616,7 @@ export function AdminOverviewClient({ data }: { data: AdminOverviewData }) {
                       tick={{ fill: "currentColor" }}
                     />
                     <Tooltip cursor={{ fill: "rgba(16, 185, 129, 0.1)" }} />
-                    <Bar
-                      dataKey="value"
-                      name="Count"
-                      radius={[0, 6, 6, 0]}
-                      maxBarSize={40}
-                    >
+                    <Bar dataKey="value" name="Count" radius={[0, 6, 6, 0]} maxBarSize={40}>
                       {courseStatusBreakdown.map((entry, index) => (
                         <Cell key={`cell-${index}`} fill={entry.color} />
                       ))}
@@ -713,14 +636,10 @@ export function AdminOverviewClient({ data }: { data: AdminOverviewData }) {
                 <Activity className="size-4 text-emerald-500" aria-hidden="true" />
                 <span>{t.overview.recentAuditTitle}</span>
               </CardTitle>
-              <CardDescription>
-                {t.overview.recentAuditDescription}
-              </CardDescription>
+              <CardDescription>{t.overview.recentAuditDescription}</CardDescription>
             </div>
             <Button asChild variant="ghost" size="sm">
-              <Link href="/admin/security">
-                View All
-              </Link>
+              <Link href="/admin/security">View All</Link>
             </Button>
           </CardHeader>
           <CardContent>
@@ -731,25 +650,23 @@ export function AdminOverviewClient({ data }: { data: AdminOverviewData }) {
                 description={t.common.noRecordsDescription}
               />
             ) : (
-              <div className="space-y-3 max-h-80 overflow-y-auto">
+              <div className="max-h-80 space-y-3 overflow-y-auto">
                 {data.recentAuditLogs.slice(0, 8).map((log) => (
                   <div
                     key={log.id}
                     className="flex items-center justify-between gap-3 rounded-lg border border-border/50 bg-white/20 p-3 text-xs backdrop-blur-md dark:bg-[#1a2624] dark:backdrop-blur-none"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-foreground truncate">
-                        {log.action}
-                      </p>
-                      <p className="text-muted-foreground truncate">
+                      <p className="truncate font-semibold text-foreground">{log.action}</p>
+                      <p className="truncate text-muted-foreground">
                         {log.entity_type} • {log.entity_id?.slice(0, 12)}...
                       </p>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex shrink-0 items-center gap-2">
                       <Badge variant="outline" className="bg-transparent text-[10px]">
                         {log.actor_id ? "user" : "system"}
                       </Badge>
-                      <span className="font-mono text-[11px] text-muted-foreground hidden sm:block">
+                      <span className="hidden font-mono text-[11px] text-muted-foreground sm:block">
                         {log.created_at.slice(0, 16).replace("T", " ")}
                       </span>
                     </div>
@@ -775,9 +692,7 @@ export function AdminOverviewClient({ data }: { data: AdminOverviewData }) {
         </Card>
         <Card className="border-border/50 bg-white/30 backdrop-blur-md dark:bg-[#121a19] dark:backdrop-blur-none">
           <CardContent className="pt-6">
-            <p className="text-sm font-medium text-muted-foreground">
-              Total Assignments
-            </p>
+            <p className="text-sm font-medium text-muted-foreground">Total Assignments</p>
             <p className="mt-1.5 text-2xl font-bold text-foreground">
               {formatNumber(data.totalAssignments)}
             </p>
@@ -785,9 +700,7 @@ export function AdminOverviewClient({ data }: { data: AdminOverviewData }) {
         </Card>
         <Card className="border-border/50 bg-white/30 backdrop-blur-md dark:bg-[#121a19] dark:backdrop-blur-none">
           <CardContent className="pt-6">
-            <p className="text-sm font-medium text-muted-foreground">
-              Total Reviews
-            </p>
+            <p className="text-sm font-medium text-muted-foreground">Total Reviews</p>
             <p className="mt-1.5 text-2xl font-bold text-foreground">
               {formatNumber(data.totalReviews)}
             </p>

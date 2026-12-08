@@ -4,16 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import {
-  BookOpen,
-  Clock,
-  ExternalLink,
-  Search,
-  Star,
-  Tag,
-  User,
-  Users,
-} from "lucide-react";
+import { BookOpen, Clock, ExternalLink, Search, Star, Tag, User, Users } from "lucide-react";
 
 import { useLocale } from "@/components/i18n/locale-provider";
 import { CoursesCatalogSection } from "@/components/student/courses-catalog-section";
@@ -40,8 +31,7 @@ interface StudentCoursesClientProps {
 const DARK_GLASS_MODAL =
   "max-h-[85dvh] overflow-y-auto border-border bg-card text-foreground backdrop-blur-xl shadow-[0_14px_40px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.06)] dark:border-border dark:bg-card sm:max-w-2xl";
 
-const DARK_GLASS_BOX =
-  "border-border bg-muted/60 backdrop-blur-md";
+const DARK_GLASS_BOX = "border-border bg-muted/60 backdrop-blur-md";
 
 export function StudentCoursesClient({ data }: StudentCoursesClientProps) {
   const router = useRouter();
@@ -50,8 +40,7 @@ export function StudentCoursesClient({ data }: StudentCoursesClientProps) {
   const [isPending, startTransition] = useTransition();
 
   const [search, setSearch] = useState("");
-  const [inspectedCourse, setInspectedCourse] =
-    useState<CatalogCourseItem | null>(null);
+  const [inspectedCourse, setInspectedCourse] = useState<CatalogCourseItem | null>(null);
 
   // Explore Courses strictly shows available non-enrolled courses (separate from My Courses)
   const initialCatalogCourses = useMemo<CatalogCourseItem[]>(() => {
@@ -70,15 +59,10 @@ export function StudentCoursesClient({ data }: StudentCoursesClientProps) {
           "Comprehensive academic course with structured modules, interactive lessons, and smart assessments.",
         thumbnail_url: c.thumbnail_url ?? null,
         image_url:
-          c.thumbnail_url && c.thumbnail_url.trim()
-            ? c.thumbnail_url.trim()
-            : "/learnix-hero.jpg",
+          c.thumbnail_url && c.thumbnail_url.trim() ? c.thumbnail_url.trim() : "/learnix-hero.jpg",
         category: c.category || "General",
         price: null,
-        duration:
-          hours > 0
-            ? `${hours} ${hours === 1 ? unit : `${unit}s`}`
-            : "Self-paced",
+        duration: hours > 0 ? `${hours} ${hours === 1 ? unit : `${unit}s`}` : "Self-paced",
         estimated_hours: hours,
         teacher_id: c.teacher_id,
         teacher: {
@@ -110,9 +94,7 @@ export function StudentCoursesClient({ data }: StudentCoursesClientProps) {
         router.push(`/student/my-learning?courseId=${courseId}`);
         router.refresh();
       } catch (err) {
-        toast.error(
-          err instanceof Error ? err.message : "Failed to enroll in course.",
-        );
+        toast.error(err instanceof Error ? err.message : "Failed to enroll in course.");
       }
     });
   }
@@ -121,12 +103,9 @@ export function StudentCoursesClient({ data }: StudentCoursesClientProps) {
     <div className="space-y-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Explore Courses
-          </h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Explore Courses</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Browse available courses by category, view instructor profiles, and
-            enroll instantly.
+            Browse available courses by category, view instructor profiles, and enroll instantly.
           </p>
         </div>
 
@@ -178,9 +157,7 @@ export function StudentCoursesClient({ data }: StudentCoursesClientProps) {
                     {inspectedCourse.category}
                   </Badge>
                 </div>
-                <DialogTitle className="pt-1 text-xl">
-                  {inspectedCourse.title}
-                </DialogTitle>
+                <DialogTitle className="pt-1 text-xl">{inspectedCourse.title}</DialogTitle>
                 <DialogDescription>
                   {inspectedCourse.subtitle || "Published Learnix Curriculum"}
                 </DialogDescription>
@@ -200,9 +177,7 @@ export function StudentCoursesClient({ data }: StudentCoursesClientProps) {
                   <div className="flex items-center gap-2.5">
                     <User className="size-4 shrink-0 text-[#C99A22]" />
                     <div className="min-w-0">
-                      <p className="text-[10px] text-muted-foreground">
-                        Instructor
-                      </p>
+                      <p className="text-[10px] text-muted-foreground">Instructor</p>
                       <p className="truncate font-semibold text-foreground">
                         {inspectedCourse.teacher.full_name || "Instructor"}
                       </p>
@@ -220,20 +195,14 @@ export function StudentCoursesClient({ data }: StudentCoursesClientProps) {
                   <div className="flex items-center gap-2.5">
                     <Clock className="size-4 shrink-0 text-[#C99A22]" />
                     <div>
-                      <p className="text-[10px] text-muted-foreground">
-                        Duration
-                      </p>
-                      <p className="font-semibold text-foreground">
-                        {inspectedCourse.duration}
-                      </p>
+                      <p className="text-[10px] text-muted-foreground">Duration</p>
+                      <p className="font-semibold text-foreground">{inspectedCourse.duration}</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-2.5">
                     <Users className="size-4 shrink-0 text-[#C99A22]" />
                     <div>
-                      <p className="text-[10px] text-muted-foreground">
-                        Enrollment & Rating
-                      </p>
+                      <p className="text-[10px] text-muted-foreground">Enrollment & Rating</p>
                       <p className="font-semibold text-foreground">
                         {inspectedCourse.enrollmentCount ?? 0} students •{" "}
                         {(inspectedCourse.reviewCount ?? 0) > 0
@@ -245,9 +214,7 @@ export function StudentCoursesClient({ data }: StudentCoursesClientProps) {
                 </div>
 
                 <div className="space-y-1.5">
-                  <h4 className="text-sm font-semibold text-foreground">
-                    Course Description
-                  </h4>
+                  <h4 className="text-sm font-semibold text-foreground">Course Description</h4>
                   <p className="text-xs leading-relaxed whitespace-pre-wrap text-muted-foreground">
                     {inspectedCourse.description}
                   </p>
@@ -259,8 +226,7 @@ export function StudentCoursesClient({ data }: StudentCoursesClientProps) {
                     <h4 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
                       <Star className="size-4 fill-amber-400 text-amber-400" />
                       <span>
-                        Approved Student Reviews (
-                        {inspectedCourse.approvedReviews?.length ?? 0})
+                        Approved Student Reviews ({inspectedCourse.approvedReviews?.length ?? 0})
                       </span>
                     </h4>
                   </div>
@@ -280,9 +246,7 @@ export function StudentCoursesClient({ data }: StudentCoursesClientProps) {
                           className={`rounded-lg border p-3 text-xs ${DARK_GLASS_BOX}`}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-semibold text-foreground">
-                              {rev.studentName}
-                            </span>
+                            <span className="font-semibold text-foreground">{rev.studentName}</span>
                             <span className="font-mono text-amber-400">
                               {"★".repeat(rev.rating)}
                             </span>

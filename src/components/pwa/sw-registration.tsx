@@ -37,7 +37,6 @@ export function SWRegistration() {
           refreshing = true;
           window.location.reload();
         });
-
       } catch (error) {
         console.error("[SW] Registration failed:", error);
       }

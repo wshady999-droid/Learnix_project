@@ -9,7 +9,8 @@ import { getStudentLessonViewerData } from "@/services/student/queries";
 
 export const metadata: Metadata = {
   title: "Lesson Viewer | Learnix Student",
-  description: "Watch video lectures, resume from your saved position, download materials, and take timestamped personal notes.",
+  description:
+    "Watch video lectures, resume from your saved position, download materials, and take timestamped personal notes.",
 };
 
 async function LessonViewerLoader({

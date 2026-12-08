@@ -200,12 +200,10 @@ export async function sharedStartConversationAction(
 
     convId = conv.id;
 
-    const { error: partErr } = await supabase
-      .from("conversation_participants")
-      .insert([
-        { conversation_id: convId, user_id: senderId, last_read_at: nowIso },
-        { conversation_id: convId, user_id: parsed.data.recipientId },
-      ]);
+    const { error: partErr } = await supabase.from("conversation_participants").insert([
+      { conversation_id: convId, user_id: senderId, last_read_at: nowIso },
+      { conversation_id: convId, user_id: parsed.data.recipientId },
+    ]);
 
     if (partErr) return { ok: false, error: partErr.message };
   }
@@ -266,8 +264,7 @@ export async function sharedCreateGroupConversationAction(
 
   const supabase = await createSupabaseServerClient();
   const creatorId = auth.data.userId;
-  const creatorName =
-    auth.data.fullName?.trim() || auth.data.email || "Instructor";
+  const creatorName = auth.data.fullName?.trim() || auth.data.email || "Instructor";
   const nowIso = new Date().toISOString();
 
   if (auth.data.role === "teacher" && parsed.data.courseId) {
@@ -325,9 +322,7 @@ export async function sharedCreateGroupConversationAction(
     return { ok: false, error: partErr.message };
   }
 
-  const welcomeBody =
-    parsed.data.initialMessage?.trim() ||
-    `Welcome to "${parsed.data.subject}"!`;
+  const welcomeBody = parsed.data.initialMessage?.trim() || `Welcome to "${parsed.data.subject}"!`;
 
   await supabase.from("messages").insert({
     conversation_id: conv.id,
@@ -361,7 +356,11 @@ const sendMessageSchema = z.object({
     .object({
       fileName: z.string().min(1).max(200),
       mimeType: z.string().min(1).max(120),
-      fileSizeBytes: z.number().int().min(1).max(25 * 1024 * 1024),
+      fileSizeBytes: z
+        .number()
+        .int()
+        .min(1)
+        .max(25 * 1024 * 1024),
       storagePath: z.string().min(1).max(500),
     })
     .nullable()
@@ -448,9 +447,7 @@ export async function sharedSendMessageAction(
       ? `${senderName} in ${convRow.subject || "Group Chat"}`
       : `New Message from ${senderName}`;
     const previewBody =
-      resolvedType === "voice"
-        ? "Sent a voice message"
-        : parsed.data.body.slice(0, 180);
+      resolvedType === "voice" ? "Sent a voice message" : parsed.data.body.slice(0, 180);
 
     await supabase.rpc("dispatch_event_notification", {
       p_recipient_ids: recipientIds,

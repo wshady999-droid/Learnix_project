@@ -34,11 +34,7 @@ async function AdminLayoutGuard({ children }: { children: React.ReactNode }) {
   );
 }
 
-export default function AdminDashboardLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function AdminDashboardLayout({ children }: { children: React.ReactNode }) {
   return (
     <Suspense fallback={<LoadingState />}>
       <AdminLayoutGuard>{children}</AdminLayoutGuard>

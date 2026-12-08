@@ -29,13 +29,7 @@ import {
 import { EmptyState } from "@/components/feedback/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -54,10 +48,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
-import type {
-  AssignedStudentRow,
-  TeacherAnalyticsData,
-} from "@/services/teacher/queries";
+import type { AssignedStudentRow, TeacherAnalyticsData } from "@/services/teacher/queries";
 
 interface TeacherAnalyticsClientProps {
   data: TeacherAnalyticsData;
@@ -65,8 +56,7 @@ interface TeacherAnalyticsClientProps {
 
 export function TeacherAnalyticsClient({ data }: TeacherAnalyticsClientProps) {
   const [selectedCourseId, setSelectedCourseId] = useState<string>("all");
-  const [inspectedStudent, setInspectedStudent] =
-    useState<AssignedStudentRow | null>(null);
+  const [inspectedStudent, setInspectedStudent] = useState<AssignedStudentRow | null>(null);
 
   const filteredCourses = useMemo(
     () =>
@@ -95,9 +85,7 @@ export function TeacherAnalyticsClient({ data }: TeacherAnalyticsClientProps) {
           needsAttention: stu.isFallingBehind,
         };
       }
-      const cm = stu.enrolledCourses.find(
-        (ec) => ec.courseId === selectedCourseId,
-      );
+      const cm = stu.enrolledCourses.find((ec) => ec.courseId === selectedCourseId);
       const completion = cm?.progressPercent ?? 0;
       const assignmentAvg = cm?.assignmentAveragePercent ?? 0;
       const quizAvg = cm?.quizAveragePercent ?? 0;
@@ -137,9 +125,7 @@ export function TeacherAnalyticsClient({ data }: TeacherAnalyticsClientProps) {
         studentCount: data.students.length,
       };
     }
-    const cs = data.coursesSummary.find(
-      (c) => c.courseId === selectedCourseId,
-    );
+    const cs = data.coursesSummary.find((c) => c.courseId === selectedCourseId);
     return {
       completion: cs?.completionRatePercent ?? 0,
       assignmentAvg: cs?.assignmentAvgPercent ?? 0,
@@ -192,7 +178,8 @@ export function TeacherAnalyticsClient({ data }: TeacherAnalyticsClientProps) {
             Course & Student Analytics
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Real-time analytics across course performance, assignment & quiz averages, completion rates, and individual student telemetry.
+            Real-time analytics across course performance, assignment & quiz averages, completion
+            rates, and individual student telemetry.
           </p>
         </div>
 
@@ -224,12 +211,8 @@ export function TeacherAnalyticsClient({ data }: TeacherAnalyticsClientProps) {
             >
               <CardContent className="flex items-center justify-between p-4">
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground">
-                    {item.label}
-                  </p>
-                  <p className="mt-1 text-xl font-bold text-foreground">
-                    {item.value}
-                  </p>
+                  <p className="text-xs font-medium text-muted-foreground">{item.label}</p>
+                  <p className="mt-1 text-xl font-bold text-foreground">{item.value}</p>
                 </div>
                 <div className="rounded-full bg-emerald-500/15 p-2.5 text-emerald-500">
                   <Icon className="size-4" />
@@ -247,9 +230,7 @@ export function TeacherAnalyticsClient({ data }: TeacherAnalyticsClientProps) {
             <CardTitle className="text-base">
               Course Completion, Assignment & Quiz Averages
             </CardTitle>
-            <CardDescription>
-              Side-by-side comparison across your courses.
-            </CardDescription>
+            <CardDescription>Side-by-side comparison across your courses.</CardDescription>
           </CardHeader>
           <CardContent>
             {courseChartData.length === 0 ? (
@@ -260,17 +241,9 @@ export function TeacherAnalyticsClient({ data }: TeacherAnalyticsClientProps) {
               />
             ) : (
               <div className="h-72 w-full">
-                <ResponsiveContainer
-                  width="100%"
-                  height="100%"
-                  minWidth={0}
-                  minHeight={250}
-                >
+                <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={250}>
                   <BarChart data={courseChartData}>
-                    <CartesianGrid
-                      strokeDasharray="3 3"
-                      stroke="rgba(115,115,115,0.2)"
-                    />
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(115,115,115,0.2)" />
                     <XAxis dataKey="name" fontSize={12} />
                     <YAxis fontSize={12} domain={[0, 100]} />
                     <Tooltip />
@@ -286,12 +259,7 @@ export function TeacherAnalyticsClient({ data }: TeacherAnalyticsClientProps) {
                       fill="#34d399"
                       radius={[4, 4, 0, 0]}
                     />
-                    <Bar
-                      dataKey="quizAvg"
-                      name="Quiz Avg %"
-                      fill="#059669"
-                      radius={[4, 4, 0, 0]}
-                    />
+                    <Bar dataKey="quizAvg" name="Quiz Avg %" fill="#059669" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -301,26 +269,14 @@ export function TeacherAnalyticsClient({ data }: TeacherAnalyticsClientProps) {
 
         <Card className="border-border/60 bg-white/30 backdrop-blur-md lg:col-span-5 dark:bg-[#121a19]">
           <CardHeader>
-            <CardTitle className="text-base">
-              Student Engagement (Last 14 Days)
-            </CardTitle>
-            <CardDescription>
-              Daily study minutes and assessment submissions.
-            </CardDescription>
+            <CardTitle className="text-base">Student Engagement (Last 14 Days)</CardTitle>
+            <CardDescription>Daily study minutes and assessment submissions.</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="h-72 w-full">
-              <ResponsiveContainer
-                width="100%"
-                height="100%"
-                minWidth={0}
-                minHeight={250}
-              >
+              <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={250}>
                 <AreaChart data={data.engagementByDay}>
-                  <CartesianGrid
-                    strokeDasharray="3 3"
-                    stroke="rgba(115,115,115,0.2)"
-                  />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(115,115,115,0.2)" />
                   <XAxis dataKey="date" fontSize={11} />
                   <YAxis fontSize={11} />
                   <Tooltip />
@@ -354,7 +310,8 @@ export function TeacherAnalyticsClient({ data }: TeacherAnalyticsClientProps) {
               <span>Top Performing Students</span>
             </CardTitle>
             <CardDescription>
-              Passing students only (60%+ overall) — click any student to open their individual analytics report.
+              Passing students only (60%+ overall) — click any student to open their individual
+              analytics report.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-2.5 text-xs">
@@ -374,7 +331,8 @@ export function TeacherAnalyticsClient({ data }: TeacherAnalyticsClientProps) {
                       #{idx + 1} {item.raw.fullName}
                     </p>
                     <p className="font-mono text-[11px] text-muted-foreground">
-                      Progress {item.completion}% • Assign {item.assignmentAvg}% • Quiz {item.quizAvg}%
+                      Progress {item.completion}% • Assign {item.assignmentAvg}% • Quiz{" "}
+                      {item.quizAvg}%
                     </p>
                   </div>
                   <Badge variant="gold">{item.overall}%</Badge>
@@ -407,19 +365,12 @@ export function TeacherAnalyticsClient({ data }: TeacherAnalyticsClientProps) {
                   className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-destructive/40 bg-destructive/5 p-3 transition-colors hover:border-destructive"
                 >
                   <div>
-                    <p className="font-semibold text-foreground">
-                      {item.raw.fullName}
-                    </p>
+                    <p className="font-semibold text-foreground">{item.raw.fullName}</p>
                     <p className="font-mono text-[11px] text-muted-foreground">
                       Progress {item.completion}% • Overall {item.overall}%
                     </p>
                   </div>
-                  <Button
-                    asChild
-                    variant="outline"
-                    size="sm"
-                    onClick={(e) => e.stopPropagation()}
-                  >
+                  <Button asChild variant="outline" size="sm" onClick={(e) => e.stopPropagation()}>
                     <Link href={`/messages?userId=${item.raw.studentId}`}>
                       <MessageSquare className="size-3.5" />
                       <span>Chat</span>
@@ -435,11 +386,10 @@ export function TeacherAnalyticsClient({ data }: TeacherAnalyticsClientProps) {
       {/* Full Student Performance Table */}
       <Card className="border-border/60 bg-white/30 backdrop-blur-md dark:bg-[#121a19]">
         <CardHeader>
-          <CardTitle className="text-base">
-            Individual Student Analytics Directory
-          </CardTitle>
+          <CardTitle className="text-base">Individual Student Analytics Directory</CardTitle>
           <CardDescription>
-            Select any student to inspect their detailed per-course breakdown and recent learning activity.
+            Select any student to inspect their detailed per-course breakdown and recent learning
+            activity.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -470,32 +420,19 @@ export function TeacherAnalyticsClient({ data }: TeacherAnalyticsClientProps) {
                     onClick={() => setInspectedStudent(item.raw)}
                   >
                     <TableCell>
-                      <p className="font-semibold text-foreground">
-                        {item.raw.fullName}
-                      </p>
-                      <p className="font-mono text-xs text-muted-foreground">
-                        {item.raw.email}
-                      </p>
+                      <p className="font-semibold text-foreground">{item.raw.fullName}</p>
+                      <p className="font-mono text-xs text-muted-foreground">{item.raw.email}</p>
                     </TableCell>
-                    <TableCell className="font-mono text-xs">
-                      {item.completion}%
-                    </TableCell>
-                    <TableCell className="font-mono text-xs">
-                      {item.assignmentAvg}%
-                    </TableCell>
-                    <TableCell className="font-mono text-xs">
-                      {item.quizAvg}%
-                    </TableCell>
+                    <TableCell className="font-mono text-xs">{item.completion}%</TableCell>
+                    <TableCell className="font-mono text-xs">{item.assignmentAvg}%</TableCell>
+                    <TableCell className="font-mono text-xs">{item.quizAvg}%</TableCell>
                     <TableCell className="font-mono text-xs font-semibold">
                       {item.overall}%
                     </TableCell>
                     <TableCell className="font-mono text-xs">
                       {item.raw.totalStudyMinutes} min
                     </TableCell>
-                    <TableCell
-                      className="text-right"
-                      onClick={(e) => e.stopPropagation()}
-                    >
+                    <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                       <div className="flex justify-end gap-1.5">
                         <Button
                           variant="outline"
@@ -530,9 +467,7 @@ export function TeacherAnalyticsClient({ data }: TeacherAnalyticsClientProps) {
       >
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>
-              Student Analytics — {inspectedStudent?.fullName}
-            </DialogTitle>
+            <DialogTitle>Student Analytics — {inspectedStudent?.fullName}</DialogTitle>
             <DialogDescription>{inspectedStudent?.email}</DialogDescription>
           </DialogHeader>
 
@@ -566,21 +501,15 @@ export function TeacherAnalyticsClient({ data }: TeacherAnalyticsClientProps) {
               </div>
 
               <div className="space-y-2">
-                <h4 className="font-semibold text-foreground">
-                  Course-by-Course Breakdown
-                </h4>
+                <h4 className="font-semibold text-foreground">Course-by-Course Breakdown</h4>
                 {inspectedStudent.enrolledCourses.map((ec) => (
                   <div
                     key={ec.courseId}
                     className="rounded-xl border border-border/80 bg-muted/20 p-3"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-semibold text-foreground">
-                        {ec.courseTitle}
-                      </span>
-                      <Badge variant="gold">
-                        Overall {ec.overallPerformancePercent}%
-                      </Badge>
+                      <span className="font-semibold text-foreground">{ec.courseTitle}</span>
+                      <Badge variant="gold">Overall {ec.overallPerformancePercent}%</Badge>
                     </div>
                     <div className="mt-2 grid grid-cols-3 gap-2 text-[11px] text-muted-foreground">
                       <span>Completion: {ec.progressPercent}%</span>
@@ -592,13 +521,9 @@ export function TeacherAnalyticsClient({ data }: TeacherAnalyticsClientProps) {
               </div>
 
               <div className="space-y-2">
-                <h4 className="font-semibold text-foreground">
-                  Recent Learning Timeline
-                </h4>
+                <h4 className="font-semibold text-foreground">Recent Learning Timeline</h4>
                 {inspectedStudent.recentActivity.length === 0 ? (
-                  <p className="text-muted-foreground">
-                    No activity events recorded yet.
-                  </p>
+                  <p className="text-muted-foreground">No activity events recorded yet.</p>
                 ) : (
                   inspectedStudent.recentActivity.map((act) => (
                     <div
@@ -606,9 +531,7 @@ export function TeacherAnalyticsClient({ data }: TeacherAnalyticsClientProps) {
                       className="flex items-center justify-between gap-2 rounded-lg border border-border/70 p-2.5"
                     >
                       <div>
-                        <p className="font-medium text-foreground">
-                          {act.title}
-                        </p>
+                        <p className="font-medium text-foreground">{act.title}</p>
                         <p className="text-muted-foreground">{act.detail}</p>
                       </div>
                       <span className="font-mono text-[11px] text-muted-foreground">

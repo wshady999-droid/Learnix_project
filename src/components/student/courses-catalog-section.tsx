@@ -21,10 +21,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  useCoursesCatalog,
-  type CatalogCourseItem,
-} from "@/hooks/use-courses-catalog";
+import { useCoursesCatalog, type CatalogCourseItem } from "@/hooks/use-courses-catalog";
 import { COURSE_CATEGORIES } from "@/lib/constants/categories";
 import { cn } from "@/lib/utils";
 
@@ -58,8 +55,7 @@ export function CoursesCatalogSection({
   const startXRef = useRef(0);
   const scrollLeftRef = useRef(0);
 
-  const activeSearch =
-    searchQuery !== undefined ? searchQuery : internalSearch;
+  const activeSearch = searchQuery !== undefined ? searchQuery : internalSearch;
 
   function handleSearchChange(value: string) {
     if (onSearchQueryChange) {
@@ -93,11 +89,7 @@ export function CoursesCatalogSection({
       if (!matchesCategory) return false;
       if (!q) return true;
 
-      const teacherName = (
-        course.teacher.full_name ||
-        course.teacher.email ||
-        ""
-      ).toLowerCase();
+      const teacherName = (course.teacher.full_name || course.teacher.email || "").toLowerCase();
 
       return (
         course.title.toLowerCase().includes(q) ||
@@ -134,15 +126,14 @@ export function CoursesCatalogSection({
           ref={scrollRef}
           role="tablist"
           aria-label="Course categories"
-          className="relative flex w-full cursor-grab items-center gap-2 overflow-x-auto pb-2 active:cursor-grabbing lg:pb-0 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="relative flex w-full cursor-grab [scrollbar-width:none] items-center gap-2 overflow-x-auto pb-2 [-ms-overflow-style:none] active:cursor-grabbing lg:pb-0 [&::-webkit-scrollbar]:hidden"
           onMouseLeave={stopDrag}
           onMouseDown={handleMouseDown}
           onMouseMove={handleMouseMove}
           onMouseUp={stopDrag}
         >
           {categories.map((category) => {
-            const isActive =
-              selectedCategory.toLowerCase() === category.toLowerCase();
+            const isActive = selectedCategory.toLowerCase() === category.toLowerCase();
             return (
               <button
                 key={category}
@@ -158,10 +149,7 @@ export function CoursesCatalogSection({
                 )}
               >
                 <Tag
-                  className={cn(
-                    "size-3.5",
-                    isActive ? "text-white" : "text-[#10b981]",
-                  )}
+                  className={cn("size-3.5", isActive ? "text-white" : "text-[#10b981]")}
                   aria-hidden="true"
                 />
                 <span>{category}</span>
@@ -241,12 +229,9 @@ export function CoursesCatalogSection({
             <BookOpen className="size-6" aria-hidden="true" />
           </span>
           <div className="space-y-1">
-            <h3 className="text-base font-semibold text-foreground">
-              No Courses Found
-            </h3>
+            <h3 className="text-base font-semibold text-foreground">No Courses Found</h3>
             <p className="max-w-md text-xs text-muted-foreground">
-              No available courses matched your current category or search
-              filters.
+              No available courses matched your current category or search filters.
             </p>
           </div>
           <Button
@@ -267,9 +252,7 @@ export function CoursesCatalogSection({
           {filteredCourses.map((course) => {
             const isEnrolled = enrolledCourseIds?.has(course.id) ?? false;
             const teacherName =
-              course.teacher.full_name ||
-              course.teacher.email ||
-              "Learnix Instructor";
+              course.teacher.full_name || course.teacher.email || "Learnix Instructor";
             const coverImageSrc =
               course.thumbnail_url && course.thumbnail_url.trim()
                 ? course.thumbnail_url.trim()
@@ -278,12 +261,13 @@ export function CoursesCatalogSection({
             return (
               <article
                 key={course.id}
-className={cn(
-  "flex flex-col justify-between overflow-hidden rounded-2xl border bg-card text-foreground backdrop-blur-md transition-colors",
-  isEnrolled
-    ? "border-[#10b981] shadow-[0_0_0_2px_rgba(16,185,129,0.35),0_8px_24px_rgba(16,185,129,0.18)]"
-    : "border-border/80 shadow-md hover:border-[#10b981]/50",
-)}              >
+                className={cn(
+                  "flex flex-col justify-between overflow-hidden rounded-2xl border bg-card text-foreground backdrop-blur-md transition-colors",
+                  isEnrolled
+                    ? "border-[#10b981] shadow-[0_0_0_2px_rgba(16,185,129,0.35),0_8px_24px_rgba(16,185,129,0.18)]"
+                    : "border-border/80 shadow-md hover:border-[#10b981]/50",
+                )}
+              >
                 <div>
                   <div className="relative h-48 w-full overflow-hidden">
                     <img
@@ -298,7 +282,9 @@ className={cn(
                       </Badge>
 
                       {isEnrolled ? (
-<span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/60 bg-emerald-500 px-3 py-1.5 text-xs font-bold text-white shadow-md">                          <CheckCircle2 className="size-3" />
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/60 bg-emerald-500 px-3 py-1.5 text-xs font-bold text-white shadow-md">
+                          {" "}
+                          <CheckCircle2 className="size-3" />
                           Enrolled
                         </span>
                       ) : (
@@ -396,7 +382,7 @@ className={cn(
                       disabled={isSubmitting}
                       onClick={() => onSelectCourse?.(course, isEnrolled)}
                       className={cn(
-                      "justify-center gap-1.5 text-xs font-semibold",
+                        "justify-center gap-1.5 text-xs font-semibold",
                         !onInspectCourse && "col-span-2",
                       )}
                     >

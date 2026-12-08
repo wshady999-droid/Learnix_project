@@ -170,7 +170,8 @@ export const fr: Dictionary = {
     subtitle:
       "Les cours et catégories sont chargés dynamiquement depuis la base de données Learnix dès que les enseignants publient des programmes validés.",
     allCategoriesTab: "Toutes les catégories",
-    categoriesHint: "Synchronisation en direct avec la base de données — aucun cours fictif ou simulé.",
+    categoriesHint:
+      "Synchronisation en direct avec la base de données — aucun cours fictif ou simulé.",
     emptyTitle: "Aucun cours publié n'est encore disponible dans le catalogue",
     emptyDescription:
       "Learnix n'affiche jamais de cours inventés ni de nombres d'inscrits artificiels. Dès que les enseignants publieront des cours depuis la base de données backend, les catégories et cartes de cours apparaîtront ici automatiquement.",
@@ -277,13 +278,17 @@ export const fr: Dictionary = {
     placeholderNotice:
       "Configuration propriétaire en attente : Remplacez les espaces réservés ci-dessous par les coordonnées officielles de l'organisation.",
     emailLabel: "E-mail d'assistance",
-    emailPlaceholderValue: "[Espace réservé — E-mail officiel d'assistance non encore fourni par le propriétaire]",
+    emailPlaceholderValue:
+      "[Espace réservé — E-mail officiel d'assistance non encore fourni par le propriétaire]",
     phoneLabel: "Téléphone / Accueil",
-    phonePlaceholderValue: "[Espace réservé — Numéro de téléphone officiel non encore fourni par le propriétaire]",
+    phonePlaceholderValue:
+      "[Espace réservé — Numéro de téléphone officiel non encore fourni par le propriétaire]",
     addressLabel: "Siège social",
-    addressPlaceholderValue: "[Espace réservé — Adresse physique officielle non encore fournie par le propriétaire]",
+    addressPlaceholderValue:
+      "[Espace réservé — Adresse physique officielle non encore fournie par le propriétaire]",
     hoursLabel: "Horaires d'assistance",
-    hoursPlaceholderValue: "[Espace réservé — Horaires officiels d'assistance non encore fournis par le propriétaire]",
+    hoursPlaceholderValue:
+      "[Espace réservé — Horaires officiels d'assistance non encore fournis par le propriétaire]",
     form: {
       fullNameLabel: "Nom complet",
       fullNamePlaceholder: "Saisissez votre nom complet",
@@ -300,7 +305,8 @@ export const fr: Dictionary = {
       successToastDescription:
         "Merci d'avoir contacté Learnix. Votre demande a bien été enregistrée.",
       errorToastTitle: "Veuillez vérifier les champs signalés",
-      errorToastDescription: "Certaines informations requises doivent être corrigées avant l'envoi.",
+      errorToastDescription:
+        "Certaines informations requises doivent être corrigées avant l'envoi.",
       validation: {
         fullNameMin: "Le nom complet doit comporter au moins 2 caractères.",
         fullNameMax: "Le nom complet ne peut pas dépasser 80 caractères.",
@@ -333,7 +339,8 @@ export const fr: Dictionary = {
     backToLanding: "Retour à la page d'accueil publique",
     login: {
       title: "Connexion à Learnix",
-      subtitle: "Accédez à votre espace personnel d'apprentissage, d'enseignement ou d'administration.",
+      subtitle:
+        "Accédez à votre espace personnel d'apprentissage, d'enseignement ou d'administration.",
       emailLabel: "Adresse e-mail",
       passwordLabel: "Mot de passe",
       forgotPasswordLink: "Mot de passe oublié ?",
@@ -343,7 +350,8 @@ export const fr: Dictionary = {
     },
     signup: {
       title: "Créer votre compte Learnix",
-      subtitle: "Rejoignez Learnix pour accéder aux cours structurés et à l'étude assistée par l'IA.",
+      subtitle:
+        "Rejoignez Learnix pour accéder aux cours structurés et à l'étude assistée par l'IA.",
       fullNameLabel: "Nom complet",
       emailLabel: "Adresse e-mail",
       roleLabel: "Rôle du compte",
@@ -354,7 +362,8 @@ export const fr: Dictionary = {
     },
     forgotPassword: {
       title: "Réinitialiser votre mot de passe",
-      subtitle: "Saisissez l'adresse e-mail de votre compte pour recevoir les instructions de récupération.",
+      subtitle:
+        "Saisissez l'adresse e-mail de votre compte pour recevoir les instructions de récupération.",
       emailLabel: "Adresse e-mail",
       submitButton: "Envoyer le lien de récupération",
       rememberedPrompt: "Vous vous souvenez de votre mot de passe ?",
@@ -390,7 +399,8 @@ export const fr: Dictionary = {
       "Règles et directives d'intégrité académique pour l'utilisation de la plateforme Learnix.",
     termsSections: [
       {
-        title: "1. Utilisation de la plateforme et intégrité académique [Espace réservé du propriétaire]",
+        title:
+          "1. Utilisation de la plateforme et intégrité académique [Espace réservé du propriétaire]",
         body: "Les utilisateurs s'engagent à respecter l'honnêteté académique lors des examens intelligents et à utiliser l'assistance IA de manière responsable.",
       },
       {
@@ -420,21 +430,25 @@ export const fr: Dictionary = {
     participantsTitle: "Participants",
     noParticipants: "Aucun participant",
     emptyLiveTitle: "Aucune réunion en direct",
-    emptyLiveDescription: "Il n'y a actuellement aucune réunion disponible à rejoindre. Lorsqu'un enseignant démarre une nouvelle réunion, elle apparaîtra ici automatiquement.",
+    emptyLiveDescription:
+      "Il n'y a actuellement aucune réunion disponible à rejoindre. Lorsqu'un enseignant démarre une nouvelle réunion, elle apparaîtra ici automatiquement.",
   },
   pwa: {
     installButton: "Installer Learnix",
     installing: "Installation…",
     installPromptTitle: "Installer Learnix",
-    installPromptDescription: "Ajoutez Learnix à votre écran d'accueil pour un accès rapide et une expérience d'application native.",
-    installPromptDescriptionIOS: "Pour installer Learnix, appuyez sur le bouton Partager et sélectionnez \"Ajouter à l'écran d'accueil\".",
+    installPromptDescription:
+      "Ajoutez Learnix à votre écran d'accueil pour un accès rapide et une expérience d'application native.",
+    installPromptDescriptionIOS:
+      "Pour installer Learnix, appuyez sur le bouton Partager et sélectionnez \"Ajouter à l'écran d'accueil\".",
     alreadyInstalled: "Learnix est déjà installé",
     installFailed: "L'installation a échoué. Veuillez réessayer.",
     installDismissed: "Installation annulée",
     notSupported: "Installation non prise en charge sur ce navigateur",
     installUnavailable: "Installer quand disponible",
     offlineTitle: "Vous êtes hors ligne",
-    offlineDescription: "Certaines fonctionnalités peuvent être indisponibles. Votre progression se synchronisera quand vous serez de nouveau en ligne.",
+    offlineDescription:
+      "Certaines fonctionnalités peuvent être indisponibles. Votre progression se synchronisera quand vous serez de nouveau en ligne.",
     updateAvailable: "Une nouvelle version de Learnix est disponible",
     updateButton: "Actualiser pour mettre à jour",
   },

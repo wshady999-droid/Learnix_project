@@ -9,7 +9,8 @@ import { getStudentPerformanceAndGrowthData } from "@/services/student/queries";
 
 export const metadata: Metadata = {
   title: "Motivation, Achievements & Certificates | Learnix Student",
-  description: "Complete weekly learning challenges, unlock academic badges, and claim verified completion certificates.",
+  description:
+    "Complete weekly learning challenges, unlock academic badges, and claim verified completion certificates.",
 };
 
 async function StudentMotivationLoader() {

@@ -8,7 +8,15 @@ import { StudentMeetingsEmptyState } from "@/components/meetings/student-meeting
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 
-type Meeting = { id: string; title: string; status: string; course_id: string; teacher_id: string; scheduled_start: string; scheduled_end: string };
+type Meeting = {
+  id: string;
+  title: string;
+  status: string;
+  course_id: string;
+  teacher_id: string;
+  scheduled_start: string;
+  scheduled_end: string;
+};
 
 export default function StudentMeetingsPage() {
   const { t } = useLocale();
@@ -31,7 +39,9 @@ export default function StudentMeetingsPage() {
     }
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+  }, []);
 
   const live = meetings.filter((m) => m.status === "live");
 
@@ -44,9 +54,16 @@ export default function StudentMeetingsPage() {
       {!loading && !error && live.length > 0 && (
         <ul className="space-y-2">
           {live.map((m) => (
-            <li key={m.id} className="flex items-center justify-between rounded-lg border px-3 py-2 text-sm">
-              <span>{m.title} — {m.course_id} — {new Date(m.scheduled_start).toLocaleString()}</span>
-              <Link href={`/student/meetings/${m.id}`}><Button size="sm">Join Meeting</Button></Link>
+            <li
+              key={m.id}
+              className="flex items-center justify-between rounded-lg border px-3 py-2 text-sm"
+            >
+              <span>
+                {m.title} — {m.course_id} — {new Date(m.scheduled_start).toLocaleString()}
+              </span>
+              <Link href={`/student/meetings/${m.id}`}>
+                <Button size="sm">Join Meeting</Button>
+              </Link>
             </li>
           ))}
         </ul>

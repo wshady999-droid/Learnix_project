@@ -64,10 +64,7 @@ import { getTeacherDictionary } from "@/i18n/teacher-dictionaries";
 import { COURSE_CATEGORIES } from "@/lib/constants/categories";
 import { getNowDateTimeLocalString } from "@/lib/date-validation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import {
-  uploadCourseThumbnail,
-  validateCourseThumbnailFile,
-} from "@/lib/supabase/course-storage";
+import { uploadCourseThumbnail, validateCourseThumbnailFile } from "@/lib/supabase/course-storage";
 import { cn } from "@/lib/utils";
 import type { TableRow as DbTableRow } from "@/services/db/utils";
 import {
@@ -142,24 +139,16 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
     return COURSE_CATEGORIES.map((name) => ({ id: "", name }));
   }, [data.categories]);
 
-  const [activeTab, setActiveTab] = useState<
-    "courses" | "chapters" | "students"
-  >("courses");
+  const [activeTab, setActiveTab] = useState<"courses" | "chapters" | "students">("courses");
   const [search, setSearch] = useState("");
-  const [selectedCourseId, setSelectedCourseId] = useState<string>(
-    data.courses[0]?.id ?? "",
-  );
+  const [selectedCourseId, setSelectedCourseId] = useState<string>(data.courses[0]?.id ?? "");
 
   // Course modal state
   const [courseDialogOpen, setCourseDialogOpen] = useState(false);
-  const [editingCourseId, setEditingCourseId] = useState<string | undefined>(
-    undefined,
-  );
+  const [editingCourseId, setEditingCourseId] = useState<string | undefined>(undefined);
   const [editingCourseCode, setEditingCourseCode] = useState("");
   const [courseTitle, setCourseTitle] = useState("");
-  const [courseCategoryId, setCourseCategoryId] = useState<string>(
-    categoryOptions[0]?.id ?? "",
-  );
+  const [courseCategoryId, setCourseCategoryId] = useState<string>(categoryOptions[0]?.id ?? "");
   const [courseCategoryName, setCourseCategoryName] = useState<string>(
     categoryOptions[0]?.name ?? COURSE_CATEGORIES[0],
   );
@@ -167,18 +156,14 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
   const [courseDescription, setCourseDescription] = useState("");
   const [departmentId, setDepartmentId] = useState<string>("none");
   const [levelId, setLevelId] = useState<string>("none");
-  const [courseLanguage, setCourseLanguage] = useState<
-    "en" | "ar" | "de" | "it" | "fr"
-  >("en");
+  const [courseLanguage, setCourseLanguage] = useState<"en" | "ar" | "de" | "it" | "fr">("en");
   const [estimatedHours, setEstimatedHours] = useState("12");
   const [durationUnit, setDurationUnit] = useState<"hours" | "days">("hours");
   const [passingScore, setPassingScore] = useState("60");
   const [completionRequirements, setCompletionRequirements] = useState("");
   const [thumbnailUrl, setThumbnailUrl] = useState("");
   const [thumbnailFile, setThumbnailFile] = useState<File | null>(null);
-  const [thumbnailPreviewUrl, setThumbnailPreviewUrl] = useState<string | null>(
-    null,
-  );
+  const [thumbnailPreviewUrl, setThumbnailPreviewUrl] = useState<string | null>(null);
   const [uploadingThumbnail, setUploadingThumbnail] = useState(false);
 
   // Course Form Error States
@@ -190,9 +175,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
 
   // Chapter modal state
   const [chapterDialogOpen, setChapterDialogOpen] = useState(false);
-  const [editingChapterId, setEditingChapterId] = useState<string | undefined>(
-    undefined,
-  );
+  const [editingChapterId, setEditingChapterId] = useState<string | undefined>(undefined);
   const [chapterTitle, setChapterTitle] = useState("");
   const [chapterSummary, setChapterSummary] = useState("");
   const [chapterOrder, setChapterOrder] = useState("1");
@@ -200,9 +183,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
 
   // Lesson modal state
   const [lessonDialogOpen, setLessonDialogOpen] = useState(false);
-  const [editingLessonId, setEditingLessonId] = useState<string | undefined>(
-    undefined,
-  );
+  const [editingLessonId, setEditingLessonId] = useState<string | undefined>(undefined);
   const [lessonChapterId, setLessonChapterId] = useState<string>("");
   const [lessonTitle, setLessonTitle] = useState("");
   const [lessonType, setLessonType] = useState<
@@ -296,9 +277,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
     setEstimatedHours("12");
     setDurationUnit("hours");
     setPassingScore("60");
-    setCompletionRequirements(
-      "Complete all sections, lessons, and pass the course assessments.",
-    );
+    setCompletionRequirements("Complete all sections, lessons, and pass the course assessments.");
     setThumbnailUrl("");
     setThumbnailFile(null);
     setThumbnailPreviewUrl(null);
@@ -322,9 +301,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
     setCourseDescription(course.description ?? "");
     setDepartmentId(course.department_id ?? "none");
     setLevelId(course.educational_level_id ?? "none");
-    setCourseLanguage(
-      (course.language as "en" | "ar" | "de" | "it" | "fr") || "en",
-    );
+    setCourseLanguage((course.language as "en" | "ar" | "de" | "it" | "fr") || "en");
     setEstimatedHours(String(course.estimated_hours ?? 12));
     setDurationUnit(course.duration_unit === "days" ? "days" : "hours");
     setPassingScore(String(course.passing_score ?? 60));
@@ -441,11 +418,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
           clearInterval(interval);
           setLoadingState((prev) => ({ ...prev, isOpen: false }));
           setUploadingThumbnail(false);
-          toast.error(
-            err instanceof Error
-              ? err.message
-              : "Failed to upload course cover image.",
-          );
+          toast.error(err instanceof Error ? err.message : "Failed to upload course cover image.");
           return;
         }
         setUploadingThumbnail(false);
@@ -474,11 +447,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
         return;
       }
 
-      toast.success(
-        targetStatus === "published"
-          ? "Course published."
-          : "Course draft saved.",
-      );
+      toast.success(targetStatus === "published" ? "Course published." : "Course draft saved.");
       setCourseDialogOpen(false);
       setThumbnailFile(null);
       setSelectedCourseId(res.data.id);
@@ -612,9 +581,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
     setLessonSummary("");
     setLessonBody("");
     setLessonDuration("20");
-    setLessonOrder(
-      String(courseLessons.filter((l) => l.chapter_id === chId).length + 1),
-    );
+    setLessonOrder(String(courseLessons.filter((l) => l.chapter_id === chId).length + 1));
     setVideoStoragePath("");
     setAttachmentStoragePath("");
     setScheduledPublishAt("");
@@ -633,16 +600,12 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
     setLessonType(lesson.content_type);
     setLessonSummary(lesson.summary ?? "");
     setLessonBody(lesson.content_markdown ?? "");
-    setLessonDuration(
-      String(Math.max(1, Math.round(lesson.duration_seconds / 60))),
-    );
+    setLessonDuration(String(Math.max(1, Math.round(lesson.duration_seconds / 60))));
     setLessonOrder(String(lesson.position));
     setVideoStoragePath(lesson.video_storage_path ?? "");
     setAttachmentStoragePath(lesson.attachment_storage_path ?? "");
     setScheduledPublishAt(
-      lesson.scheduled_publish_at
-        ? lesson.scheduled_publish_at.slice(0, 16)
-        : "",
+      lesson.scheduled_publish_at ? lesson.scheduled_publish_at.slice(0, 16) : "",
     );
     setIsPreview(lesson.is_preview);
     setIsPublished(lesson.is_published);
@@ -650,9 +613,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
     setLessonDialogOpen(true);
   }
 
-  async function handleLessonMediaUpload(
-    e: React.ChangeEvent<HTMLInputElement>,
-  ) {
+  async function handleLessonMediaUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file || !activeCourseId) return;
 
@@ -699,11 +660,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
         ? file.type
         : "application/octet-stream");
 
-    if (
-      isVideoFile &&
-      resolvedType !== "video/mp4" &&
-      resolvedType !== "video/webm"
-    ) {
+    if (isVideoFile && resolvedType !== "video/mp4" && resolvedType !== "video/webm") {
       toast.error(
         "Please upload a browser-compatible MP4 (H.264/AAC) or WebM video. Convert other formats (e.g. MOV/MKV/AVI) to MP4 first.",
       );
@@ -711,19 +668,13 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
       return;
     }
 
-    let bucketId:
-      | "course-videos"
-      | "course-pdfs"
-      | "course-presentations"
-      | "course-materials" = "course-materials";
+    let bucketId: "course-videos" | "course-pdfs" | "course-presentations" | "course-materials" =
+      "course-materials";
     if (isVideoFile) {
       bucketId = "course-videos";
     } else if (lessonType === "pdf" && /\.pdf$/i.test(file.name)) {
       bucketId = "course-pdfs";
-    } else if (
-      lessonType === "presentation" &&
-      /\.(ppt|pptx|pdf)$/i.test(file.name)
-    ) {
+    } else if (lessonType === "presentation" && /\.(ppt|pptx|pdf)$/i.test(file.name)) {
       bucketId = "course-presentations";
     }
 
@@ -747,12 +698,10 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
       const supabase = createSupabaseBrowserClient();
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
       const storagePath = `${activeCourseId}/${Date.now()}_${safeName}`;
-      const { error } = await supabase.storage
-        .from(bucketId)
-        .upload(storagePath, file, {
-          upsert: false,
-          contentType: resolvedType,
-        });
+      const { error } = await supabase.storage.from(bucketId).upload(storagePath, file, {
+        upsert: false,
+        contentType: resolvedType,
+      });
 
       if (error) throw error;
 
@@ -786,7 +735,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
 
   function handleSaveLesson() {
     if (!activeCourseId || !lessonChapterId) return;
-    
+
     let hasErrors = false;
     setLessonTitleError(null);
     setLessonFileRequiredError(null);
@@ -817,9 +766,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
         positionOrder: Number(lessonOrder),
         videoStoragePath: videoStoragePath || null,
         attachmentStoragePath: attachmentStoragePath || null,
-        scheduledPublishAt: scheduledPublishAt
-          ? new Date(scheduledPublishAt).toISOString()
-          : null,
+        scheduledPublishAt: scheduledPublishAt ? new Date(scheduledPublishAt).toISOString() : null,
         isPreview,
         isPublished,
       });
@@ -835,11 +782,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
     });
   }
 
-  function handleReorderLesson(
-    chapterId: string,
-    lessonId: string,
-    direction: "up" | "down",
-  ) {
+  function handleReorderLesson(chapterId: string, lessonId: string, direction: "up" | "down") {
     if (!activeCourseId) return;
     startTransition(async () => {
       const res = await teacherReorderLessonAction({
@@ -868,9 +811,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
         toast.error(res.error);
         return;
       }
-      toast.success(
-        lesson.is_published ? "Lesson hidden as draft." : "Lesson published.",
-      );
+      toast.success(lesson.is_published ? "Lesson hidden as draft." : "Lesson published.");
       router.refresh();
     });
   }
@@ -916,12 +857,8 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
     <div className="space-y-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            {t.courses.title}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t.courses.subtitle}
-          </p>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">{t.courses.title}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t.courses.subtitle}</p>
         </div>
         <Button variant="gold" size="sm" onClick={openNewCourseModal}>
           <Plus className="size-4" />
@@ -983,9 +920,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                 const chaptersCount = data.chapters.filter(
                   (ch) => ch.course_id === course.id,
                 ).length;
-                const lessonsCount = data.lessons.filter(
-                  (l) => l.course_id === course.id,
-                ).length;
+                const lessonsCount = data.lessons.filter((l) => l.course_id === course.id).length;
                 const enrolledCount = data.enrollments.filter(
                   (e) => e.course_id === course.id,
                 ).length;
@@ -996,9 +931,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                     key={course.id}
                     className={cn(
                       "overflow-hidden",
-                      isSelected
-                        ? "border-emerald-500/60 shadow-md"
-                        : "border-border/80",
+                      isSelected ? "border-emerald-500/60 shadow-md" : "border-border/80",
                     )}
                   >
                     <div className="relative h-36 w-full overflow-hidden border-b border-border/60 bg-muted">
@@ -1016,42 +949,28 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                     </div>
                     <CardHeader className="pb-3">
                       <div className="flex items-start justify-end gap-2">
-                        <Badge
-                          variant={
-                            course.status === "published" ? "gold" : "outline"
-                          }
-                        >
+                        <Badge variant={course.status === "published" ? "gold" : "outline"}>
                           {course.status}
                         </Badge>
                       </div>
-                      <CardTitle className="mt-2 text-base">
-                        {course.title}
-                      </CardTitle>
+                      <CardTitle className="mt-2 text-base">{course.title}</CardTitle>
                       <CardDescription className="line-clamp-2">
-                        {course.description ||
-                          course.subtitle ||
-                          "No description provided."}
+                        {course.description || course.subtitle || "No description provided."}
                       </CardDescription>
                     </CardHeader>
 
                     <CardContent className="space-y-3 text-xs text-muted-foreground">
                       <div className="grid grid-cols-4 gap-2 rounded-lg border border-border/70 bg-muted/40 p-2.5 text-center">
                         <div>
-                          <p className="font-semibold text-foreground">
-                            {chaptersCount}
-                          </p>
+                          <p className="font-semibold text-foreground">{chaptersCount}</p>
                           <p className="text-[11px]">Sections</p>
                         </div>
                         <div>
-                          <p className="font-semibold text-foreground">
-                            {lessonsCount}
-                          </p>
+                          <p className="font-semibold text-foreground">{lessonsCount}</p>
                           <p className="text-[11px]">Lessons</p>
                         </div>
                         <div>
-                          <p className="font-semibold text-foreground">
-                            {enrolledCount}
-                          </p>
+                          <p className="font-semibold text-foreground">{enrolledCount}</p>
                           <p className="text-[11px]">Students</p>
                         </div>
                         <div>
@@ -1083,9 +1002,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                           disabled={isPending}
                           onClick={() => handleQuickToggleCoursePublish(course)}
                         >
-                          {course.status === "published"
-                            ? "Unpublish"
-                            : "Publish"}
+                          {course.status === "published" ? "Unpublish" : "Publish"}
                         </Button>
                         <Button
                           variant="ghost"
@@ -1110,12 +1027,11 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
           <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <CardTitle className="text-base">
-                {activeCourse
-                  ? activeCourse.title
-                  : t.courses.selectCoursePrompt}
+                {activeCourse ? activeCourse.title : t.courses.selectCoursePrompt}
               </CardTitle>
               <CardDescription>
-                Organize sections, videos, PDFs, Word, PowerPoint, Excel, and text lessons with in-app previews.
+                Organize sections, videos, PDFs, Word, PowerPoint, Excel, and text lessons with
+                in-app previews.
               </CardDescription>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -1161,9 +1077,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
               />
             ) : (
               courseChapters.map((chapter, chIdx) => {
-                const lessonsInChapter = courseLessons.filter(
-                  (l) => l.chapter_id === chapter.id,
-                );
+                const lessonsInChapter = courseLessons.filter((l) => l.chapter_id === chapter.id);
 
                 return (
                   <div
@@ -1176,17 +1090,9 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                           <Badge variant="outline" className="font-mono text-xs">
                             #{chIdx + 1}
                           </Badge>
-                          <h3 className="font-semibold text-foreground">
-                            {chapter.title}
-                          </h3>
-                          <Badge
-                            variant={
-                              chapter.is_published ? "gold" : "outline"
-                            }
-                          >
-                            {chapter.is_published
-                              ? t.common.published
-                              : t.common.draft}
+                          <h3 className="font-semibold text-foreground">{chapter.title}</h3>
+                          <Badge variant={chapter.is_published ? "gold" : "outline"}>
+                            {chapter.is_published ? t.common.published : t.common.draft}
                           </Badge>
                         </div>
                         {chapter.description && (
@@ -1202,9 +1108,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                           size="sm"
                           title="Move section up"
                           disabled={isPending || chIdx === 0}
-                          onClick={() =>
-                            handleReorderChapter(chapter.id, "up")
-                          }
+                          onClick={() => handleReorderChapter(chapter.id, "up")}
                           className="min-h-[44px] min-w-[44px]"
                         >
                           <ArrowUp className="size-3.5" />
@@ -1213,12 +1117,8 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                           variant="ghost"
                           size="sm"
                           title="Move section down"
-                          disabled={
-                            isPending || chIdx === courseChapters.length - 1
-                          }
-                          onClick={() =>
-                            handleReorderChapter(chapter.id, "down")
-                          }
+                          disabled={isPending || chIdx === courseChapters.length - 1}
+                          onClick={() => handleReorderChapter(chapter.id, "down")}
                           className="min-h-[44px] min-w-[44px]"
                         >
                           <ArrowDown className="size-3.5" />
@@ -1288,34 +1188,20 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                                       ? "TEXT"
                                       : lesson.content_type}
                                   </Badge>
-                                  <Badge
-                                    variant={
-                                      lesson.is_published ? "gold" : "outline"
-                                    }
-                                  >
-                                    {lesson.is_published
-                                      ? "Published"
-                                      : "Draft"}
+                                  <Badge variant={lesson.is_published ? "gold" : "outline"}>
+                                    {lesson.is_published ? "Published" : "Draft"}
                                   </Badge>
-                                  {lesson.is_preview && (
-                                    <Badge variant="outline">Preview</Badge>
-                                  )}
+                                  {lesson.is_preview && <Badge variant="outline">Preview</Badge>}
                                 </div>
                                 <div className="mt-0.5 flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
                                   <span>
-                                    {Math.max(
-                                      1,
-                                      Math.round(lesson.duration_seconds / 60),
-                                    )}{" "}
-                                    min
+                                    {Math.max(1, Math.round(lesson.duration_seconds / 60))} min
                                   </span>
                                   {lesson.scheduled_publish_at && (
                                     <span className="flex items-center gap-1">
                                       <CalendarClock className="size-3" />
                                       Scheduled:{" "}
-                                      {lesson.scheduled_publish_at
-                                        .slice(0, 16)
-                                        .replace("T", " ")}
+                                      {lesson.scheduled_publish_at.slice(0, 16).replace("T", " ")}
                                     </span>
                                   )}
                                 </div>
@@ -1323,8 +1209,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                             </div>
 
                             <div className="flex flex-wrap items-center gap-1.5">
-                              {(lesson.video_storage_path ||
-                                lesson.attachment_storage_path) && (
+                              {(lesson.video_storage_path || lesson.attachment_storage_path) && (
                                 <Button
                                   variant="outline"
                                   size="sm"
@@ -1338,15 +1223,13 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                                       ? "course-videos"
                                       : lesson.content_type === "presentation"
                                         ? "course-presentations"
-                                        : lesson.content_type === "pdf" &&
-                                            /\.pdf$/i.test(path)
+                                        : lesson.content_type === "pdf" && /\.pdf$/i.test(path)
                                           ? "course-pdfs"
                                           : "course-materials";
                                     setPreviewLessonMedia({
                                       bucketId: bucket,
                                       storagePath: path,
-                                      fileName:
-                                        path.split("/").pop() || lesson.title,
+                                      fileName: path.split("/").pop() || lesson.title,
                                       title: lesson.title,
                                     });
                                   }}
@@ -1360,13 +1243,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                                 size="sm"
                                 title="Move lesson up"
                                 disabled={isPending || lIdx === 0}
-                                onClick={() =>
-                                  handleReorderLesson(
-                                    chapter.id,
-                                    lesson.id,
-                                    "up",
-                                  )
-                                }
+                                onClick={() => handleReorderLesson(chapter.id, lesson.id, "up")}
                                 className="min-h-[44px] min-w-[44px]"
                               >
                                 <ArrowUp className="size-3.5" />
@@ -1375,17 +1252,8 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                                 variant="ghost"
                                 size="sm"
                                 title="Move lesson down"
-                                disabled={
-                                  isPending ||
-                                  lIdx === lessonsInChapter.length - 1
-                                }
-                                onClick={() =>
-                                  handleReorderLesson(
-                                    chapter.id,
-                                    lesson.id,
-                                    "down",
-                                  )
-                                }
+                                disabled={isPending || lIdx === lessonsInChapter.length - 1}
+                                onClick={() => handleReorderLesson(chapter.id, lesson.id, "down")}
                                 className="min-h-[44px] min-w-[44px]"
                               >
                                 <ArrowDown className="size-3.5" />
@@ -1393,15 +1261,9 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                title={
-                                  lesson.is_published
-                                    ? "Unpublish lesson"
-                                    : "Publish lesson"
-                                }
+                                title={lesson.is_published ? "Unpublish lesson" : "Publish lesson"}
                                 disabled={isPending}
-                                onClick={() =>
-                                  handleToggleLessonPublished(lesson)
-                                }
+                                onClick={() => handleToggleLessonPublished(lesson)}
                                 className="min-h-[44px] min-w-[44px]"
                               >
                                 {lesson.is_published ? (
@@ -1444,9 +1306,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
         <Card>
           <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <CardTitle className="text-base">
-                {t.courses.tabEnrolledStudents}
-              </CardTitle>
+              <CardTitle className="text-base">{t.courses.tabEnrolledStudents}</CardTitle>
               <CardDescription>
                 Students enrolled in the selected course and their completion progress.
               </CardDescription>
@@ -1486,19 +1346,13 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                   {courseEnrollments.map((enr) => (
                     <TableRow key={enr.id}>
                       <TableCell>
-                        <p className="font-semibold text-foreground">
-                          {enr.studentName}
-                        </p>
+                        <p className="font-semibold text-foreground">{enr.studentName}</p>
                         <p className="font-mono text-xs text-muted-foreground">
                           {enr.studentEmail}
                         </p>
                       </TableCell>
                       <TableCell>
-                        <Badge
-                          variant={
-                            enr.status === "completed" ? "gold" : "outline"
-                          }
-                        >
+                        <Badge variant={enr.status === "completed" ? "gold" : "outline"}>
                           {enr.status}
                         </Badge>
                       </TableCell>
@@ -1532,9 +1386,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>
-              {editingCourseId
-                ? t.courses.editCourse
-                : t.courses.createCourse}
+              {editingCourseId ? t.courses.editCourse : t.courses.createCourse}
             </DialogTitle>
             <DialogDescription>
               Manage your course details, cover image, duration, and curriculum settings.
@@ -1550,9 +1402,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                 className={cn(fieldBase, "h-9 w-full", courseCategoryError && "border-destructive")}
                 value={courseCategoryName}
                 onChange={(e) => {
-                  const chosen = categoryOptions.find(
-                    (c) => c.name === e.target.value,
-                  );
+                  const chosen = categoryOptions.find((c) => c.name === e.target.value);
                   setCourseCategoryName(e.target.value);
                   setCourseCategoryId(chosen?.id ?? "");
                   if (courseCategoryError) setCourseCategoryError(null);
@@ -1565,9 +1415,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                 ))}
               </select>
               {courseCategoryError && (
-                <p className="text-[11px] font-medium text-destructive">
-                  {courseCategoryError}
-                </p>
+                <p className="text-[11px] font-medium text-destructive">{courseCategoryError}</p>
               )}
             </div>
 
@@ -1584,9 +1432,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                 className={cn(courseTitleError && "border-destructive")}
               />
               {courseTitleError && (
-                <p className="text-[11px] font-medium text-destructive">
-                  {courseTitleError}
-                </p>
+                <p className="text-[11px] font-medium text-destructive">{courseTitleError}</p>
               )}
             </div>
 
@@ -1607,18 +1453,14 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                 <select
                   className={cn(fieldBase, "h-9 w-28 shrink-0")}
                   value={durationUnit}
-                  onChange={(e) =>
-                    setDurationUnit(e.target.value as "hours" | "days")
-                  }
+                  onChange={(e) => setDurationUnit(e.target.value as "hours" | "days")}
                 >
                   <option value="hours">Hours</option>
                   <option value="days">Days</option>
                 </select>
               </div>
               {courseHoursError && (
-                <p className="text-[11px] font-medium text-destructive">
-                  {courseHoursError}
-                </p>
+                <p className="text-[11px] font-medium text-destructive">{courseHoursError}</p>
               )}
             </div>
 
@@ -1647,9 +1489,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                 className={cn(courseDescriptionError && "border-destructive")}
               />
               {courseDescriptionError && (
-                <p className="text-[11px] font-medium text-destructive">
-                  {courseDescriptionError}
-                </p>
+                <p className="text-[11px] font-medium text-destructive">{courseDescriptionError}</p>
               )}
             </div>
 
@@ -1664,16 +1504,11 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
 
             <div className="space-y-2.5 sm:col-span-2">
               <div className="flex items-center justify-between">
-                <Label
-                  htmlFor="course-cover-image-input"
-                  className="flex items-center gap-2"
-                >
+                <Label htmlFor="course-cover-image-input" className="flex items-center gap-2">
                   <ImagePlus className="size-4 text-emerald-500" />
                   <span>Course Image * (Mandatory)</span>
                 </Label>
-                <span className="text-[11px] text-muted-foreground">
-                  JPG, PNG, WEBP • Max 5 MB
-                </span>
+                <span className="text-[11px] text-muted-foreground">JPG, PNG, WEBP • Max 5 MB</span>
               </div>
 
               <Input
@@ -1686,9 +1521,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
               />
 
               {courseThumbnailError && (
-                <p className="text-[11px] font-medium text-destructive">
-                  {courseThumbnailError}
-                </p>
+                <p className="text-[11px] font-medium text-destructive">{courseThumbnailError}</p>
               )}
 
               {(thumbnailPreviewUrl || thumbnailUrl) && (
@@ -1725,10 +1558,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
           </div>
 
           <DialogFooter className="gap-2">
-            <Button
-              variant="outline"
-              onClick={() => setCourseDialogOpen(false)}
-            >
+            <Button variant="outline" onClick={() => setCourseDialogOpen(false)}>
               {t.common.cancel}
             </Button>
             <Button
@@ -1753,9 +1583,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
       <Dialog open={chapterDialogOpen} onOpenChange={setChapterDialogOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>
-              {editingChapterId ? "Edit Section" : "Add Section"}
-            </DialogTitle>
+            <DialogTitle>{editingChapterId ? "Edit Section" : "Add Section"}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-1.5">
@@ -1794,17 +1622,10 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
             </div>
           </div>
           <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setChapterDialogOpen(false)}
-            >
+            <Button variant="outline" onClick={() => setChapterDialogOpen(false)}>
               {t.common.cancel}
             </Button>
-            <Button
-              variant="gold"
-              disabled={isPending}
-              onClick={handleSaveChapter}
-            >
+            <Button variant="gold" disabled={isPending} onClick={handleSaveChapter}>
               {t.common.save}
             </Button>
           </DialogFooter>
@@ -1815,9 +1636,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
       <Dialog open={lessonDialogOpen} onOpenChange={setLessonDialogOpen}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>
-              {editingLessonId ? "Edit Lesson" : t.courses.addLesson}
-            </DialogTitle>
+            <DialogTitle>{editingLessonId ? "Edit Lesson" : t.courses.addLesson}</DialogTitle>
             <DialogDescription>
               Upload videos, PDFs, presentations, or write text lessons.
             </DialogDescription>
@@ -1846,21 +1665,14 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                 value={lessonType}
                 onChange={(e) =>
                   setLessonType(
-                    e.target.value as
-                      | "video"
-                      | "pdf"
-                      | "presentation"
-                      | "article"
-                      | "quiz",
+                    e.target.value as "video" | "pdf" | "presentation" | "article" | "quiz",
                   )
                 }
               >
                 <option value="video">{t.courses.typeVideo}</option>
                 <option value="pdf">{t.courses.typePdf}</option>
                 <option value="article">Text Lesson (Article / Notes)</option>
-                <option value="presentation">
-                  {t.courses.typePresentation}
-                </option>
+                <option value="presentation">{t.courses.typePresentation}</option>
                 <option value="quiz">{t.courses.typeQuiz}</option>
               </select>
             </div>
@@ -1879,9 +1691,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                 className={cn(lessonTitleError && "border-destructive")}
               />
               {lessonTitleError && (
-                <p className="text-[11px] font-medium text-destructive">
-                  {lessonTitleError}
-                </p>
+                <p className="text-[11px] font-medium text-destructive">{lessonTitleError}</p>
               )}
             </div>
 
@@ -1924,9 +1734,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                   className={cn(lessonFileRequiredError && "border-destructive")}
                 />
                 {lessonFileError && (
-                  <p className="text-[11px] font-medium text-destructive">
-                    {lessonFileError}
-                  </p>
+                  <p className="text-[11px] font-medium text-destructive">{lessonFileError}</p>
                 )}
                 {lessonFileRequiredError && (
                   <p className="text-[11px] font-medium text-destructive">
@@ -1943,10 +1751,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
 
             <div className="space-y-1.5 sm:col-span-2">
               <Label>{t.courses.lessonSummaryLabel}</Label>
-              <Input
-                value={lessonSummary}
-                onChange={(e) => setLessonSummary(e.target.value)}
-              />
+              <Input value={lessonSummary} onChange={(e) => setLessonSummary(e.target.value)} />
             </div>
 
             <div className="space-y-1.5 sm:col-span-2">
@@ -1970,10 +1775,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
           </div>
 
           <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setLessonDialogOpen(false)}
-            >
+            <Button variant="outline" onClick={() => setLessonDialogOpen(false)}>
               {t.common.cancel}
             </Button>
             <Button
@@ -1996,9 +1798,7 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
       >
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-4xl">
           <DialogHeader>
-            <DialogTitle>
-              {previewLessonMedia?.title || "Lesson Material Preview"}
-            </DialogTitle>
+            <DialogTitle>{previewLessonMedia?.title || "Lesson Material Preview"}</DialogTitle>
             <DialogDescription>
               In-app preview and download — original uploaded files are never modified.
             </DialogDescription>
@@ -2016,11 +1816,9 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
       {/* GLOBAL LOADING DIALOG */}
       <Dialog
         open={loadingState.isOpen}
-        onOpenChange={(open) =>
-          !open && setLoadingState((prev) => ({ ...prev, isOpen: false }))
-        }
+        onOpenChange={(open) => !open && setLoadingState((prev) => ({ ...prev, isOpen: false }))}
       >
-        <DialogContent className="sm:max-w-md border-border/50 bg-background/95 backdrop-blur-sm">
+        <DialogContent className="border-border/50 bg-background/95 backdrop-blur-sm sm:max-w-md">
           <UploadProgress
             progress={loadingState.progress}
             isCompleted={loadingState.isCompleted}

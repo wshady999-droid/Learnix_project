@@ -34,15 +34,10 @@ export function LearnixDatePicker({
   disabled,
   placeholder,
 }: LearnixDatePickerProps) {
-  const effectiveMin = useMemo(
-    () => minDate ?? getTodayDateString(),
-    [minDate],
-  );
+  const effectiveMin = useMemo(() => minDate ?? getTodayDateString(), [minDate]);
 
   const isHistoricalUnchanged = Boolean(
-    value &&
-      allowExistingPastValue &&
-      allowExistingPastValue.slice(0, 10) === value.slice(0, 10),
+    value && allowExistingPastValue && allowExistingPastValue.slice(0, 10) === value.slice(0, 10),
   );
 
   const validationError =
@@ -62,10 +57,7 @@ export function LearnixDatePicker({
         disabled={disabled}
         placeholder={placeholder}
         required={required}
-        className={[
-          "max-w-sm",
-          error || validationError ? "border-destructive" : "",
-        ]
+        className={["max-w-sm", error || validationError ? "border-destructive" : ""]
           .join(" ")
           .trim()}
       />

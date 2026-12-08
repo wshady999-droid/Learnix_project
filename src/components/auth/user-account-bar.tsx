@@ -32,12 +32,7 @@ interface UserAccountBarProps {
   avatarUrl: string | null;
 }
 
-export function UserAccountBar({
-  fullName,
-  email,
-  role,
-  avatarUrl,
-}: UserAccountBarProps) {
+export function UserAccountBar({ fullName, email, role, avatarUrl }: UserAccountBarProps) {
   const router = useRouter();
   const { locale, t } = useLocale();
   const authT = getAuthDictionary(locale);
@@ -88,9 +83,7 @@ export function UserAccountBar({
                 ) : (
                   <User className="size-4 text-gold-foreground" aria-hidden="true" />
                 )}
-                <span className="hidden max-w-36 truncate sm:inline">
-                  {fullName || email}
-                </span>
+                <span className="hidden max-w-36 truncate sm:inline">{fullName || email}</span>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
@@ -98,9 +91,7 @@ export function UserAccountBar({
                 <p className="truncate text-xs font-semibold text-foreground">
                   {fullName || email}
                 </p>
-                <p className="truncate font-mono text-[11px] text-muted-foreground">
-                  {email}
-                </p>
+                <p className="truncate font-mono text-[11px] text-muted-foreground">{email}</p>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem asChild>
@@ -116,15 +107,9 @@ export function UserAccountBar({
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem
-                variant="destructive"
-                disabled={signingOut}
-                onClick={handleSignOut}
-              >
+              <DropdownMenuItem variant="destructive" disabled={signingOut} onClick={handleSignOut}>
                 <LogOut className="size-4" aria-hidden="true" />
-                <span>
-                  {signingOut ? authT.common.signingOut : authT.common.signOut}
-                </span>
+                <span>{signingOut ? authT.common.signingOut : authT.common.signOut}</span>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

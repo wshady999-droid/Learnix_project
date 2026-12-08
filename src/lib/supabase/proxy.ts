@@ -146,10 +146,7 @@ export async function updateSession(request: NextRequest) {
     }
 
     // Role isolation on dashboard segments
-    if (
-      (pathname === "/admin" || pathname.startsWith("/admin/")) &&
-      trustedRole !== "admin"
-    ) {
+    if ((pathname === "/admin" || pathname.startsWith("/admin/")) && trustedRole !== "admin") {
       const redirectUrl = request.nextUrl.clone();
       redirectUrl.pathname = roleDashboard;
       return copySupabaseCookies(supabaseResponse, NextResponse.redirect(redirectUrl));

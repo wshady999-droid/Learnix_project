@@ -323,7 +323,8 @@ const en: TeacherDictionary = {
   },
   overview: {
     title: "Teacher Command Center",
-    subtitle: "Monitor your assigned courses, enrolled students, upcoming schedules, and grading queue.",
+    subtitle:
+      "Monitor your assigned courses, enrolled students, upcoming schedules, and grading queue.",
     assignedCourses: "Assigned Courses",
     enrolledStudents: "Enrolled Students",
     upcomingClasses: "Upcoming Classes",
@@ -332,7 +333,8 @@ const en: TeacherDictionary = {
     averagePerformance: "Avg. Student Score",
     unreadNotifications: "Unread Notifications",
     performanceChartTitle: "Course Enrollment & Performance Overview",
-    performanceChartDescription: "Enrolled students and average examination score across your assigned courses.",
+    performanceChartDescription:
+      "Enrolled students and average examination score across your assigned courses.",
     scheduleSectionTitle: "Upcoming Class Schedule",
     scheduleSectionDescription: "Weekly timetable slots assigned to you.",
     examsSectionTitle: "Upcoming & Active Examinations",
@@ -344,7 +346,8 @@ const en: TeacherDictionary = {
   },
   courses: {
     title: "Course & Curriculum Management",
-    subtitle: "Create courses, organize chapters, upload videos/PDFs/PowerPoints, schedule lessons, and set quizzes.",
+    subtitle:
+      "Create courses, organize chapters, upload videos/PDFs/PowerPoints, schedule lessons, and set quizzes.",
     tabCourses: "My Courses",
     tabChaptersLessons: "Chapters, Lessons & Quizzes",
     tabEnrolledStudents: "Enrolled Students",
@@ -389,7 +392,8 @@ const en: TeacherDictionary = {
     scheduledPublishAtLabel: "Schedule Publication Date & Time",
     isPreviewLabel: "Free Preview Lesson",
     isPublishedLabel: "Publish Immediately",
-    createAfterLessonQuizNote: "Select 'Post-Lesson Quiz' to place a comprehension check right after a lesson.",
+    createAfterLessonQuizNote:
+      "Select 'Post-Lesson Quiz' to place a comprehension check right after a lesson.",
     lessonSavedToast: "Lesson saved.",
     lessonDeletedToast: "Lesson deleted.",
     enrolledCountLabel: "Enrolled Students",
@@ -398,7 +402,8 @@ const en: TeacherDictionary = {
   },
   exams: {
     title: "Smart Examination Builder",
-    subtitle: "Author multi-version examinations with MCQ, True/False, and Essay items, diagrams, and random bank selection.",
+    subtitle:
+      "Author multi-version examinations with MCQ, True/False, and Essay items, diagrams, and random bank selection.",
     tabExams: "Examinations",
     tabBuilder: "Question Authoring",
     tabQuestionBank: "Reusable Question Bank",
@@ -448,7 +453,8 @@ const en: TeacherDictionary = {
   },
   students: {
     title: "Assigned Student Management",
-    subtitle: "Monitor progress, identify at-risk learners, and send personal feedback or announcements.",
+    subtitle:
+      "Monitor progress, identify at-risk learners, and send personal feedback or announcements.",
     tabRoster: "Assigned Students",
     tabFallingBehind: "Falling Behind Alerts",
     tabAttendance: "Attendance Tracking",
@@ -465,7 +471,8 @@ const en: TeacherDictionary = {
     profileDialogTitle: "Student Learning Profile & Activity",
     recentActivityTitle: "Recent Lesson & Study Sessions",
     recordAttendanceTitle: "Record Class Attendance Session",
-    recordAttendanceDescription: "Log attendance status for all students enrolled in your selected course.",
+    recordAttendanceDescription:
+      "Log attendance status for all students enrolled in your selected course.",
     sessionTitleLabel: "Session Topic",
     sessionDateLabel: "Session Date",
     statusPresent: "Present",
@@ -475,7 +482,8 @@ const en: TeacherDictionary = {
     saveAttendanceButton: "Save Attendance Sheet",
     attendanceSavedToast: "Attendance session recorded.",
     sendFeedbackTitle: "Personal Feedback & Course Announcements",
-    sendFeedbackDescription: "Deliver targeted academic guidance to an individual student or broadcast to an entire course.",
+    sendFeedbackDescription:
+      "Deliver targeted academic guidance to an individual student or broadcast to an entire course.",
     recipientModeLabel: "Delivery Mode",
     modePersonalFeedback: "Personal Student Feedback",
     modeCourseAnnouncement: "Course-Wide Announcement",
@@ -488,9 +496,11 @@ const en: TeacherDictionary = {
   },
   aiAssistant: {
     title: "AI Teacher Assistant Workspace",
-    subtitle: "Structured intelligence workbench for exam generation, PDF/lesson question synthesis, teaching plans, and weakness diagnostics.",
+    subtitle:
+      "Structured intelligence workbench for exam generation, PDF/lesson question synthesis, teaching plans, and weakness diagnostics.",
     part9NoticeBadge: "Part 9 AI Engine Ready",
-    part9NoticeDescription: "Interactive workspace prepared with live course & exam data bindings. Generative LLM provider streaming connects in Part 9.",
+    part9NoticeDescription:
+      "Interactive workspace prepared with live course & exam data bindings. Generative LLM provider streaming connects in Part 9.",
     tabExamGenerator: "AI Exam & Quiz Generator",
     tabPdfLessonQuestions: "PDF & Lesson Question Extraction",
     tabTeachingPlans: "Teaching Plan & Assignment Suggestions",
@@ -510,7 +520,8 @@ const en: TeacherDictionary = {
   },
   grading: {
     title: "Grading, AI Essay Review & Results",
-    subtitle: "Inspect exam submissions, approve or adjust AI essay scores, publish official results, and export reports.",
+    subtitle:
+      "Inspect exam submissions, approve or adjust AI essay scores, publish official results, and export reports.",
     tabExamSubmissions: "Exam Attempts & Results",
     tabEssayAiReview: "Essay & AI Grading Queue",
     tabAssignments: "Assignment Submissions",
@@ -540,7 +551,8 @@ const en: TeacherDictionary = {
   ratings: {
     title: "Course & Teacher Ratings",
     subtitle: "Review verified student ratings and written feedback across your assigned courses.",
-    readOnlySecurityNotice: "Integrity Protection: Student ratings and reviews are strictly read-only and protected by database security policies.",
+    readOnlySecurityNotice:
+      "Integrity Protection: Student ratings and reviews are strictly read-only and protected by database security policies.",
     averageCourseRating: "Average Course Rating",
     averageTeacherRating: "Average Teacher Rating",
     totalCourseReviews: "Course Reviews",
@@ -622,7 +634,8 @@ const ar: TeacherDictionary = {
   },
   courses: {
     title: "إدارة الدورات والمناهج",
-    subtitle: "أنشئ الدورات، نظّم الفصول، ارفع الفيديوهات وملفات PDF والعروض التقديمية، وجدول نشر الدروس والاختبارات القصيرة.",
+    subtitle:
+      "أنشئ الدورات، نظّم الفصول، ارفع الفيديوهات وملفات PDF والعروض التقديمية، وجدول نشر الدروس والاختبارات القصيرة.",
     tabCourses: "دوراتي",
     tabChaptersLessons: "الفصول والدروس والاختبارات القصيرة",
     tabEnrolledStudents: "الطلاب المسجلون",
@@ -667,7 +680,8 @@ const ar: TeacherDictionary = {
     scheduledPublishAtLabel: "جدولة تاريخ ووقت النشر",
     isPreviewLabel: "درس معاينة مجانية",
     isPublishedLabel: "نشر فوري",
-    createAfterLessonQuizNote: "اختر 'اختبار قصير بعد الدرس' لإضافة تقييم استيعابي مباشرة بعد الدرس.",
+    createAfterLessonQuizNote:
+      "اختر 'اختبار قصير بعد الدرس' لإضافة تقييم استيعابي مباشرة بعد الدرس.",
     lessonSavedToast: "تم حفظ الدرس.",
     lessonDeletedToast: "تم حذف الدرس.",
     enrolledCountLabel: "الطلاب المسجلون",
@@ -676,7 +690,8 @@ const ar: TeacherDictionary = {
   },
   exams: {
     title: "منشئ الاختبارات الذكي",
-    subtitle: "صمّم اختبارات متعددة النماذج بأسئلة اختيار من متعدد وصح/خطأ ومقالية مع صور توضيحية وسحب عشوائي من بنك الأسئلة.",
+    subtitle:
+      "صمّم اختبارات متعددة النماذج بأسئلة اختيار من متعدد وصح/خطأ ومقالية مع صور توضيحية وسحب عشوائي من بنك الأسئلة.",
     tabExams: "الاختبارات",
     tabBuilder: "إعداد الأسئلة",
     tabQuestionBank: "بنك الأسئلة التشاركي",
@@ -726,7 +741,8 @@ const ar: TeacherDictionary = {
   },
   students: {
     title: "إدارة الطلاب المخصصين",
-    subtitle: "راقب التقدم، اكتشف الطلاب المتأخرين، سجّل الحضور، وأرسل ملاحظات شخصية أو إعلانات عامة.",
+    subtitle:
+      "راقب التقدم، اكتشف الطلاب المتأخرين، سجّل الحضور، وأرسل ملاحظات شخصية أو إعلانات عامة.",
     tabRoster: "قائمة الطلاب المخصصين",
     tabFallingBehind: "تنبيهات الطلاب المتأخرين",
     tabAttendance: "متابعة الحضور والغياب",
@@ -766,9 +782,11 @@ const ar: TeacherDictionary = {
   },
   aiAssistant: {
     title: "مساحة عمل مساعد المعلم الذكي",
-    subtitle: "واجهة ذكية متكاملة لتوليد الاختبارات، استخراج أسئلة من PDF والدروس، خطط التدريس، وتشخيص نقاط الضعف.",
+    subtitle:
+      "واجهة ذكية متكاملة لتوليد الاختبارات، استخراج أسئلة من PDF والدروس، خطط التدريس، وتشخيص نقاط الضعف.",
     part9NoticeBadge: "جاهز لمحرك الذكاء الاصطناعي (الجزء 9)",
-    part9NoticeDescription: "واجهة تفاعلية مرتبطة ببيانات دوراتك واختباراتك الفعلية، ومجهزة للربط المباشر مع نماذج الذكاء الاصطناعي في الجزء 9.",
+    part9NoticeDescription:
+      "واجهة تفاعلية مرتبطة ببيانات دوراتك واختباراتك الفعلية، ومجهزة للربط المباشر مع نماذج الذكاء الاصطناعي في الجزء 9.",
     tabExamGenerator: "توليد الاختبارات بالذكاء الاصطناعي",
     tabPdfLessonQuestions: "استخراج أسئلة من PDF والدروس",
     tabTeachingPlans: "خطط التدريس واقتراحات الواجبات",
@@ -788,7 +806,8 @@ const ar: TeacherDictionary = {
   },
   grading: {
     title: "التصحيح ومراجعة المقالات الذكية والنتائج",
-    subtitle: "راجع إجابات الطلاب، اعتمد أو عدّل درجات الذكاء الاصطناعي للأسئلة المقالية، انشر النتائج، وصدّر التقارير.",
+    subtitle:
+      "راجع إجابات الطلاب، اعتمد أو عدّل درجات الذكاء الاصطناعي للأسئلة المقالية، انشر النتائج، وصدّر التقارير.",
     tabExamSubmissions: "محاولات الاختبارات والنتائج",
     tabEssayAiReview: "طابور الأسئلة المقالية وتقييم الذكاء الاصطناعي",
     tabAssignments: "تسليمات الواجبات",
@@ -818,7 +837,8 @@ const ar: TeacherDictionary = {
   ratings: {
     title: "تقييمات الدورات والمعلم",
     subtitle: "اطّلع على تقييمات الطلاب الموثقة ومراجعاتهم المكتوبة لدوراتك.",
-    readOnlySecurityNotice: "حماية النزاهة: تقييمات ومراجعات الطلاب للقراءة فقط ولا يمكن للمعلم تعديلها أو حذفها.",
+    readOnlySecurityNotice:
+      "حماية النزاهة: تقييمات ومراجعات الطلاب للقراءة فقط ولا يمكن للمعلم تعديلها أو حذفها.",
     averageCourseRating: "متوسط تقييم الدورات",
     averageTeacherRating: "متوسط تقييم المعلم",
     totalCourseReviews: "مراجعات الدورات",
@@ -893,8 +913,7 @@ const de: TeacherDictionary = {
     performanceChartDescription:
       "Eingeschriebene Studierende und durchschnittliche Prüfungsnote über Ihre zugewiesenen Kurse.",
     scheduleSectionTitle: "Kommender Klassenstundenplan",
-    scheduleSectionDescription:
-      "Wöchentliche Stundenplanslots, die Ihnen zugewiesen sind.",
+    scheduleSectionDescription: "Wöchentliche Stundenplanslots, die Ihnen zugewiesen sind.",
     examsSectionTitle: "Kommende & Aktive Prüfungen",
     examsSectionDescription: "Geplante Prüfungsfenster für Ihre Kurse.",
     submissionsSectionTitle: "Kürzliche Prüfungs- & Aufgabenabgaben",
@@ -1171,11 +1190,13 @@ const it: TeacherDictionary = {
     previous: "Precedente",
     next: "Successivo",
     noRecordsTitle: "Nessun record trovato",
-    noRecordsDescription: "Non sono stati trovati record corrispondenti assegnati al tuo spazio di insegnamento ancora.",
+    noRecordsDescription:
+      "Non sono stati trovati record corrispondenti assegnati al tuo spazio di insegnamento ancora.",
   },
   overview: {
     title: "Centro di Controllo Docente",
-    subtitle: "Monitora i corsi assegnati, gli studenti iscritti, le lezioni imminenti e le consegne da valutare.",
+    subtitle:
+      "Monitora i corsi assegnati, gli studenti iscritti, le lezioni imminenti e le consegne da valutare.",
     assignedCourses: "Corsi Assegnati",
     enrolledStudents: "Studenti Iscritti",
     upcomingClasses: "Lezioni Imminenti",
@@ -1190,13 +1211,16 @@ const it: TeacherDictionary = {
     examsSectionTitle: "Esami Imminenti e Attivi",
     examsSectionDescription: "Finestre d'esame programmate per i tuoi corsi.",
     submissionsSectionTitle: "Consegne Recenti di Esami e Compiti",
-    submissionsSectionDescription: "Ultimo lavoro studentesco in attesa di revisione o recentemente valutato.",
+    submissionsSectionDescription:
+      "Ultimo lavoro studentesco in attesa di revisione o recentemente valutato.",
     notificationsSectionTitle: "Notifiche Recenti",
-    notificationsSectionDescription: "Avvisi di piattaforma e aggiornamenti accademici inviati al tuo account.",
+    notificationsSectionDescription:
+      "Avvisi di piattaforma e aggiornamenti accademici inviati al tuo account.",
   },
   courses: {
     title: "Gestione Corsi e Curriculum",
-    subtitle: "Crea corsi, organizza capitoli, carica video/PDF/PowerPoint, programma lezioni e imposta quiz.",
+    subtitle:
+      "Crea corsi, organizza capitoli, carica video/PDF/PowerPoint, programma lezioni e imposta quiz.",
     tabCourses: "I Miei Corsi",
     tabChaptersLessons: "Capitoli, Lezioni e Quiz",
     tabEnrolledStudents: "Studenti Iscritti",
@@ -1241,7 +1265,8 @@ const it: TeacherDictionary = {
     scheduledPublishAtLabel: "Programma Data e Ora di Pubblicazione",
     isPreviewLabel: "Lezione di Anteprima Gratuita",
     isPublishedLabel: "Pubblica Immediatamente",
-    createAfterLessonQuizNote: "Seleziona 'Quiz Post-Lezione' per inserire un test di comprensione subito dopo una lezione.",
+    createAfterLessonQuizNote:
+      "Seleziona 'Quiz Post-Lezione' per inserire un test di comprensione subito dopo una lezione.",
     lessonSavedToast: "Lezione salvata.",
     lessonDeletedToast: "Lezione eliminata.",
     enrolledCountLabel: "Studenti Iscritti",
@@ -1250,7 +1275,8 @@ const it: TeacherDictionary = {
   },
   exams: {
     title: "Generatore di Esami Smart",
-    subtitle: "Redigi esami multi-versione con QCM, Vero/Falso e saggi, diagrammi e selezione casuale da banca domande.",
+    subtitle:
+      "Redigi esami multi-versione con QCM, Vero/Falso e saggi, diagrammi e selezione casuale da banca domande.",
     tabExams: "Esami",
     tabBuilder: "Creazione Domande",
     tabQuestionBank: "Banca Domande Riutilizzabile",
@@ -1300,7 +1326,8 @@ const it: TeacherDictionary = {
   },
   students: {
     title: "Gestione Studenti Assegnati",
-    subtitle: "Monitora il progresso, identifica studenti a rischio e invia feedback personali o annunci.",
+    subtitle:
+      "Monitora il progresso, identifica studenti a rischio e invia feedback personali o annunci.",
     tabRoster: "Studenti Assegnati",
     tabFallingBehind: "Allerta Studenti in Difficoltà",
     tabAttendance: "Tracciamento Presenze",
@@ -1317,7 +1344,8 @@ const it: TeacherDictionary = {
     profileDialogTitle: "Profilo di Apprendimento e Attività Studente",
     recentActivityTitle: "Sessioni di Lezione e Studio Recenti",
     recordAttendanceTitle: "Registra Sessione Presenza Classe",
-    recordAttendanceDescription: "Registra lo stato di presenza per tutti gli studenti iscritti al corso selezionato.",
+    recordAttendanceDescription:
+      "Registra lo stato di presenza per tutti gli studenti iscritti al corso selezionato.",
     sessionTitleLabel: "Argomento Sessione",
     sessionDateLabel: "Data Sessione",
     statusPresent: "Presente",
@@ -1327,7 +1355,8 @@ const it: TeacherDictionary = {
     saveAttendanceButton: "Salva Fogli Presenze",
     attendanceSavedToast: "Sessione di presenza registrata.",
     sendFeedbackTitle: "Feedback Personale e Annunci di Corso",
-    sendFeedbackDescription: "Fornisci guida accademica mirata a uno studente individuale o trasmetti a un intero corso.",
+    sendFeedbackDescription:
+      "Fornisci guida accademica mirata a uno studente individuale o trasmetti a un intero corso.",
     recipientModeLabel: "Modalità di Consegna",
     modePersonalFeedback: "Feedback Personale Studente",
     modeCourseAnnouncement: "Annuncio Corso Esteso",
@@ -1340,9 +1369,11 @@ const it: TeacherDictionary = {
   },
   aiAssistant: {
     title: "Spazio di Lavoro Assistente IA Docente",
-    subtitle: "Piano di lavoro intelligente strutturato per generazione esami, sintesi domande PDF/lezioni, piani di insegnamento e diagnostica punti deboli.",
+    subtitle:
+      "Piano di lavoro intelligente strutturato per generazione esami, sintesi domande PDF/lezioni, piani di insegnamento e diagnostica punti deboli.",
     part9NoticeBadge: "Motore IA Parte 9 Pronto",
-    part9NoticeDescription: "Area di lavoro interattiva preparata con associazioni dati corso/esame live. Streaming generativo LLM si connette in Parte 9.",
+    part9NoticeDescription:
+      "Area di lavoro interattiva preparata con associazioni dati corso/esame live. Streaming generativo LLM si connette in Parte 9.",
     tabExamGenerator: "Generatore di Esami e Quiz IA",
     tabPdfLessonQuestions: "Estrazione Domande PDF e Lezioni",
     tabTeachingPlans: "Piani di Insegnamento e Suggerimenti Compiti",
@@ -1362,7 +1393,8 @@ const it: TeacherDictionary = {
   },
   grading: {
     title: "Valutazione, Revisione Saggio IA e Risultati",
-    subtitle: "Ispeziona consegne esami, approva o modifica punteggi saggi IA, pubblica risultati ufficiali ed esporta report.",
+    subtitle:
+      "Ispeziona consegne esami, approva o modifica punteggi saggi IA, pubblica risultati ufficiali ed esporta report.",
     tabExamSubmissions: "Tentativi Esami e Risultati",
     tabEssayAiReview: "Coda Valutazione Saggi e IA",
     tabAssignments: "Consegne Compiti",
@@ -1391,8 +1423,10 @@ const it: TeacherDictionary = {
   },
   ratings: {
     title: "Valutazioni Corsi e Docenti",
-    subtitle: "Recupera valutazioni degli studenti verificate e feedback scritto nei corsi assegnati.",
-    readOnlySecurityNotice: "Protezione Integrità: Valutazioni e recensioni studenti sono strettamente in sola lettura e protette da criteri di sicurezza database.",
+    subtitle:
+      "Recupera valutazioni degli studenti verificate e feedback scritto nei corsi assegnati.",
+    readOnlySecurityNotice:
+      "Protezione Integrità: Valutazioni e recensioni studenti sono strettamente in sola lettura e protette da criteri di sicurezza database.",
     averageCourseRating: "Valutazione Media Corso",
     averageTeacherRating: "Valutazione Media Docente",
     totalCourseReviews: "Recensioni Corso",
@@ -1449,11 +1483,13 @@ const fr: TeacherDictionary = {
     previous: "Précédent",
     next: "Suivant",
     noRecordsTitle: "Aucun enregistrement trouvé",
-    noRecordsDescription: "Aucun enregistrement correspondant affecté à votre espace d'enseignement pour le moment.",
+    noRecordsDescription:
+      "Aucun enregistrement correspondant affecté à votre espace d'enseignement pour le moment.",
   },
   overview: {
     title: "Centre de Pilotage Enseignant",
-    subtitle: "Suivez vos cours attribués, les étudiants inscrits, les séances à venir et les copies à corriger.",
+    subtitle:
+      "Suivez vos cours attribués, les étudiants inscrits, les séances à venir et les copies à corriger.",
     assignedCourses: "Cours Attribués",
     enrolledStudents: "Étudiants Inscrits",
     upcomingClasses: "Séances à Venir",
@@ -1462,19 +1498,23 @@ const fr: TeacherDictionary = {
     averagePerformance: "Score Moyen Étudiants",
     unreadNotifications: "Notifications Non Lues",
     performanceChartTitle: "Vue d'ensemble Inscription et Performance Cours",
-    performanceChartDescription: "Étudiants inscrits et score moyen d'examen dans vos cours attribués.",
+    performanceChartDescription:
+      "Étudiants inscrits et score moyen d'examen dans vos cours attribués.",
     scheduleSectionTitle: "Emploi du Temps des Séances à Venir",
     scheduleSectionDescription: "Créneaux horaires hebdomadaires vous étant attribués.",
     examsSectionTitle: "Examens à Venir et Actifs",
     examsSectionDescription: "Fenêtres d'examen programmées pour vos cours.",
     submissionsSectionTitle: "Soumissions Récentes d'Examens et Devoirs",
-    submissionsSectionDescription: "Derniers travaux étudiants en attente de révision ou récemment corrigés.",
+    submissionsSectionDescription:
+      "Derniers travaux étudiants en attente de révision ou récemment corrigés.",
     notificationsSectionTitle: "Notifications Récentes",
-    notificationsSectionDescription: "Alertes de plateforme et mises à jour académiques envoyées à votre compte.",
+    notificationsSectionDescription:
+      "Alertes de plateforme et mises à jour académiques envoyées à votre compte.",
   },
   courses: {
     title: "Gestion des Cours et du Programme",
-    subtitle: "Créez des cours, organisez les chapitres, chargez vidéos/PDFs/PowerPoints, planifiez les leçons et configurez les quiz.",
+    subtitle:
+      "Créez des cours, organisez les chapitres, chargez vidéos/PDFs/PowerPoints, planifiez les leçons et configurez les quiz.",
     tabCourses: "Mes Cours",
     tabChaptersLessons: "Chapitres, Leçons et Quiz",
     tabEnrolledStudents: "Étudiants Inscrits",
@@ -1495,7 +1535,8 @@ const fr: TeacherDictionary = {
     uploadInProgress: "Chargement du fichier vers un stockage sécurisé...",
     uploadSuccessToast: "Fichier chargé dans Supabase Storage.",
     courseSavedToast: "Cours enregistré avec succès.",
-    selectCoursePrompt: "Sélectionnez un cours pour gérer ses chapitres, leçons et étudiants inscrits",
+    selectCoursePrompt:
+      "Sélectionnez un cours pour gérer ses chapitres, leçons et étudiants inscrits",
     addChapter: "Ajouter un Chapitre",
     chapterTitleLabel: "Titre du Chapitre",
     chapterSummaryLabel: "Résumé du Chapitre",
@@ -1519,7 +1560,8 @@ const fr: TeacherDictionary = {
     scheduledPublishAtLabel: "Programmer Date et Heure de Publication",
     isPreviewLabel: "Leçon d'Aperçu Gratuite",
     isPublishedLabel: "Publier Immédiatement",
-    createAfterLessonQuizNote: "Sélectionnez 'Quiz Post-Leçon' pour placer un contrôle de compréhension juste après une leçon.",
+    createAfterLessonQuizNote:
+      "Sélectionnez 'Quiz Post-Leçon' pour placer un contrôle de compréhension juste après une leçon.",
     lessonSavedToast: "Leçon enregistrée.",
     lessonDeletedToast: "Leçon supprimée.",
     enrolledCountLabel: "Étudiants Inscrits",
@@ -1528,7 +1570,8 @@ const fr: TeacherDictionary = {
   },
   exams: {
     title: "Générateur d'Examens Intelligent",
-    subtitle: "Rédigez des examens multi-versions avec QCM, Vrai/Faux et dissertations, diagrammes et sélection aléatoire depuis la banque de questions.",
+    subtitle:
+      "Rédigez des examens multi-versions avec QCM, Vrai/Faux et dissertations, diagrammes et sélection aléatoire depuis la banque de questions.",
     tabExams: "Examens",
     tabBuilder: "Rédaction de Questions",
     tabQuestionBank: "Banque de Questions Réutilisable",
@@ -1578,7 +1621,8 @@ const fr: TeacherDictionary = {
   },
   students: {
     title: "Gestion des Étudiants Attribués",
-    subtitle: "Suivez les progrès, identifiez les étudiants à risque et envoyez des feedbacks personnels ou des annonces.",
+    subtitle:
+      "Suivez les progrès, identifiez les étudiants à risque et envoyez des feedbacks personnels ou des annonces.",
     tabRoster: "Étudiants Attribués",
     tabFallingBehind: "Alertes Étudiants en Difficulté",
     tabAttendance: "Suivi des Présences",
@@ -1595,7 +1639,8 @@ const fr: TeacherDictionary = {
     profileDialogTitle: "Profil d'Apprentissage et Activité Étudiant",
     recentActivityTitle: "Sessions de Leçon et d'Étude Récentes",
     recordAttendanceTitle: "Enregistrer une Session de Présence de Classe",
-    recordAttendanceDescription: "Enregistrez le statut de présence de tous les étudiants inscrits au cours sélectionné.",
+    recordAttendanceDescription:
+      "Enregistrez le statut de présence de tous les étudiants inscrits au cours sélectionné.",
     sessionTitleLabel: "Sujet de Session",
     sessionDateLabel: "Date de Session",
     statusPresent: "Présent",
@@ -1605,7 +1650,8 @@ const fr: TeacherDictionary = {
     saveAttendanceButton: "Enregistrer la Feuille de Présence",
     attendanceSavedToast: "Session de présence enregistrée.",
     sendFeedbackTitle: "Feedback Personnel et Annonces de Cours",
-    sendFeedbackDescription: "Fournissez un accompagnement académique ciblé à un étudiant individuel ou diffusez à un cours entier.",
+    sendFeedbackDescription:
+      "Fournissez un accompagnement académique ciblé à un étudiant individuel ou diffusez à un cours entier.",
     recipientModeLabel: "Mode de Livraison",
     modePersonalFeedback: "Feedback Personnel Étudiant",
     modeCourseAnnouncement: "Annonces de Cours Générales",
@@ -1618,9 +1664,11 @@ const fr: TeacherDictionary = {
   },
   aiAssistant: {
     title: "Espace de Travail Assistant IA Enseignant",
-    subtitle: "Poste de travail intelligent structuré pour génération d'examens, synthèse de questions PDF/leçons, plans d'enseignement et diagnostic des points faibles.",
+    subtitle:
+      "Poste de travail intelligent structuré pour génération d'examens, synthèse de questions PDF/leçons, plans d'enseignement et diagnostic des points faibles.",
     part9NoticeBadge: "Moteur IA Partie 9 Prêt",
-    part9NoticeDescription: "Espace de travail interactif préparé avec les liaisons de données cours/examen en direct. Streaming génératif LLM se connecte dans la Partie 9.",
+    part9NoticeDescription:
+      "Espace de travail interactif préparé avec les liaisons de données cours/examen en direct. Streaming génératif LLM se connecte dans la Partie 9.",
     tabExamGenerator: "Générateur d'Examens et Quiz IA",
     tabPdfLessonQuestions: "Extraction de Questions PDF et Leçons",
     tabTeachingPlans: "Plans d'Enseignement et Suggestions de Devoirs",
@@ -1640,7 +1688,8 @@ const fr: TeacherDictionary = {
   },
   grading: {
     title: "Évaluation, Relecture IA d'Essais et Résultats",
-    subtitle: "Inspectez les copies d'examen, approuvez ou ajustez les notes d'essais IA, publiez les résultats officiels et exportez les rapports.",
+    subtitle:
+      "Inspectez les copies d'examen, approuvez ou ajustez les notes d'essais IA, publiez les résultats officiels et exportez les rapports.",
     tabExamSubmissions: "Tentatives d'Examen et Résultats",
     tabEssayAiReview: "File d'Attente Évaluation d'Essais et IA",
     tabAssignments: "Remises de Devoirs",
@@ -1669,8 +1718,10 @@ const fr: TeacherDictionary = {
   },
   ratings: {
     title: "Évaluations des Cours et des Enseignants",
-    subtitle: "Consultez les évaluations vérifiées des étudiants et les commentaires écrits sur vos cours attribués.",
-    readOnlySecurityNotice: "Protection de l'Intégrité : Les évaluations et commentaires des étudiants sont strictement en lecture seule et protégés par des politiques de sécurité de base de données.",
+    subtitle:
+      "Consultez les évaluations vérifiées des étudiants et les commentaires écrits sur vos cours attribués.",
+    readOnlySecurityNotice:
+      "Protection de l'Intégrité : Les évaluations et commentaires des étudiants sont strictement en lecture seule et protégés par des politiques de sécurité de base de données.",
     averageCourseRating: "Évaluation Moyenne du Cours",
     averageTeacherRating: "Évaluation Moyenne de l'Enseignant",
     totalCourseReviews: "Avis sur les Cours",

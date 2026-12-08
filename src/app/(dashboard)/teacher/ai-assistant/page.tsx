@@ -11,7 +11,8 @@ import { getTeacherCoursesData } from "@/services/teacher/queries";
 
 export const metadata: Metadata = {
   title: "AI Teacher Assistant | Learnix Teacher",
-  description: "AI exam generation, PDF/lesson question extraction, teaching plan suggestions, and weakness analysis.",
+  description:
+    "AI exam generation, PDF/lesson question extraction, teaching plan suggestions, and weakness analysis.",
 };
 
 async function TeacherAiAssistantLoader() {

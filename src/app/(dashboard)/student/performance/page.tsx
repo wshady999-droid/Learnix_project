@@ -9,7 +9,8 @@ import { getStudentPerformanceAndGrowthData } from "@/services/student/queries";
 
 export const metadata: Metadata = {
   title: "Performance Dashboard | Learnix Student",
-  description: "Track exam grades, course completion progress, strengths, weaknesses, and study hours.",
+  description:
+    "Track exam grades, course completion progress, strengths, weaknesses, and study hours.",
 };
 
 async function StudentPerformanceLoader() {

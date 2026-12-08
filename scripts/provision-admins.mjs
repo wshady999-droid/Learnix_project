@@ -35,8 +35,7 @@ function loadIdentities() {
   for (let i = 1; i <= REQUIRED_ADMIN_COUNT; i++) {
     const email = process.env[`LEARNIX_ADMIN_${i}_EMAIL`]?.trim();
     const password = process.env[`LEARNIX_ADMIN_${i}_PASSWORD`];
-    const fullName =
-      process.env[`LEARNIX_ADMIN_${i}_NAME`]?.trim() || `Learnix Administrator ${i}`;
+    const fullName = process.env[`LEARNIX_ADMIN_${i}_NAME`]?.trim() || `Learnix Administrator ${i}`;
 
     if (!email || !password) {
       throw new Error(
@@ -51,8 +50,7 @@ function loadIdentities() {
 
 async function main() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey =
-    process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
 
   if (!supabaseUrl || !serviceKey) {
     throw new Error(
@@ -167,16 +165,16 @@ async function main() {
         await supabase.from("audit_logs").insert({
           actor_id: userId,
           action:
-            statusLabel === "Created and verified"
-              ? "admin.provisioned"
-              : "admin.password_rotated",
+            statusLabel === "Created and verified" ? "admin.provisioned" : "admin.password_rotated",
           entity_type: "profiles",
           entity_id: userId,
           new_values: { email: admin.email, role: "admin", status: statusLabel },
         });
       }
 
-      console.log(`[OK] ${label} (${userId}) -> ${statusLabel} (role=${verifiedProfile.role}, status=${verifiedProfile.status})`);
+      console.log(
+        `[OK] ${label} (${userId}) -> ${statusLabel} (role=${verifiedProfile.role}, status=${verifiedProfile.status})`,
+      );
     } catch (err) {
       hasFailure = true;
       console.error(`[FAILED] ${label} -> ${err?.message || err}`);

@@ -24,10 +24,7 @@ export async function POST(request: Request) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json(
-      { ok: false, error: "Invalid JSON payload." },
-      { status: 400 },
-    );
+    return NextResponse.json({ ok: false, error: "Invalid JSON payload." }, { status: 400 });
   }
 
   const parsed = gradeAssignmentSchema.safeParse(body);
@@ -67,10 +64,7 @@ export async function POST(request: Request) {
     .maybeSingle();
 
   if (!assignment) {
-    return NextResponse.json(
-      { ok: false, error: "Assignment not found." },
-      { status: 404 },
-    );
+    return NextResponse.json({ ok: false, error: "Assignment not found." }, { status: 404 });
   }
 
   if (auth.data.role !== "admin") {
@@ -105,14 +99,10 @@ export async function POST(request: Request) {
           submission.attachment_file_name ||
           submission.attachment_storage_path.split("/").pop() ||
           "submission";
-        const mime =
-          submission.attachment_mime_type || fileBlob.type || "application/octet-stream";
+        const mime = submission.attachment_mime_type || fileBlob.type || "application/octet-stream";
 
         attachedFileDescriptor = `${fileName} (${mime}, ${Math.max(1, Math.round(buf.byteLength / 1024))} KB)`;
-        extractedFileText = extractReadableTextFromUpload(fileName, buf).slice(
-          0,
-          12000,
-        );
+        extractedFileText = extractReadableTextFromUpload(fileName, buf).slice(0, 12000);
       }
     } catch {
       // Continue grading using written text / metadata if file extraction fails
@@ -181,10 +171,8 @@ export async function POST(request: Request) {
   });
 
   let suggestedPoints = fallbackPoints;
-  let suggestedExplanation =
-    "AI evaluated the submission against the assignment instructions.";
-  let suggestedFeedback =
-    "Review the assignment rubric and teacher notes for improvement.";
+  let suggestedExplanation = "AI evaluated the submission against the assignment instructions.";
+  let suggestedFeedback = "Review the assignment rubric and teacher notes for improvement.";
 
   try {
     const cleaned = aiRes.text

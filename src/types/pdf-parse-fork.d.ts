@@ -16,12 +16,18 @@ declare module "pdf-parse-fork" {
 
   // Minimal PDF.js page proxy type for the pagerender callback
   interface PDFPageProxy {
-    getTextContent(options: { normalizeWhitespace?: boolean; disableCombineTextItems?: boolean }): Promise<{
+    getTextContent(options: {
+      normalizeWhitespace?: boolean;
+      disableCombineTextItems?: boolean;
+    }): Promise<{
       items: Array<{ str: string; transform: number[] }>;
     }>;
   }
 
-  function PDF(dataBuffer: Uint8Array | Buffer | ArrayBuffer, options?: PDFOptions): Promise<PDFResult>;
+  function PDF(
+    dataBuffer: Uint8Array | Buffer | ArrayBuffer,
+    options?: PDFOptions,
+  ): Promise<PDFResult>;
 
   export default PDF;
   export { PDFPageProxy };

@@ -2,18 +2,40 @@
 
 import Link from "next/link";
 import { Globe, Mail, MessageCircle, Phone } from "lucide-react";
-import { FaFacebook, FaGithub, FaInstagram, FaLinkedin, FaTiktok, FaXTwitter } from "react-icons/fa6";
+import {
+  FaFacebook,
+  FaGithub,
+  FaInstagram,
+  FaLinkedin,
+  FaTiktok,
+  FaXTwitter,
+} from "react-icons/fa6";
 
 import { useLocale } from "@/components/i18n/locale-provider";
 import { BrandLogo } from "@/components/shared/brand-logo";
 import { Separator } from "@/components/ui/separator";
 
 const SOCIAL_LINKS = [
-  { id: "facebook", name: "Facebook", href: "https://www.facebook.com/profile.php?id=61596878617365", icon: FaFacebook },
-  { id: "instagram", name: "Instagram", href: "https://www.instagram.com/learnix2027", icon: FaInstagram },
+  {
+    id: "facebook",
+    name: "Facebook",
+    href: "https://www.facebook.com/profile.php?id=61596878617365",
+    icon: FaFacebook,
+  },
+  {
+    id: "instagram",
+    name: "Instagram",
+    href: "https://www.instagram.com/learnix2027",
+    icon: FaInstagram,
+  },
   { id: "tiktok", name: "TikTok", href: "https://www.tiktok.com/@learnix2027", icon: FaTiktok },
   { id: "x", name: "X", href: "https://x.com/learnix2027", icon: FaXTwitter },
-  { id: "linkedin", name: "LinkedIn", href: "https://www.linkedin.com/in/learnix-165b87452", icon: FaLinkedin },
+  {
+    id: "linkedin",
+    name: "LinkedIn",
+    href: "https://www.linkedin.com/in/learnix-165b87452",
+    icon: FaLinkedin,
+  },
   { id: "github", name: "GitHub", href: "https://github.com/learnix2027", icon: FaGithub },
 ] as const;
 
@@ -127,9 +149,14 @@ export function PublicFooter() {
             </h2>
             <ul className="flex flex-col gap-3 text-sm text-gray-600 dark:text-[#B8CECA]">
               <li className="flex items-center gap-2.5">
-                <Mail className="size-4 shrink-0 text-emerald-600 dark:text-[#00E5C0]" aria-hidden="true" />
+                <Mail
+                  className="size-4 shrink-0 text-emerald-600 dark:text-[#00E5C0]"
+                  aria-hidden="true"
+                />
                 <div className="flex flex-wrap items-center gap-x-1">
-                  <span className="font-semibold text-[#0a1f1d] dark:text-white">Support Email:</span>
+                  <span className="font-semibold text-[#0a1f1d] dark:text-white">
+                    Support Email:
+                  </span>
                   <a
                     href={`mailto:${CONTACT.email}`}
                     className="transition-colors hover:text-emerald-600 dark:hover:text-[#00E5C0]"
@@ -139,9 +166,14 @@ export function PublicFooter() {
                 </div>
               </li>
               <li className="flex items-center gap-2.5">
-                <Phone className="size-4 shrink-0 text-emerald-600 dark:text-[#00E5C0]" aria-hidden="true" />
+                <Phone
+                  className="size-4 shrink-0 text-emerald-600 dark:text-[#00E5C0]"
+                  aria-hidden="true"
+                />
                 <div className="flex flex-wrap items-center gap-x-1">
-                  <span className="font-semibold text-[#0a1f1d] dark:text-white">Phone / Desk:</span>
+                  <span className="font-semibold text-[#0a1f1d] dark:text-white">
+                    Phone / Desk:
+                  </span>
                   <a
                     href={`tel:${CONTACT.phoneIntl}`}
                     className="transition-colors hover:text-emerald-600 dark:hover:text-[#00E5C0]"
@@ -152,7 +184,10 @@ export function PublicFooter() {
                 </div>
               </li>
               <li className="flex items-center gap-2.5">
-                <MessageCircle className="size-4 shrink-0 text-emerald-600 dark:text-[#00E5C0]" aria-hidden="true" />
+                <MessageCircle
+                  className="size-4 shrink-0 text-emerald-600 dark:text-[#00E5C0]"
+                  aria-hidden="true"
+                />
                 <div className="flex flex-wrap items-center gap-x-1">
                   <span className="font-semibold text-[#0a1f1d] dark:text-white">WhatsApp:</span>
                   <a
@@ -172,15 +207,21 @@ export function PublicFooter() {
 
         <Separator className="my-8 bg-gray-200 dark:bg-[#1A453B]" />
 
-        <div className="flex flex-col items-center justify-between gap-4 text-xs text-gray-500 dark:text-[#B8CECA] sm:flex-row">
+        <div className="flex flex-col items-center justify-between gap-4 text-xs text-gray-500 sm:flex-row dark:text-[#B8CECA]">
           <p>
             © {currentYear} {t.footer.copyright}
           </p>
           <div className="flex flex-wrap items-center gap-4">
-            <Link href="/privacy" className="transition-colors hover:text-emerald-600 dark:hover:text-[#00E5C0]">
+            <Link
+              href="/privacy"
+              className="transition-colors hover:text-emerald-600 dark:hover:text-[#00E5C0]"
+            >
               {t.footer.privacyPolicy}
             </Link>
-            <Link href="/terms" className="transition-colors hover:text-emerald-600 dark:hover:text-[#00E5C0]">
+            <Link
+              href="/terms"
+              className="transition-colors hover:text-emerald-600 dark:hover:text-[#00E5C0]"
+            >
               {t.footer.termsOfService}
             </Link>
             <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-[#8FFFD2]">

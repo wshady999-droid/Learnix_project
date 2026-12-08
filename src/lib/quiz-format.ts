@@ -79,10 +79,7 @@ export function sanitizeQuizQuestionPrompt(
 
   // Strip redundant leading "Question 1:" / "Q1." / "1." so sequential numbering is controlled cleanly
   cleaned = cleaned
-    .replace(
-      /^\s*(?:question|q|السؤال|سؤال)\s*\d+\s*[:.)\-—]\s*/i,
-      "",
-    )
+    .replace(/^\s*(?:question|q|السؤال|سؤال)\s*\d+\s*[:.)\-—]\s*/i, "")
     .replace(/^\s*\d+\s*[.):]\s+/, "")
     .trim();
 

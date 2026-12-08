@@ -62,7 +62,7 @@ BEGIN
       v_student_name || ' triggered a proctoring event (' || new.violation_type || ', severity: ' || new.severity::text || '). Exam progress was preserved for your review.',
       'exam',
       false,
-      'direct',
+      'individual',
       v_course_id,
       new.student_id,
       jsonb_build_object(

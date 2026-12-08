@@ -95,9 +95,7 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
     description: "",
   });
 
-  const [activeTab, setActiveTab] = useState<
-    "overview" | "submissions"
-  >("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "submissions">("overview");
   const [courseFilter, setCourseFilter] = useState<string>("all");
 
   // Assignment authoring modal state
@@ -450,9 +448,7 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
       }
 
       toast.success(
-        editingAssignmentId
-          ? "Assignment updated."
-          : `Assignment "${assignTitle}" saved.`,
+        editingAssignmentId ? "Assignment updated." : `Assignment "${assignTitle}" saved.`,
       );
       setAssignmentModalOpen(false);
       setCreatingAssignment(false);
@@ -479,10 +475,10 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
         toast.error(res.error);
         return;
       }
-      
+
       setLoadingState((prev) => ({ ...prev, progress: 100, isCompleted: true }));
       toast.success("Material removed (version archived).");
-      
+
       setTimeout(() => {
         setLoadingState((prev) => ({ ...prev, isOpen: false }));
         router.refresh();
@@ -512,10 +508,10 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
       toast.error(res.error);
       return;
     }
-    
+
     setLoadingState((prev) => ({ ...prev, progress: 100, isCompleted: true }));
     toast.success("Assignment deleted.");
-    
+
     setTimeout(() => {
       setLoadingState((prev) => ({ ...prev, isOpen: false }));
       router.refresh();
@@ -1149,9 +1145,7 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
                   className={cn(assignTitleError && "border-destructive")}
                 />
                 {assignTitleError && (
-                  <p className="text-[11px] font-medium text-destructive">
-                    {assignTitleError}
-                  </p>
+                  <p className="text-[11px] font-medium text-destructive">{assignTitleError}</p>
                 )}
               </div>
               <div className="space-y-2 sm:col-span-2">
@@ -1204,9 +1198,7 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
                   className={cn(assignDueAtError && "border-destructive")}
                 />
                 {assignDueAtError && (
-                  <p className="text-[11px] font-medium text-destructive">
-                    {assignDueAtError}
-                  </p>
+                  <p className="text-[11px] font-medium text-destructive">{assignDueAtError}</p>
                 )}
               </div>
             </div>
@@ -1214,24 +1206,29 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
             <div className="space-y-2 rounded-xl border border-border/80 bg-muted/30 p-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <Label className="text-xs font-semibold">
-                    Assignment Materials *
-                  </Label>
+                  <Label className="text-xs font-semibold">Assignment Materials *</Label>
                   <p className="text-[11px] text-muted-foreground">
                     Upload PDF, Word, PowerPoint, Excel, video, or image files for students to
                     preview and download.
                   </p>
                 </div>
-                <label className={cn(
-                  "inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition",
-                  assignMaterialsError 
-                    ? "border-destructive bg-destructive/5 text-destructive hover:bg-destructive/10"
-                    : "border-border bg-background hover:border-emerald-500"
-                )}>
+                <label
+                  className={cn(
+                    "inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition",
+                    assignMaterialsError
+                      ? "border-destructive bg-destructive/5 text-destructive hover:bg-destructive/10"
+                      : "border-border bg-background hover:border-emerald-500",
+                  )}
+                >
                   {uploadingMaterial ? (
                     <Loader2 className="size-3.5 animate-spin" />
                   ) : (
-                    <Upload className={cn("size-3.5", assignMaterialsError ? "text-destructive" : "text-emerald-500")} />
+                    <Upload
+                      className={cn(
+                        "size-3.5",
+                        assignMaterialsError ? "text-destructive" : "text-emerald-500",
+                      )}
+                    />
                   )}
                   <span>{uploadingMaterial ? "Uploading..." : "Upload Files"}</span>
                   <input
@@ -1247,7 +1244,7 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
 
               {/* إظهار رسالة الخطأ هنا بشكل واضح */}
               {assignMaterialsError && (
-                <p className="text-[11px] font-medium text-destructive mt-1">
+                <p className="mt-1 text-[11px] font-medium text-destructive">
                   {assignMaterialsError}
                 </p>
               )}
@@ -1489,11 +1486,9 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
       {/* GLOBAL LOADING DIALOG */}
       <Dialog
         open={loadingState.isOpen}
-        onOpenChange={(open) =>
-          !open && setLoadingState((prev) => ({ ...prev, isOpen: false }))
-        }
+        onOpenChange={(open) => !open && setLoadingState((prev) => ({ ...prev, isOpen: false }))}
       >
-        <DialogContent className="sm:max-w-md border-border/50 bg-background/95 backdrop-blur-sm">
+        <DialogContent className="border-border/50 bg-background/95 backdrop-blur-sm sm:max-w-md">
           <UploadProgress
             progress={loadingState.progress}
             isCompleted={loadingState.isCompleted}

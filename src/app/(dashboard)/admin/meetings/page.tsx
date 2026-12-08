@@ -3,7 +3,15 @@
 import { useEffect, useState } from "react";
 import { useLocale } from "@/components/i18n/locale-provider";
 
-type Meeting = { id: string; title: string; status: string; course_id: string; teacher_id: string; scheduled_start: string; scheduled_end: string };
+type Meeting = {
+  id: string;
+  title: string;
+  status: string;
+  course_id: string;
+  teacher_id: string;
+  scheduled_start: string;
+  scheduled_end: string;
+};
 
 export default function AdminMeetingsPage() {
   const { t } = useLocale();

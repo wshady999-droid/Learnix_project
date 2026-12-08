@@ -30,8 +30,7 @@ import {
 } from "@/services/ai/file-extractor";
 import { requireRole } from "@/services/db/utils";
 
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const teacherAiRequestSchema = z.object({
   conversationId: z.string().uuid().nullable().optional(),
@@ -57,20 +56,9 @@ const teacherAiRequestSchema = z.object({
     .enum(["balanced", "foundational", "advanced", "easy", "medium", "hard"])
     .default("balanced"),
   questionTypes: z
-    .array(
-      z.enum([
-        "single_choice",
-        "multiple_choice",
-        "true_false",
-        "short_answer",
-        "essay",
-      ]),
-    )
+    .array(z.enum(["single_choice", "multiple_choice", "true_false", "short_answer", "essay"]))
     .optional(),
-  examLanguage: z
-    .enum(["auto", "en", "ar", "fr", "de", "it"])
-    .optional()
-    .default("auto"),
+  examLanguage: z.enum(["auto", "en", "ar", "fr", "de", "it"]).optional().default("auto"),
   existingQuestionPrompt: z.string().max(1500).optional(),
   avoidPrompts: z.array(z.string().max(1500)).max(50).optional(),
   materialIds: z.array(z.string().trim().min(1).max(300)).default([]),
@@ -79,7 +67,10 @@ const teacherAiRequestSchema = z.object({
     .object({
       fileName: z.string().min(1).max(200),
       mimeType: z.string().min(1).max(120),
-      base64Data: z.string().min(8).max(15 * 1024 * 1024),
+      base64Data: z
+        .string()
+        .min(8)
+        .max(15 * 1024 * 1024),
     })
     .nullable()
     .optional(),
@@ -127,12 +118,7 @@ export type ExamGenerationStreamEvent =
 
 export interface GeneratedDraftQuestion {
   prompt: string;
-  questionType:
-    | "single_choice"
-    | "multiple_choice"
-    | "true_false"
-    | "short_answer"
-    | "essay";
+  questionType: "single_choice" | "multiple_choice" | "true_false" | "short_answer" | "essay";
   difficulty: "easy" | "medium" | "hard";
   points: number;
   explanation: string;
@@ -144,16 +130,11 @@ export interface GeneratedDraftQuestion {
 }
 
 // Short-lived server memory cache for parsed documents (still verifies DB auth & ownership on every call)
-const parsedDocumentCache = new Map<
-  string,
-  { expiresAt: number; doc: ExtractedDocumentSuccess }
->();
+const parsedDocumentCache = new Map<string, { expiresAt: number; doc: ExtractedDocumentSuccess }>();
 const PARSED_DOC_CACHE_TTL_MS = 5 * 60 * 1000;
 const PARSED_DOC_CACHE_MAX = 24;
 
-function getCachedExtractedDocument(
-  key: string,
-): ExtractedDocumentSuccess | null {
+function getCachedExtractedDocument(key: string): ExtractedDocumentSuccess | null {
   const entry = parsedDocumentCache.get(key);
   if (!entry) return null;
   if (Date.now() > entry.expiresAt) {
@@ -163,10 +144,7 @@ function getCachedExtractedDocument(
   return entry.doc;
 }
 
-function setCachedExtractedDocument(
-  key: string,
-  doc: ExtractedDocumentSuccess,
-): void {
+function setCachedExtractedDocument(key: string, doc: ExtractedDocumentSuccess): void {
   if (parsedDocumentCache.size >= PARSED_DOC_CACHE_MAX) {
     const oldestKey = parsedDocumentCache.keys().next().value;
     if (oldestKey) parsedDocumentCache.delete(oldestKey);
@@ -220,18 +198,12 @@ function detectDominantLanguage(
     return "ar";
   }
   if (latinChars > 20) {
-    if (
-      fallbackCourseLang &&
-      ["fr", "de", "it"].includes(fallbackCourseLang)
-    ) {
+    if (fallbackCourseLang && ["fr", "de", "it"].includes(fallbackCourseLang)) {
       return fallbackCourseLang as "fr" | "de" | "it";
     }
     return "en";
   }
-  if (
-    fallbackCourseLang &&
-    ["ar", "en", "fr", "de", "it"].includes(fallbackCourseLang)
-  ) {
+  if (fallbackCourseLang && ["ar", "en", "fr", "de", "it"].includes(fallbackCourseLang)) {
     return fallbackCourseLang as "ar" | "en" | "fr" | "de" | "it";
   }
   return "en";
@@ -252,7 +224,10 @@ function languageDisplayName(code: "ar" | "en" | "fr" | "de" | "it"): string {
   }
 }
 
-function mapProviderFailureMessage(errorCode?: string, errorStatus?: number): {
+function mapProviderFailureMessage(
+  errorCode?: string,
+  errorStatus?: number,
+): {
   status: number;
   message: string;
 } {
@@ -260,8 +235,7 @@ function mapProviderFailureMessage(errorCode?: string, errorStatus?: number): {
   if (errorStatus === 429 || code.includes("RATE_LIMIT")) {
     return {
       status: 429,
-      message:
-        "The AI service rate limit was reached. Please wait a few seconds and try again.",
+      message: "The AI service rate limit was reached. Please wait a few seconds and try again.",
     };
   }
   if (errorStatus === 504 || code.includes("TIMEOUT")) {
@@ -299,10 +273,7 @@ function mapProviderFailureMessage(errorCode?: string, errorStatus?: number): {
   };
 }
 
-function distributePointsAcrossQuestions(
-  totalMarks: number | undefined,
-  count: number,
-): number[] {
+function distributePointsAcrossQuestions(totalMarks: number | undefined, count: number): number[] {
   const safeCount = Math.max(1, count);
   if (!totalMarks || totalMarks <= 0) {
     return Array.from({ length: safeCount }, () => 5);
@@ -346,8 +317,7 @@ export async function POST(request: Request) {
       {
         ok: false,
         errorCode: "VALIDATION_ERROR",
-        error:
-          parsed.error.issues[0]?.message ?? "Invalid teacher AI request.",
+        error: parsed.error.issues[0]?.message ?? "Invalid teacher AI request.",
       },
       { status: 400 },
     );
@@ -452,11 +422,7 @@ export async function POST(request: Request) {
 
   // Core handler supporting both direct JSON response and real-time NDJSON stage streaming
   const executeFileGroundedGeneration = async (
-    emitStage: (
-      stage: ExamLoadingStageId,
-      label: string,
-      detail?: string,
-    ) => void,
+    emitStage: (stage: ExamLoadingStageId, label: string, detail?: string) => void,
   ): Promise<
     | {
         ok: true;
@@ -527,9 +493,7 @@ export async function POST(request: Request) {
               .in("id", uuidIds),
             supabase
               .from("assignment_materials")
-              .select(
-                "id, course_id, file_name, mime_type, storage_bucket, storage_path",
-              )
+              .select("id, course_id, file_name, mime_type, storage_bucket, storage_path")
               .eq("course_id", reqData.courseId)
               .in("id", uuidIds),
           ])
@@ -551,8 +515,7 @@ export async function POST(request: Request) {
           ok: false,
           status: 403,
           errorCode: "FILE_UNAVAILABLE",
-          error:
-            "One or more selected files could not be found or do not belong to this course.",
+          error: "One or more selected files could not be found or do not belong to this course.",
         };
       }
     }
@@ -680,8 +643,7 @@ export async function POST(request: Request) {
       });
 
       if (!extracted.ok) {
-        const status =
-          extracted.errorCode === "UNSUPPORTED_FILE_TYPE" ? 415 : 422;
+        const status = extracted.errorCode === "UNSUPPORTED_FILE_TYPE" ? 415 : 422;
         return {
           ok: false,
           status,
@@ -701,8 +663,7 @@ export async function POST(request: Request) {
       let lessonProducedDoc = false;
 
       if (les.attachment_storage_path) {
-        const rawStorageFileName =
-          les.attachment_storage_path.split("/").pop() || "";
+        const rawStorageFileName = les.attachment_storage_path.split("/").pop() || "";
         // Strip timestamp prefix `<timestamp>_` for clean teacher-facing filename while preserving extension
         const cleanStorageFileName = rawStorageFileName.replace(/^\d{10,15}_/, "");
         const fileName = cleanStorageFileName || `${les.title}.pdf`;
@@ -716,12 +677,7 @@ export async function POST(request: Request) {
 
         const fileRes = await downloadAndExtractStorageFile({
           candidateBuckets: Array.from(
-            new Set([
-              preferredBucket,
-              "course-materials",
-              "course-pdfs",
-              "course-presentations",
-            ]),
+            new Set([preferredBucket, "course-materials", "course-pdfs", "course-presentations"]),
           ),
           storagePath: les.attachment_storage_path,
           displayName: fileName,
@@ -744,10 +700,7 @@ export async function POST(request: Request) {
           "Extracting content...",
           `Reading lesson notes "${les.title}"`,
         );
-        const mdText = [
-          les.summary ? `${les.summary}\n` : "",
-          les.content_markdown,
-        ]
+        const mdText = [les.summary ? `${les.summary}\n` : "", les.content_markdown]
           .filter(Boolean)
           .join("\n")
           .trim();
@@ -809,10 +762,7 @@ export async function POST(request: Request) {
       }
 
       const rawName = mat.storage_path.split("/").pop() || "";
-      const cleanName =
-        mat.file_name?.trim() ||
-        rawName.replace(/^\d{10,15}_/, "") ||
-        mat.title;
+      const cleanName = mat.file_name?.trim() || rawName.replace(/^\d{10,15}_/, "") || mat.title;
 
       const fileRes = await downloadAndExtractStorageFile({
         candidateBuckets: Array.from(
@@ -861,9 +811,10 @@ export async function POST(request: Request) {
       );
       const joined = chunkTexts.join("\n\n").trim();
       const docRes = await extractStructuredDocumentContent({
-        fileName: sourceTitle.endsWith(".txt") || sourceTitle.endsWith(".md")
-          ? sourceTitle
-          : `${sourceTitle}.txt`,
+        fileName:
+          sourceTitle.endsWith(".txt") || sourceTitle.endsWith(".md")
+            ? sourceTitle
+            : `${sourceTitle}.txt`,
         mimeType: "text/plain",
         buffer: Buffer.from(joined, "utf8"),
         enableOcr: false,
@@ -888,8 +839,7 @@ export async function POST(request: Request) {
         ok: false,
         status: 422,
         errorCode: "EMPTY_DOCUMENT",
-        error:
-          "No readable educational text could be extracted from the selected file(s).",
+        error: "No readable educational text could be extracted from the selected file(s).",
       };
     }
 
@@ -897,8 +847,7 @@ export async function POST(request: Request) {
     // STAGE 3: ANALYZING LEARNING MATERIAL & SUFFICIENCY CHECK
     // -------------------------------------------------------------------------
     const totalWords = extractedDocs.reduce((sum, d) => sum + d.totalWords, 0);
-    const requestedCount =
-      reqData.mode === "question_replacement" ? 1 : reqData.questionCount;
+    const requestedCount = reqData.mode === "question_replacement" ? 1 : reqData.questionCount;
 
     emitStage(
       "analyzing_material",
@@ -965,10 +914,7 @@ export async function POST(request: Request) {
       courseTitle: courseRow.title,
     };
 
-    const pointsSchedule = distributePointsAcrossQuestions(
-      reqData.totalMarks,
-      requestedCount,
-    );
+    const pointsSchedule = distributePointsAcrossQuestions(reqData.totalMarks, requestedCount);
 
     const anyGenuinePages = extractedDocs.some((d) => d.hasGenuinePageNumbers);
     const anyGenuineSlides = extractedDocs.some((d) => d.hasGenuineSlideNumbers);
@@ -996,8 +942,7 @@ export async function POST(request: Request) {
             ? 'Generate ONLY "hard" difficulty questions requiring analytical reasoning, scenario application, and synthesis of multiple concepts strictly present in the document.'
             : 'Generate a balanced mix of "easy", "medium", and "hard" questions.';
 
-    const trueFalseLabels =
-      targetLanguage === "ar" ? '"صحيح" and "خطأ"' : '"True" and "False"';
+    const trueFalseLabels = targetLanguage === "ar" ? '"صحيح" and "خطأ"' : '"True" and "False"';
 
     for (const batch of batches) {
       if (batch.batchIndex > 0) {
@@ -1015,10 +960,7 @@ export async function POST(request: Request) {
       // Build explicit per-slot question type schedule so multi-type exams cover all selected types
       const batchTypeSchedule = Array.from(
         { length: batch.questionCount },
-        (_, idx) =>
-          allowedTypes[
-            (collectedQuestions.length + idx) % allowedTypes.length
-          ]!,
+        (_, idx) => allowedTypes[(collectedQuestions.length + idx) % allowedTypes.length]!,
       );
 
       const systemInstruction = [
@@ -1032,7 +974,7 @@ export async function POST(request: Request) {
         "4. Every correct answer MUST be directly verifiable from a specific passage in SELECTED DOCUMENT CONTENT.",
         "5. Cover diverse sections and topics across the provided document passages rather than clustering all questions on the first paragraph.",
         "6. NEVER duplicate or paraphrase any question listed under ALREADY GENERATED / FORBIDDEN PROMPTS.",
-        "7. INSUFFICIENT CONTENT RULE: If the provided document text genuinely does NOT contain enough distinct educational facts to support the requested number of non-duplicate questions without inventing information, set `\"insufficientContent\": true`, explain clearly in `\"insufficientReason\"`, and ONLY return the questions strictly supported by the text (never pad with random or generic questions).",
+        '7. INSUFFICIENT CONTENT RULE: If the provided document text genuinely does NOT contain enough distinct educational facts to support the requested number of non-duplicate questions without inventing information, set `"insufficientContent": true`, explain clearly in `"insufficientReason"`, and ONLY return the questions strictly supported by the text (never pad with random or generic questions).',
         "",
         "EXAM CONFIGURATION RULES:",
         `- Target Language: Write ALL question prompts, options, and explanations/answer keys strictly in ${targetLangLabel}.`,
@@ -1057,7 +999,7 @@ export async function POST(request: Request) {
         "  * Include `sourceExcerpt`: a brief verbatim quote (1 sentence, <= 180 chars) copied directly from SELECTED DOCUMENT CONTENT that proves the correct answer.",
         "",
         "OUTPUT FORMAT:",
-        'Respond ONLY with a valid JSON object matching this exact schema:',
+        "Respond ONLY with a valid JSON object matching this exact schema:",
         '{"insufficientContent": boolean, "insufficientReason": string | null, "questions": [{"prompt": string, "questionType": "single_choice"|"multiple_choice"|"true_false"|"short_answer"|"essay", "difficulty": "easy"|"medium"|"hard", "explanation": string, "options": [{"optionText": string, "isCorrect": boolean}], "sourceReference": string, "sourcePage": number | null, "sourceExcerpt": string}]}',
       ].join("\n");
 
@@ -1066,10 +1008,7 @@ export async function POST(request: Request) {
           /^generate\s+a\s+\w+\s+quiz\s+grounded\s+strictly\s+in\s+the\s+selected\s+lesson\s+materials\.?$/i,
           "",
         )
-        .replace(
-          /^generate\s+a\s+fresh\s+.*?question\s+for\s+.*$/i,
-          "",
-        )
+        .replace(/^generate\s+a\s+fresh\s+.*?question\s+for\s+.*$/i, "")
         .trim();
 
       const userPrompt = [
@@ -1122,10 +1061,7 @@ export async function POST(request: Request) {
           aiRes.provider === "learnix-grounded-rag" ||
           !aiRes.text.trim()
         ) {
-          const mapped = mapProviderFailureMessage(
-            aiRes.errorCode,
-            aiRes.errorStatus,
-          );
+          const mapped = mapProviderFailureMessage(aiRes.errorCode, aiRes.errorStatus);
           await logAiUsage({
             userId,
             roleContext: "teacher",
@@ -1167,8 +1103,7 @@ export async function POST(request: Request) {
           ok: false,
           status: 502,
           errorCode: "INVALID_AI_RESPONSE",
-          error:
-            "The AI returned an invalid question payload. Please click Generate again.",
+          error: "The AI returned an invalid question payload. Please click Generate again.",
         };
       }
 
@@ -1181,10 +1116,7 @@ export async function POST(request: Request) {
           continue;
         }
 
-        const cleanPrompt = sanitizeQuizQuestionPrompt(
-          rawQ.prompt,
-          forbiddenQuizContext,
-        );
+        const cleanPrompt = sanitizeQuizQuestionPrompt(rawQ.prompt, forbiddenQuizContext);
         if (cleanPrompt.length < 5) continue;
 
         // Deduplicate against already accepted questions and forbidden prompts
@@ -1196,14 +1128,13 @@ export async function POST(request: Request) {
         if (isDuplicate) continue;
 
         // Validate questionType strictly against allowedTypes
-        let qType = String(rawQ.questionType ?? "").trim() as GeneratedDraftQuestion["questionType"];
+        let qType = String(
+          rawQ.questionType ?? "",
+        ).trim() as GeneratedDraftQuestion["questionType"];
         if (!(allowedTypes as readonly string[]).includes(qType)) {
           // Coerce only when unambiguous (e.g. options empty -> short_answer if allowed; 2 T/F options -> true_false if allowed)
           const rawOptsLen = Array.isArray(rawQ.options) ? rawQ.options.length : 0;
-          if (
-            rawOptsLen === 0 &&
-            (allowedTypes as readonly string[]).includes("short_answer")
-          ) {
+          if (rawOptsLen === 0 && (allowedTypes as readonly string[]).includes("short_answer")) {
             qType = "short_answer";
           } else if (
             rawOptsLen === 2 &&
@@ -1272,9 +1203,7 @@ export async function POST(request: Request) {
           const rawOpts = Array.isArray(rawQ.options) ? rawQ.options : [];
           for (const o of rawOpts) {
             const txt =
-              typeof o.optionText === "string"
-                ? sanitizeQuizOptionText(o.optionText)
-                : "";
+              typeof o.optionText === "string" ? sanitizeQuizOptionText(o.optionText) : "";
             if (!txt) continue;
             const normKey = txt.toLowerCase();
             if (seenOptTexts.has(normKey)) continue;
@@ -1304,10 +1233,7 @@ export async function POST(request: Request) {
         }
 
         const explanationText = (rawQ.explanation ?? "").trim();
-        if (
-          (qType === "short_answer" || qType === "essay") &&
-          explanationText.length < 3
-        ) {
+        if ((qType === "short_answer" || qType === "essay") && explanationText.length < 3) {
           continue;
         }
 
@@ -1321,8 +1247,7 @@ export async function POST(request: Request) {
 
         const verifiedSource = verifyAndSanitizeSourceReference({
           rawSourceReference: rawQ.sourceReference,
-          rawSourcePage:
-            typeof rawQ.sourcePage === "number" ? rawQ.sourcePage : null,
+          rawSourcePage: typeof rawQ.sourcePage === "number" ? rawQ.sourcePage : null,
           rawSourceExcerpt: rawQ.sourceExcerpt,
           questionPrompt: cleanPrompt,
           correctAnswerText: correctAnswerSummary,
@@ -1367,9 +1292,7 @@ export async function POST(request: Request) {
       return {
         ok: false,
         status: 422,
-        errorCode: aiReportedInsufficientReason
-          ? "INSUFFICIENT_CONTENT"
-          : "INVALID_AI_RESPONSE",
+        errorCode: aiReportedInsufficientReason ? "INSUFFICIENT_CONTENT" : "INVALID_AI_RESPONSE",
         error:
           aiReportedInsufficientReason ||
           "The selected document does not contain enough clear educational information to generate the requested questions.",
@@ -1377,10 +1300,7 @@ export async function POST(request: Request) {
     }
 
     // If AI explicitly flagged insufficient content and couldn't reach the requested count, notify clearly
-    if (
-      aiReportedInsufficientReason &&
-      collectedQuestions.length < requestedCount
-    ) {
+    if (aiReportedInsufficientReason && collectedQuestions.length < requestedCount) {
       return {
         ok: false,
         status: 422,
@@ -1391,10 +1311,7 @@ export async function POST(request: Request) {
 
     // Rebalance points across actual returned questions so totalMarks is respected
     const finalQuestions = collectedQuestions.slice(0, requestedCount);
-    const finalPoints = distributePointsAcrossQuestions(
-      reqData.totalMarks,
-      finalQuestions.length,
-    );
+    const finalPoints = distributePointsAcrossQuestions(reqData.totalMarks, finalQuestions.length);
     for (let i = 0; i < finalQuestions.length; i++) {
       finalQuestions[i]!.points = finalPoints[i] ?? finalQuestions[i]!.points;
     }
@@ -1406,10 +1323,7 @@ export async function POST(request: Request) {
       lessonId: null,
     }));
 
-    const cleanQuizContent = formatCleanQuizQuestionsText(
-      finalQuestions,
-      forbiddenQuizContext,
-    );
+    const cleanQuizContent = formatCleanQuizQuestionsText(finalQuestions, forbiddenQuizContext);
 
     const savedTurn = await persistAiConversationTurn({
       conversationId: reqData.conversationId ?? null,
@@ -1469,11 +1383,9 @@ export async function POST(request: Request) {
           };
 
           try {
-            const outcome = await executeFileGroundedGeneration(
-              (stage, label, detail) => {
-                sendEvent({ type: "stage", stage, label, detail });
-              },
-            );
+            const outcome = await executeFileGroundedGeneration((stage, label, detail) => {
+              sendEvent({ type: "stage", stage, label, detail });
+            });
 
             if (outcome.ok) {
               sendEvent({ type: "result", ok: true, data: outcome.data });
@@ -1580,28 +1492,27 @@ export async function POST(request: Request) {
     }
   }
 
-  const [grounded, resultsRes, enrollmentsRes, assignmentsRes] =
-    await Promise.all([
-      retrieveGroundedCourseContext({
-        courseId: reqData.courseId,
-        lessonId: reqData.lessonId ?? null,
-        query: reqData.prompt,
-        allowBroadCourseFallback: isQuestionMode,
-      }),
-      supabase
-        .from("results")
-        .select("student_id, score_percent, passed, exam_id")
-        .eq("course_id", reqData.courseId),
-      supabase
-        .from("course_enrollments")
-        .select("student_id, progress_percent, status, last_accessed_at")
-        .eq("course_id", reqData.courseId),
-      supabase
-        .from("assignments")
-        .select("id, title, max_points, due_at, is_published")
-        .eq("course_id", reqData.courseId)
-        .eq("is_published", true),
-    ]);
+  const [grounded, resultsRes, enrollmentsRes, assignmentsRes] = await Promise.all([
+    retrieveGroundedCourseContext({
+      courseId: reqData.courseId,
+      lessonId: reqData.lessonId ?? null,
+      query: reqData.prompt,
+      allowBroadCourseFallback: isQuestionMode,
+    }),
+    supabase
+      .from("results")
+      .select("student_id, score_percent, passed, exam_id")
+      .eq("course_id", reqData.courseId),
+    supabase
+      .from("course_enrollments")
+      .select("student_id, progress_percent, status, last_accessed_at")
+      .eq("course_id", reqData.courseId),
+    supabase
+      .from("assignments")
+      .select("id, title, max_points, due_at, is_published")
+      .eq("course_id", reqData.courseId)
+      .eq("is_published", true),
+  ]);
 
   const results = resultsRes.data ?? [];
   const enrollments = enrollmentsRes.data ?? [];
@@ -1610,10 +1521,7 @@ export async function POST(request: Request) {
   const studentIds = Array.from(new Set(enrollments.map((e) => e.student_id)));
   const [profilesRes, submissionsRes] = await Promise.all([
     studentIds.length > 0
-      ? supabase
-          .from("profiles")
-          .select("id, full_name, email")
-          .in("id", studentIds)
+      ? supabase.from("profiles").select("id, full_name, email").in("id", studentIds)
       : Promise.resolve({
           data: [] as Array<{
             id: string;
@@ -1624,9 +1532,7 @@ export async function POST(request: Request) {
     assignments.length > 0
       ? supabase
           .from("assignment_submissions")
-          .select(
-            "assignment_id, student_id, status, grade_points, is_grade_published",
-          )
+          .select("assignment_id, student_id, status, grade_points, is_grade_published")
           .in(
             "assignment_id",
             assignments.map((a) => a.id),
@@ -1643,30 +1549,24 @@ export async function POST(request: Request) {
   ]);
 
   const profileMap = new Map(
-    (profilesRes.data ?? []).map((p) => [
-      p.id,
-      p.full_name?.trim() || p.email,
-    ]),
+    (profilesRes.data ?? []).map((p) => [p.id, p.full_name?.trim() || p.email]),
   );
   const submissions = submissionsRes.data ?? [];
 
   const avgScore =
     results.length > 0
       ? Number(
-          (
-            results.reduce((s, r) => s + Number(r.score_percent ?? 0), 0) /
-            results.length
-          ).toFixed(1),
+          (results.reduce((s, r) => s + Number(r.score_percent ?? 0), 0) / results.length).toFixed(
+            1,
+          ),
         )
       : 0;
   const avgProgress =
     enrollments.length > 0
       ? Number(
           (
-            enrollments.reduce(
-              (s, e) => s + Number(e.progress_percent ?? 0),
-              0,
-            ) / enrollments.length
+            enrollments.reduce((s, e) => s + Number(e.progress_percent ?? 0), 0) /
+            enrollments.length
           ).toFixed(1),
         )
       : 0;
@@ -1677,8 +1577,7 @@ export async function POST(request: Request) {
     const quizAvg =
       stuResults.length > 0
         ? Math.round(
-            stuResults.reduce((a, b) => a + Number(b.score_percent ?? 0), 0) /
-              stuResults.length,
+            stuResults.reduce((a, b) => a + Number(b.score_percent ?? 0), 0) / stuResults.length,
           )
         : null;
     const stuSubmittedIds = new Set(
@@ -1691,8 +1590,7 @@ export async function POST(request: Request) {
   });
 
   if (isQuestionMode) {
-    const requestedCount =
-      reqData.mode === "question_replacement" ? 1 : reqData.questionCount;
+    const requestedCount = reqData.mode === "question_replacement" ? 1 : reqData.questionCount;
     const allowedTypes =
       reqData.questionTypes && reqData.questionTypes.length > 0
         ? reqData.questionTypes
@@ -1748,10 +1646,7 @@ export async function POST(request: Request) {
       aiRes.provider === "learnix-grounded-rag" ||
       !aiRes.text.trim()
     ) {
-      const mapped = mapProviderFailureMessage(
-        aiRes.errorCode,
-        aiRes.errorStatus,
-      );
+      const mapped = mapProviderFailureMessage(aiRes.errorCode, aiRes.errorStatus);
       return NextResponse.json(
         { ok: false, errorCode: aiRes.errorCode, error: mapped.message },
         { status: mapped.status },
@@ -1778,38 +1673,25 @@ export async function POST(request: Request) {
 
       if (Array.isArray(decoded.questions)) {
         parsedQuestions = decoded.questions
-          .filter(
-            (q) => typeof q.prompt === "string" && q.prompt.trim().length > 3,
-          )
+          .filter((q) => typeof q.prompt === "string" && q.prompt.trim().length > 3)
           .map((q) => {
             const qType = (
-              [
-                "single_choice",
-                "multiple_choice",
-                "true_false",
-                "short_answer",
-                "essay",
-              ].includes(String(q.questionType))
+              ["single_choice", "multiple_choice", "true_false", "short_answer", "essay"].includes(
+                String(q.questionType),
+              )
                 ? q.questionType
                 : "single_choice"
             ) as GeneratedDraftQuestion["questionType"];
             const diff = (
-              ["easy", "medium", "hard"].includes(String(q.difficulty))
-                ? q.difficulty
-                : "medium"
+              ["easy", "medium", "hard"].includes(String(q.difficulty)) ? q.difficulty : "medium"
             ) as GeneratedDraftQuestion["difficulty"];
-            const cleanPrompt = sanitizeQuizQuestionPrompt(
-              q.prompt!,
-              forbiddenQuizContext,
-            );
+            const cleanPrompt = sanitizeQuizQuestionPrompt(q.prompt!, forbiddenQuizContext);
 
             let opts = Array.isArray(q.options)
               ? q.options
                   .map((o) => ({
                     optionText:
-                      typeof o.optionText === "string"
-                        ? sanitizeQuizOptionText(o.optionText)
-                        : "",
+                      typeof o.optionText === "string" ? sanitizeQuizOptionText(o.optionText) : "",
                     isCorrect: Boolean(o.isCorrect),
                   }))
                   .filter((o) => o.optionText.length > 0)
@@ -1835,9 +1717,7 @@ export async function POST(request: Request) {
               questionType: qType,
               difficulty: diff,
               points:
-                typeof q.points === "number" && q.points > 0
-                  ? q.points
-                  : defaultPointsPerQuestion,
+                typeof q.points === "number" && q.points > 0 ? q.points : defaultPointsPerQuestion,
               explanation: (q.explanation ?? "").trim(),
               options: opts,
               sourceReference: q.sourceReference?.trim() || null,
@@ -1867,10 +1747,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const cleanQuizContent = formatCleanQuizQuestionsText(
-      parsedQuestions,
-      forbiddenQuizContext,
-    );
+    const cleanQuizContent = formatCleanQuizQuestionsText(parsedQuestions, forbiddenQuizContext);
 
     const savedTurn = await persistAiConversationTurn({
       conversationId: reqData.conversationId ?? null,

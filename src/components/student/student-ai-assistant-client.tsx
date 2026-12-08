@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useTransition,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
@@ -158,8 +151,7 @@ const SUGGESTION_CARDS: ReadonlyArray<{
     title: "Explain a difficult concept",
     description: "Break down complex topics step by step with clear examples",
     mode: "difficult_topic",
-    prompt:
-      "Can you explain a difficult concept in simple, clear terms with practical examples?",
+    prompt: "Can you explain a difficult concept in simple, clear terms with practical examples?",
     icon: Lightbulb,
   },
   {
@@ -174,8 +166,7 @@ const SUGGESTION_CARDS: ReadonlyArray<{
     title: "Create flashcards",
     description: "Generate active-recall Q&A cards to reinforce key concepts",
     mode: "flashcards",
-    prompt:
-      "Create a set of study flashcards with clear questions and answers to help me review.",
+    prompt: "Create a set of study flashcards with clear questions and answers to help me review.",
     icon: Layers,
   },
   {
@@ -249,10 +240,8 @@ function FormattedMarkdownContent({ content }: { content: string }) {
         if (segment.startsWith("```") && segment.endsWith("```")) {
           const rawCode = segment.slice(3, -3);
           const firstNewline = rawCode.indexOf("\n");
-          const lang =
-            firstNewline !== -1 ? rawCode.slice(0, firstNewline).trim() : "";
-          const codeBody =
-            firstNewline !== -1 ? rawCode.slice(firstNewline + 1) : rawCode;
+          const lang = firstNewline !== -1 ? rawCode.slice(0, firstNewline).trim() : "";
+          const codeBody = firstNewline !== -1 ? rawCode.slice(firstNewline + 1) : rawCode;
 
           return (
             <div
@@ -385,19 +374,14 @@ function FormattedMarkdownContent({ content }: { content: string }) {
   );
 }
 
-export function StudentAiAssistantClient({
-  data,
-  history,
-}: StudentAiAssistantClientProps) {
+export function StudentAiAssistantClient({ data, history }: StudentAiAssistantClientProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
   const [selectedCourseId, setSelectedCourseId] = useState<string>("");
   const [mode, setMode] = useState<StudentAiMode>("chat");
   const [promptInput, setPromptInput] = useState("");
-  const [stagedAttachments, setStagedAttachments] = useState<
-    StagedAttachment[]
-  >([]);
+  const [stagedAttachments, setStagedAttachments] = useState<StagedAttachment[]>([]);
   const [sending, setSending] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -410,9 +394,7 @@ export function StudentAiAssistantClient({
   );
   const [liveSpeechPreview, setLiveSpeechPreview] = useState("");
 
-  const [activeConversationId, setActiveConversationId] = useState<
-    string | null
-  >(null);
+  const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [localTurns, setLocalTurns] = useState<ChatTurn[]>([]);
 
   const docInputRef = useRef<HTMLInputElement | null>(null);
@@ -429,9 +411,7 @@ export function StudentAiAssistantClient({
   const analyserRef = useRef<AnalyserNode | null>(null);
   const animationFrameRef = useRef<number | null>(null);
   const durationTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const speechRecognitionRef = useRef<BrowserSpeechRecognitionInstance | null>(
-    null,
-  );
+  const speechRecognitionRef = useRef<BrowserSpeechRecognitionInstance | null>(null);
   const speechTranscriptRef = useRef<string>("");
   const isRecordingSessionActiveRef = useRef(false);
 
@@ -446,9 +426,7 @@ export function StudentAiAssistantClient({
   const courseDocs = useMemo(
     () =>
       selectedCourseId
-        ? history.indexedDocuments.filter(
-            (d) => d.courseId === selectedCourseId,
-          )
+        ? history.indexedDocuments.filter((d) => d.courseId === selectedCourseId)
         : [],
     [history.indexedDocuments, selectedCourseId],
   );
@@ -501,24 +479,17 @@ export function StudentAiAssistantClient({
     };
   }, [releaseMicrophoneResources]);
 
-  function parseSavedAttachments(
-    payload: unknown,
-  ): MessageAttachmentDisplay[] | undefined {
+  function parseSavedAttachments(payload: unknown): MessageAttachmentDisplay[] | undefined {
     if (!payload || typeof payload !== "object") return undefined;
     const record = payload as Record<string, unknown>;
     const list = record.attachments;
     if (!Array.isArray(list)) return undefined;
     return list
-      .filter((item): item is Record<string, unknown> =>
-        Boolean(item && typeof item === "object"),
-      )
+      .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object"))
       .map((item) => ({
         fileName: String(item.fileName ?? "Attachment"),
         mimeType: String(item.mimeType ?? "application/octet-stream"),
-        kind:
-          item.kind === "image" || item.kind === "audio"
-            ? item.kind
-            : "document",
+        kind: item.kind === "image" || item.kind === "audio" ? item.kind : "document",
         sizeBytes: Number(item.sizeBytes ?? 0),
         isVoiceRecording: Boolean(item.isVoiceRecording),
       }));
@@ -537,13 +508,9 @@ export function StudentAiAssistantClient({
       .filter((m) => m.conversation_id === convId)
       .map((m) => ({
         id: m.id,
-        sender: (m.sender === "user" ? "user" : "assistant") as
-          | "user"
-          | "assistant",
+        sender: (m.sender === "user" ? "user" : "assistant") as "user" | "assistant",
         content: m.content,
-        citations: Array.isArray(m.citations)
-          ? (m.citations as unknown as AiCitation[])
-          : [],
+        citations: Array.isArray(m.citations) ? (m.citations as unknown as AiCitation[]) : [],
         feedbackRating: m.feedback_rating,
         attachments: parseSavedAttachments(m.structured_payload),
       }));
@@ -563,10 +530,7 @@ export function StudentAiAssistantClient({
   }
 
   // <-- تمت الإضافة: دالة الحذف
-  async function handleDeleteConversation(
-    e: React.MouseEvent,
-    convId: string,
-  ) {
+  async function handleDeleteConversation(e: React.MouseEvent, convId: string) {
     e.stopPropagation();
     if (!window.confirm("Are you sure you want to delete this conversation?")) {
       return;
@@ -666,8 +630,7 @@ export function StudentAiAssistantClient({
       typeof MediaRecorder === "undefined"
     ) {
       setRecordingState("error");
-      const msg =
-        "Live voice recording is not supported in this browser environment.";
+      const msg = "Live voice recording is not supported in this browser environment.";
       setErrorBanner(msg);
       toast.error(msg);
       return;
@@ -691,8 +654,7 @@ export function StudentAiAssistantClient({
         "audio/mp4",
         "audio/ogg;codecs=opus",
       ];
-      const chosenMimeType =
-        candidateMimeTypes.find((t) => MediaRecorder.isTypeSupported(t)) ?? "";
+      const chosenMimeType = candidateMimeTypes.find((t) => MediaRecorder.isTypeSupported(t)) ?? "";
 
       const recorder = chosenMimeType
         ? new MediaRecorder(stream, { mimeType: chosenMimeType })
@@ -710,8 +672,7 @@ export function StudentAiAssistantClient({
       try {
         const AudioCtx =
           window.AudioContext ||
-          (window as unknown as { webkitAudioContext: typeof AudioContext })
-            .webkitAudioContext;
+          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
         if (AudioCtx) {
           const audioCtx = new AudioCtx();
           audioContextRef.current = audioCtx;
@@ -734,10 +695,7 @@ export function StudentAiAssistantClient({
                 Math.floor((i / barCount) * (freqData.length * 0.75)),
               );
               const val = freqData[binIndex] ?? 0;
-              const pct = Math.max(
-                12,
-                Math.min(100, Math.round((val / 255) * 100)),
-              );
+              const pct = Math.max(12, Math.min(100, Math.round((val / 255) * 100)));
               nextBars.push(pct);
             }
             setWaveformLevels(nextBars);
@@ -754,8 +712,9 @@ export function StudentAiAssistantClient({
           (window as unknown as Record<string, unknown>).SpeechRecognition ||
           (window as unknown as Record<string, unknown>).webkitSpeechRecognition;
         if (typeof SpeechRecConstructor === "function") {
-          const recognition =
-            new (SpeechRecConstructor as new () => BrowserSpeechRecognitionInstance)();
+          const recognition = new (
+            SpeechRecConstructor as new () => BrowserSpeechRecognitionInstance
+          )();
           recognition.continuous = true;
           recognition.interimResults = true;
           recognition.onresult = (event: BrowserSpeechRecognitionEvent) => {
@@ -860,11 +819,7 @@ export function StudentAiAssistantClient({
         return;
       }
 
-      const ext = mimeType.includes("mp4")
-        ? "m4a"
-        : mimeType.includes("ogg")
-          ? "ogg"
-          : "webm";
+      const ext = mimeType.includes("mp4") ? "m4a" : mimeType.includes("ogg") ? "ogg" : "webm";
       const fileName = `voice-message-${crypto.randomUUID().slice(0, 8)}.${ext}`;
       const audioFile = new File([finalizedBlob], fileName, {
         type: mimeType.split(";")[0] || "audio/webm",
@@ -954,8 +909,7 @@ export function StudentAiAssistantClient({
         id: optimisticId,
         sender: "user",
         content: optimisticUserContent,
-        attachments:
-          optimisticAttachments.length > 0 ? optimisticAttachments : undefined,
+        attachments: optimisticAttachments.length > 0 ? optimisticAttachments : undefined,
       },
     ]);
 
@@ -1030,9 +984,7 @@ export function StudentAiAssistantClient({
         return;
       }
       setLocalTurns((prev) =>
-        prev.map((turn) =>
-          turn.id === messageId ? { ...turn, feedbackRating: rating } : turn,
-        ),
+        prev.map((turn) => (turn.id === messageId ? { ...turn, feedbackRating: rating } : turn)),
       );
       toast.success("Thank you for rating this AI response.");
     });
@@ -1063,7 +1015,7 @@ export function StudentAiAssistantClient({
                 {selectedCourse ? "Grounded Course RAG" : "Personal AI Tutor"}
               </Badge>
             </div>
-            <p className="mt-0.5 text-xs text-muted-foreground break-words">
+            <p className="mt-0.5 text-xs break-words text-muted-foreground">
               {selectedCourse
                 ? `${selectedCourse.code} — ${selectedCourse.title}`
                 : "General AI Assistant • Multimodal Text, Documents, Images & Voice"}
@@ -1072,24 +1024,14 @@ export function StudentAiAssistantClient({
         </div>
 
         <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="gold"
-            size="sm"
-            onClick={startNewConversation}
-          >
+          <Button type="button" variant="gold" size="sm" onClick={startNewConversation}>
             <MessageSquarePlus className="size-3.5" />
             <span>New Chat</span>
           </Button>
 
           <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
             <SheetTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className={DARK_GLASS_PILL}
-              >
+              <Button type="button" variant="outline" size="sm" className={DARK_GLASS_PILL}>
                 <History className="size-3.5 text-gold-foreground" />
                 <span className="hidden sm:inline">History</span>
                 {history.conversations.length > 0 && (
@@ -1152,10 +1094,7 @@ export function StudentAiAssistantClient({
                         )}
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <p
-                            className="truncate font-medium text-foreground pe-6"
-                            dir="auto"
-                          >
+                          <p className="truncate pe-6 font-medium text-foreground" dir="auto">
                             {conv.title}
                           </p>
                           {/* <-- تمت الإضافة: زر الحذف */}
@@ -1163,7 +1102,7 @@ export function StudentAiAssistantClient({
                             type="button"
                             disabled={deletingId === conv.id}
                             onClick={(e) => handleDeleteConversation(e, conv.id)}
-                            className="absolute end-2 top-2 rounded-md p-1.5 text-muted-foreground opacity-0 transition-all hover:bg-destructive/15 hover:text-destructive group-hover:opacity-100 disabled:opacity-50"
+                            className="absolute end-2 top-2 rounded-md p-1.5 text-muted-foreground opacity-0 transition-all group-hover:opacity-100 hover:bg-destructive/15 hover:text-destructive disabled:opacity-50"
                             title="Delete Conversation"
                           >
                             {deletingId === conv.id ? (
@@ -1194,15 +1133,14 @@ export function StudentAiAssistantClient({
         <div className="flex shrink-0 items-center gap-3 border-b border-destructive/50 bg-destructive/15 px-4 py-2.5 text-xs text-foreground sm:px-6">
           <Lock className="size-4 shrink-0 text-destructive" />
           <p>
-            <strong>Official Exam Lock Active:</strong> You currently have an
-            in-progress official examination. AI Study Assistant is restricted
-            until you submit your exam.
+            <strong>Official Exam Lock Active:</strong> You currently have an in-progress official
+            examination. AI Study Assistant is restricted until you submit your exam.
           </p>
         </div>
       )}
 
       {/* B & C. Main Scrollable Chat Viewport */}
-      <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6 pb-20">
+      <div className="flex-1 overflow-y-auto px-4 py-6 pb-20 sm:px-6">
         <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col">
           {localTurns.length === 0 ? (
             /* B. Welcome Screen */
@@ -1215,8 +1153,7 @@ export function StudentAiAssistantClient({
                 How can I help you study today?
               </h2>
               <p className="mt-2 max-w-lg text-sm text-muted-foreground">
-                Ask questions about your courses, lessons, study materials, or
-                academic progress.
+                Ask questions about your courses, lessons, study materials, or academic progress.
               </p>
 
               {/* 5 Suggestion Prompts */}
@@ -1237,17 +1174,14 @@ export function StudentAiAssistantClient({
                       className={cn(
                         "group flex items-start gap-3.5 rounded-xl border p-4 text-start disabled:pointer-events-none disabled:opacity-50",
                         DARK_GLASS_CARD,
-                        index === SUGGESTION_CARDS.length - 1 &&
-                          "sm:col-span-2",
+                        index === SUGGESTION_CARDS.length - 1 && "sm:col-span-2",
                       )}
                     >
                       <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border border-emerald-400/25 bg-emerald-500/15 text-gold-foreground transition-colors group-hover:bg-emerald-500/25">
                         <Icon className="size-4" aria-hidden="true" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-semibold text-foreground">
-                          {card.title}
-                        </p>
+                        <p className="text-sm font-semibold text-foreground">{card.title}</p>
                         <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
                           {card.description}
                         </p>
@@ -1265,10 +1199,7 @@ export function StudentAiAssistantClient({
                 return (
                   <div
                     key={turn.id}
-                    className={cn(
-                      "flex gap-3.5",
-                      isUser ? "justify-end" : "justify-start",
-                    )}
+                    className={cn("flex gap-3.5", isUser ? "justify-end" : "justify-start")}
                   >
                     {!isUser && (
                       <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl border border-emerald-400/35 bg-emerald-500/15 text-gold-foreground">
@@ -1300,9 +1231,7 @@ export function StudentAiAssistantClient({
                                     className="max-h-60 w-auto rounded-t-xl object-contain"
                                   />
                                   <div className="flex items-center justify-between px-2.5 py-1 text-[11px] text-muted-foreground">
-                                    <span className="truncate">
-                                      {att.fileName}
-                                    </span>
+                                    <span className="truncate">{att.fileName}</span>
                                     <span>{formatFileSize(att.sizeBytes)}</span>
                                   </div>
                                 </div>
@@ -1319,9 +1248,7 @@ export function StudentAiAssistantClient({
                                     <span className="flex items-center gap-1.5 truncate font-medium text-foreground">
                                       <FileAudio className="size-3.5 shrink-0 text-gold-foreground" />
                                       <span className="truncate">
-                                        {att.isVoiceRecording
-                                          ? "Voice Recording"
-                                          : att.fileName}
+                                        {att.isVoiceRecording ? "Voice Recording" : att.fileName}
                                       </span>
                                     </span>
                                     <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
@@ -1346,9 +1273,7 @@ export function StudentAiAssistantClient({
                               >
                                 <span className="flex items-center gap-2 truncate font-medium text-foreground">
                                   <FileText className="size-3.5 shrink-0 text-gold-foreground" />
-                                  <span className="truncate">
-                                    {att.fileName}
-                                  </span>
+                                  <span className="truncate">{att.fileName}</span>
                                 </span>
                                 <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
                                   {formatFileSize(att.sizeBytes)}
@@ -1360,45 +1285,38 @@ export function StudentAiAssistantClient({
                       )}
 
                       {isUser ? (
-                        <p
-                          className="whitespace-pre-wrap text-sm leading-relaxed"
-                          dir="auto"
-                        >
+                        <p className="text-sm leading-relaxed whitespace-pre-wrap" dir="auto">
                           {turn.content}
                         </p>
                       ) : (
                         <FormattedMarkdownContent content={turn.content} />
                       )}
 
-                      {!isUser &&
-                        turn.citations &&
-                        turn.citations.length > 0 && (
-                          <div className="space-y-1.5 border-t border-border pt-2.5">
-                            <p className="text-[11px] font-semibold text-gold-foreground">
-                              Cited Sources:
-                            </p>
-                            <div className="flex flex-wrap gap-1.5">
-                              {turn.citations.map((cit, idx) => (
-                                <Badge
-                                  key={idx}
-                                  variant="outline"
-                                  className="border-border bg-muted/60 text-[10px]"
-                                >
-                                  <FileText className="mr-1 size-2.5 text-gold-foreground" />
-                                  {cit.sourceTitle}
-                                </Badge>
-                              ))}
-                            </div>
+                      {!isUser && turn.citations && turn.citations.length > 0 && (
+                        <div className="space-y-1.5 border-t border-border pt-2.5">
+                          <p className="text-[11px] font-semibold text-gold-foreground">
+                            Cited Sources:
+                          </p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {turn.citations.map((cit, idx) => (
+                              <Badge
+                                key={idx}
+                                variant="outline"
+                                className="border-border bg-muted/60 text-[10px]"
+                              >
+                                <FileText className="mr-1 size-2.5 text-gold-foreground" />
+                                {cit.sourceTitle}
+                              </Badge>
+                            ))}
                           </div>
-                        )}
+                        </div>
+                      )}
 
                       {!isUser && !turn.id.startsWith("ai-") && (
                         <div className="flex items-center justify-end gap-1 pt-1">
                           <Button
                             type="button"
-                            variant={
-                              turn.feedbackRating === 1 ? "gold" : "ghost"
-                            }
+                            variant={turn.feedbackRating === 1 ? "gold" : "ghost"}
                             size="icon-sm"
                             disabled={isPending}
                             onClick={() => handleFeedback(turn.id, 1)}
@@ -1408,11 +1326,7 @@ export function StudentAiAssistantClient({
                           </Button>
                           <Button
                             type="button"
-                            variant={
-                              turn.feedbackRating === -1
-                                ? "destructive"
-                                : "ghost"
-                            }
+                            variant={turn.feedbackRating === -1 ? "destructive" : "ghost"}
                             size="icon-sm"
                             disabled={isPending}
                             onClick={() => handleFeedback(turn.id, -1)}
@@ -1455,7 +1369,7 @@ export function StudentAiAssistantClient({
       </div>
 
       {/* D. Bottom Chat Input Area */}
-      <div className="shrink-0 border-t border-border bg-muted/60 px-4 py-3 backdrop-blur-xl sm:px-6 pb-safe pb-[env(safe-area-inset-bottom)]">
+      <div className="pb-safe shrink-0 border-t border-border bg-muted/60 px-4 py-3 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl sm:px-6">
         <div className="mx-auto w-full max-w-3xl space-y-2.5">
           {errorBanner && (
             <div className="flex items-center justify-between gap-2 rounded-xl border border-destructive/50 bg-destructive/15 px-3.5 py-2 text-xs text-destructive">
@@ -1479,9 +1393,7 @@ export function StudentAiAssistantClient({
 
           {courseDocs.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] text-muted-foreground">
-                Course RAG Documents:
-              </span>
+              <span className="text-[11px] text-muted-foreground">Course RAG Documents:</span>
               {courseDocs.slice(0, 4).map((doc) => (
                 <Badge
                   key={doc.sourceTitle}
@@ -1560,10 +1472,8 @@ export function StudentAiAssistantClient({
                     </div>
                   )}
 
-                  <div className="min-w-0 max-w-56 space-y-1 break-words">
-                    <p className="font-medium text-foreground break-words">
-                      {att.fileName}
-                    </p>
+                  <div className="max-w-56 min-w-0 space-y-1 break-words">
+                    <p className="font-medium break-words text-foreground">{att.fileName}</p>
                     <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
                       <Badge
                         variant="outline"
@@ -1574,11 +1484,7 @@ export function StudentAiAssistantClient({
                       <span>{formatFileSize(att.sizeBytes)}</span>
                     </div>
                     {att.kind === "audio" && att.previewUrl && (
-                      <audio
-                        controls
-                        src={att.previewUrl}
-                        className="mt-1 h-7 w-44"
-                      />
+                      <audio controls src={att.previewUrl} className="mt-1 h-7 w-44" />
                     )}
                   </div>
 
@@ -1604,9 +1510,7 @@ export function StudentAiAssistantClient({
                     <span className="relative inline-flex size-3 rounded-full bg-destructive" />
                   </span>
                   <span className="text-xs font-semibold tracking-wide text-foreground uppercase">
-                    {recordingState === "sending"
-                      ? "Finalizing Audio..."
-                      : "Recording Live"}
+                    {recordingState === "sending" ? "Finalizing Audio..." : "Recording Live"}
                   </span>
                   <span className="rounded-md border border-border bg-card px-2 py-0.5 font-mono text-xs font-bold text-gold-foreground">
                     {formatDurationClock(recordingSeconds)}
@@ -1627,26 +1531,26 @@ export function StudentAiAssistantClient({
                 </div>
 
                 <div className="flex items-center gap-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={recordingState === "sending"}
-                        onClick={handleCancelRecording}
-                        className="h-11 gap-1.5 rounded-xl border-destructive/50 bg-muted/60 text-destructive hover:bg-destructive/15 min-w-[44px]"
-                      >
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={recordingState === "sending"}
+                    onClick={handleCancelRecording}
+                    className="h-11 min-w-[44px] gap-1.5 rounded-xl border-destructive/50 bg-muted/60 text-destructive hover:bg-destructive/15"
+                  >
                     <X className="size-3.5" />
                     <span>Cancel</span>
                   </Button>
 
-                      <Button
-                        type="button"
-                        variant="gold"
-                        size="sm"
-                        disabled={recordingState === "sending"}
-                        onClick={() => void handleSendWhileRecording()}
-                        className="h-11 gap-1.5 rounded-xl px-3.5 min-w-[44px]"
-                      >
+                  <Button
+                    type="button"
+                    variant="gold"
+                    size="sm"
+                    disabled={recordingState === "sending"}
+                    onClick={() => void handleSendWhileRecording()}
+                    className="h-11 min-w-[44px] gap-1.5 rounded-xl px-3.5"
+                  >
                     {recordingState === "sending" ? (
                       <Loader2 className="size-3.5 animate-spin" />
                     ) : (
@@ -1662,9 +1566,7 @@ export function StudentAiAssistantClient({
                   dir="auto"
                   className="mt-2 truncate border-t border-border pt-1.5 text-xs text-muted-foreground"
                 >
-                  <span className="font-semibold text-gold-foreground">
-                    Live Speech:{" "}
-                  </span>
+                  <span className="font-semibold text-gold-foreground">Live Speech: </span>
                   {liveSpeechPreview}
                 </p>
               )}
@@ -1699,7 +1601,7 @@ export function StudentAiAssistantClient({
                         size="sm"
                         disabled={sending || history.hasActiveOfficialExam}
                         className={cn(
-                          "h-11 gap-1.5 rounded-xl px-3 text-xs min-w-[44px]",
+                          "h-11 min-w-[44px] gap-1.5 rounded-xl px-3 text-xs",
                           DARK_GLASS_PILL,
                         )}
                         aria-label="Attach files"
@@ -1715,40 +1617,28 @@ export function StudentAiAssistantClient({
                     >
                       <DropdownMenuLabel>Attach Study File</DropdownMenuLabel>
                       <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        onClick={() => docInputRef.current?.click()}
-                      >
+                      <DropdownMenuItem onClick={() => docInputRef.current?.click()}>
                         <FileText className="size-4 text-gold-foreground" />
                         <div className="flex flex-col">
-                          <span className="text-xs font-medium">
-                            Upload Document
-                          </span>
+                          <span className="text-xs font-medium">Upload Document</span>
                           <span className="text-[10px] text-muted-foreground">
                             PDF, DOCX, PPTX, XLSX, TXT
                           </span>
                         </div>
                       </DropdownMenuItem>
-                      <DropdownMenuItem
-                        onClick={() => imageInputRef.current?.click()}
-                      >
+                      <DropdownMenuItem onClick={() => imageInputRef.current?.click()}>
                         <ImageIcon className="size-4 text-gold-foreground" />
                         <div className="flex flex-col">
-                          <span className="text-xs font-medium">
-                            Upload Image
-                          </span>
+                          <span className="text-xs font-medium">Upload Image</span>
                           <span className="text-[10px] text-muted-foreground">
                             PNG, JPG, JPEG, WEBP
                           </span>
                         </div>
                       </DropdownMenuItem>
-                      <DropdownMenuItem
-                        onClick={() => audioInputRef.current?.click()}
-                      >
+                      <DropdownMenuItem onClick={() => audioInputRef.current?.click()}>
                         <FileAudio className="size-4 text-gold-foreground" />
                         <div className="flex flex-col">
-                          <span className="text-xs font-medium">
-                            Upload Audio
-                          </span>
+                          <span className="text-xs font-medium">Upload Audio</span>
                           <span className="text-[10px] text-muted-foreground">
                             MP3, WAV, M4A, WEBM
                           </span>
@@ -1765,7 +1655,7 @@ export function StudentAiAssistantClient({
                         size="sm"
                         disabled={sending}
                         className={cn(
-                          "h-11 max-w-52 gap-1.5 rounded-xl px-3 text-xs sm:max-w-64 min-w-[44px]",
+                          "h-11 max-w-52 min-w-[44px] gap-1.5 rounded-xl px-3 text-xs sm:max-w-64",
                           DARK_GLASS_PILL,
                         )}
                       >
@@ -1786,22 +1676,16 @@ export function StudentAiAssistantClient({
                       align="start"
                       className="w-72 border-border bg-card backdrop-blur-xl"
                     >
-                      <DropdownMenuLabel>
-                        Optional Course Context
-                      </DropdownMenuLabel>
+                      <DropdownMenuLabel>Optional Course Context</DropdownMenuLabel>
                       <DropdownMenuSeparator />
                       <DropdownMenuRadioGroup
                         value={selectedCourseId}
                         onValueChange={setSelectedCourseId}
                       >
                         <DropdownMenuRadioItem value="">
-                          <span className="font-medium text-foreground">
-                            General AI Assistant
-                          </span>
+                          <span className="font-medium text-foreground">General AI Assistant</span>
                         </DropdownMenuRadioItem>
-                        {data.enrolledCourses.length > 0 && (
-                          <DropdownMenuSeparator />
-                        )}
+                        {data.enrolledCourses.length > 0 && <DropdownMenuSeparator />}
                         {data.enrolledCourses.map((c) => (
                           <DropdownMenuRadioItem key={c.id} value={c.id}>
                             <span className="truncate">
@@ -1824,7 +1708,7 @@ export function StudentAiAssistantClient({
                     title="Record voice message"
                     aria-label="Record voice message"
                     className={cn(
-                      "h-11 gap-1.5 rounded-xl px-3 text-xs min-w-[44px]",
+                      "h-11 min-w-[44px] gap-1.5 rounded-xl px-3 text-xs",
                       DARK_GLASS_PILL,
                     )}
                   >
@@ -1842,7 +1726,7 @@ export function StudentAiAssistantClient({
                       history.hasActiveOfficialExam
                     }
                     onClick={() => void submitChatTurn()}
-                    className="h-11 rounded-xl px-4 min-w-[44px]"
+                    className="h-11 min-w-[44px] rounded-xl px-4"
                   >
                     {sending ? (
                       <Loader2 className="size-4 animate-spin" />

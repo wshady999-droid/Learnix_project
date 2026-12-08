@@ -52,22 +52,10 @@ export async function getAdminOverviewData(): Promise<ServiceResult<AdminOvervie
     auditCountRes,
     recentAuditRes,
   ] = await Promise.all([
-    supabase
-      .from("profiles")
-      .select("id", { count: "exact", head: true })
-      .eq("role", "student"),
-    supabase
-      .from("profiles")
-      .select("id", { count: "exact", head: true })
-      .eq("role", "teacher"),
-    supabase
-      .from("profiles")
-      .select("id", { count: "exact", head: true })
-      .eq("role", "admin"),
-    supabase
-      .from("profiles")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "active"),
+    supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "student"),
+    supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "teacher"),
+    supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "admin"),
+    supabase.from("profiles").select("id", { count: "exact", head: true }).eq("status", "active"),
     supabase
       .from("profiles")
       .select("id", { count: "exact", head: true })
@@ -108,15 +96,12 @@ export async function getAdminOverviewData(): Promise<ServiceResult<AdminOvervie
       .select("id", { count: "exact", head: true })
       .eq("status", "dropped"),
     supabase.from("audit_logs").select("id", { count: "exact", head: true }),
-    supabase
-      .from("audit_logs")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(10),
+    supabase.from("audit_logs").select("*").order("created_at", { ascending: false }).limit(10),
   ]);
 
   if (studentsCountRes.error) return { ok: false, error: studentsCountRes.error.message };
-  if (publishedCoursesCountRes.error) return { ok: false, error: publishedCoursesCountRes.error.message };
+  if (publishedCoursesCountRes.error)
+    return { ok: false, error: publishedCoursesCountRes.error.message };
   if (teacherReqsRes.error) return { ok: false, error: teacherReqsRes.error.message };
   if (examsCountRes.error) return { ok: false, error: examsCountRes.error.message };
   if (completedEnrCountRes.error) return { ok: false, error: completedEnrCountRes.error.message };
@@ -138,13 +123,10 @@ export async function getAdminOverviewData(): Promise<ServiceResult<AdminOvervie
   const droppedEnrollments = droppedEnrCountRes.count ?? 0;
   const totalEnrollments = completedEnrollments + activeEnrollments + droppedEnrollments;
 
-  const totalReviews =
-    (courseReviewsCountRes.count ?? 0) + (teacherReviewsCountRes.count ?? 0);
+  const totalReviews = (courseReviewsCountRes.count ?? 0) + (teacherReviewsCountRes.count ?? 0);
 
   const completionRatePercent =
-    totalEnrollments > 0
-      ? Number(((completedEnrollments / totalEnrollments) * 100).toFixed(1))
-      : 0;
+    totalEnrollments > 0 ? Number(((completedEnrollments / totalEnrollments) * 100).toFixed(1)) : 0;
 
   return {
     ok: true,
@@ -191,33 +173,16 @@ export async function getAdminUsersManagementData(): Promise<
 
   const supabase = await createSupabaseServerClient();
 
-  const [
-    profilesRes,
-    requestsRes,
-    permissionsRes,
-    userPermsRes,
-    deptsRes,
-    levelsRes,
-    auditRes,
-  ] = await Promise.all([
-    supabase.from("profiles").select("*").order("created_at", { ascending: false }),
-    supabase
-      .from("teacher_requests")
-      .select("*")
-      .order("created_at", { ascending: false }),
-    supabase.from("permissions").select("*").order("code", { ascending: true }),
-    supabase.from("user_permissions").select("*"),
-    supabase.from("departments").select("*").order("name", { ascending: true }),
-    supabase
-      .from("educational_levels")
-      .select("*")
-      .order("rank_order", { ascending: true }),
-    supabase
-      .from("audit_logs")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(200),
-  ]);
+  const [profilesRes, requestsRes, permissionsRes, userPermsRes, deptsRes, levelsRes, auditRes] =
+    await Promise.all([
+      supabase.from("profiles").select("*").order("created_at", { ascending: false }),
+      supabase.from("teacher_requests").select("*").order("created_at", { ascending: false }),
+      supabase.from("permissions").select("*").order("code", { ascending: true }),
+      supabase.from("user_permissions").select("*"),
+      supabase.from("departments").select("*").order("name", { ascending: true }),
+      supabase.from("educational_levels").select("*").order("rank_order", { ascending: true }),
+      supabase.from("audit_logs").select("*").order("created_at", { ascending: false }).limit(200),
+    ]);
 
   if (profilesRes.error) return { ok: false, error: profilesRes.error.message };
   if (requestsRes.error) return { ok: false, error: requestsRes.error.message };
@@ -258,10 +223,7 @@ export async function getAdminDepartmentsData(): Promise<ServiceResult<AdminDepa
 
   const [deptsRes, levelsRes, classesRes, assignRes, profilesRes] = await Promise.all([
     supabase.from("departments").select("*").order("name", { ascending: true }),
-    supabase
-      .from("educational_levels")
-      .select("*")
-      .order("rank_order", { ascending: true }),
+    supabase.from("educational_levels").select("*").order("rank_order", { ascending: true }),
     supabase.from("classes").select("*").order("code", { ascending: true }),
     supabase
       .from("student_teacher_assignments")
@@ -339,9 +301,7 @@ export async function getAdminCoursesData(): Promise<ServiceResult<AdminCoursesD
   if (reviewsRes.error) return { ok: false, error: reviewsRes.error.message };
   if (deptsRes.error) return { ok: false, error: deptsRes.error.message };
 
-  const profilesMap = new Map(
-    (profilesRes.data ?? []).map((p) => [p.id, p]),
-  );
+  const profilesMap = new Map((profilesRes.data ?? []).map((p) => [p.id, p]));
 
   const enrollmentCounts = new Map<string, number>();
   for (const e of enrollmentsRes.data ?? []) {
@@ -378,8 +338,7 @@ export async function getAdminCoursesData(): Promise<ServiceResult<AdminCoursesD
     const coursesCount = allCourses.filter(
       (c) =>
         !c.deleted_at &&
-        (c.category_id === cat.id ||
-          c.category.toLowerCase() === cat.name.toLowerCase()),
+        (c.category_id === cat.id || c.category.toLowerCase() === cat.name.toLowerCase()),
     ).length;
     return {
       category: cat,
@@ -426,10 +385,7 @@ export async function getAdminScheduleAndAttendanceData(): Promise<
       .order("day_of_week", { ascending: true })
       .order("start_time", { ascending: true }),
     supabase.from("attendance").select("*").order("session_date", { ascending: false }),
-    supabase
-      .from("attendance_records")
-      .select("*")
-      .order("recorded_at", { ascending: false }),
+    supabase.from("attendance_records").select("*").order("recorded_at", { ascending: false }),
     supabase.from("classes").select("*").order("code", { ascending: true }),
     supabase
       .from("courses")
@@ -600,15 +556,8 @@ export async function getAdminSecurityControlData(): Promise<
       .select("*")
       .order("occurred_at", { ascending: false })
       .limit(150),
-    supabase
-      .from("audit_logs")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(200),
-    supabase
-      .from("user_devices")
-      .select("*")
-      .order("last_active_at", { ascending: false }),
+    supabase.from("audit_logs").select("*").order("created_at", { ascending: false }).limit(200),
+    supabase.from("user_devices").select("*").order("last_active_at", { ascending: false }),
     supabase.from("roles").select("*").order("code", { ascending: true }),
     supabase.from("permissions").select("*").order("code", { ascending: true }),
     supabase.from("role_permissions").select("*"),
@@ -663,9 +612,7 @@ export interface AdminNotificationsData {
   profiles: Array<Pick<TableRow<"profiles">, "id" | "full_name" | "email" | "role">>;
 }
 
-export async function getAdminNotificationsData(): Promise<
-  ServiceResult<AdminNotificationsData>
-> {
+export async function getAdminNotificationsData(): Promise<ServiceResult<AdminNotificationsData>> {
   const adminCheck = await requireRole(["admin"]);
   if (!adminCheck.ok) return adminCheck;
 
@@ -763,19 +710,12 @@ export async function getAdminReviewsModerationData(): Promise<
 
   const supabase = await createSupabaseServerClient();
 
-  const [courseReviewsRes, teacherReviewsRes, coursesRes, profilesRes] =
-    await Promise.all([
-      supabase
-        .from("course_reviews")
-        .select("*")
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("teacher_reviews")
-        .select("*")
-        .order("created_at", { ascending: false }),
-      supabase.from("courses").select("id, title, code, teacher_id"),
-      supabase.from("profiles").select("id, full_name, email, role"),
-    ]);
+  const [courseReviewsRes, teacherReviewsRes, coursesRes, profilesRes] = await Promise.all([
+    supabase.from("course_reviews").select("*").order("created_at", { ascending: false }),
+    supabase.from("teacher_reviews").select("*").order("created_at", { ascending: false }),
+    supabase.from("courses").select("id, title, code, teacher_id"),
+    supabase.from("profiles").select("id, full_name, email, role"),
+  ]);
 
   if (courseReviewsRes.error) {
     return { ok: false, error: courseReviewsRes.error.message };

@@ -36,11 +36,7 @@ export async function GET(request: Request) {
       .select("id, course_id, title, content_type")
       .ilike("title", pattern)
       .limit(8),
-    supabase
-      .from("exams")
-      .select("id, course_id, title, status")
-      .ilike("title", pattern)
-      .limit(8),
+    supabase.from("exams").select("id, course_id, title, status").ilike("title", pattern).limit(8),
     role === "admin" || role === "teacher"
       ? supabase
           .from("profiles")

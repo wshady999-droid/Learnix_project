@@ -26,13 +26,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { LearnixFilePreview } from "@/components/ui/file-preview";
 import { Spinner } from "@/components/ui/spinner";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getStudentDictionary } from "@/i18n/student-dictionaries";
@@ -52,25 +46,19 @@ function readClockMs(): number {
   return Date.now();
 }
 
-export function StudentLessonViewerClient({
-  data,
-}: StudentLessonViewerClientProps) {
+export function StudentLessonViewerClient({ data }: StudentLessonViewerClientProps) {
   const router = useRouter();
   const { locale } = useLocale();
   const t = getStudentDictionary(locale);
   const [isPending, startTransition] = useTransition();
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const lastTrackedSecondRef = useRef<number>(
-    Number(data.progress?.last_position_seconds ?? 0),
-  );
+  const lastTrackedSecondRef = useRef<number>(Number(data.progress?.last_position_seconds ?? 0));
   const sessionMountedAtRef = useRef<number>(0);
   useEffect(() => {
     sessionMountedAtRef.current = new Date().getTime();
   }, []);
-  const [activeTab, setActiveTab] = useState<
-    "overview" | "notes" | "quiz" | "related"
-  >("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "notes" | "quiz" | "related">("overview");
   const [resumePosition, setResumePosition] = useState(
     String(data.progress?.last_position_seconds ?? 0),
   );
@@ -78,9 +66,7 @@ export function StudentLessonViewerClient({
   const [noteTimestamp, setNoteTimestamp] = useState(
     String(data.progress?.last_position_seconds ?? 0),
   );
-  const [videoStatus, setVideoStatus] = useState<"loading" | "ready" | "error">(
-    "loading",
-  );
+  const [videoStatus, setVideoStatus] = useState<"loading" | "ready" | "error">("loading");
   const [videoError, setVideoError] = useState<string | null>(null);
   const videoRetriedRef = useRef(false);
 
@@ -135,10 +121,7 @@ export function StudentLessonViewerClient({
     const nowMs = readClockMs();
     const elapsedSec = Math.max(
       15,
-      Math.min(
-        3600,
-        Math.round((nowMs - (sessionMountedAtRef.current || nowMs)) / 1000),
-      ),
+      Math.min(3600, Math.round((nowMs - (sessionMountedAtRef.current || nowMs)) / 1000)),
     );
     sessionMountedAtRef.current = nowMs;
 
@@ -157,9 +140,7 @@ export function StudentLessonViewerClient({
       }
 
       toast.success(
-        markComplete
-          ? t.lessonViewer.lessonCompletedToast
-          : t.lessonViewer.positionSavedToast,
+        markComplete ? t.lessonViewer.lessonCompletedToast : t.lessonViewer.positionSavedToast,
       );
       router.refresh();
     });
@@ -229,8 +210,7 @@ export function StudentLessonViewerClient({
             </Badge>
             {data.chapter && (
               <Badge variant="outline">
-                {t.lessonViewer.chapterLabel} #{data.chapter.position}:{" "}
-                {data.chapter.title}
+                {t.lessonViewer.chapterLabel} #{data.chapter.position}: {data.chapter.title}
               </Badge>
             )}
           </div>
@@ -243,15 +223,12 @@ export function StudentLessonViewerClient({
           <Button
             variant={data.isFavorited ? "gold" : "outline"}
             size="sm"
-            disabled={isPending} loading={isPending}
+            disabled={isPending}
+            loading={isPending}
             onClick={handleToggleFavorite}
           >
             <Bookmark className="size-3.5" />
-            <span>
-              {data.isFavorited
-                ? t.courses.unfavoriteButton
-                : t.courses.favoriteButton}
-            </span>
+            <span>{data.isFavorited ? t.courses.unfavoriteButton : t.courses.favoriteButton}</span>
           </Button>
 
           {data.progress?.is_completed ? (
@@ -263,7 +240,8 @@ export function StudentLessonViewerClient({
             <Button
               variant="gold"
               size="sm"
-              disabled={isPending} loading={isPending}
+              disabled={isPending}
+              loading={isPending}
               onClick={() => handleSaveResumePosition(true)}
             >
               <CheckCircle2 className="size-4" />
@@ -312,14 +290,8 @@ export function StudentLessonViewerClient({
                       aria-live="polite"
                       className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/60 text-white"
                     >
-                      <Spinner
-                        size="lg"
-                        label={null}
-                        className="text-gold-highlight"
-                      />
-                      <span className="text-sm font-medium">
-                        {t.lessonViewer.videoLoadingText}
-                      </span>
+                      <Spinner size="lg" label={null} className="text-gold-highlight" />
+                      <span className="text-sm font-medium">{t.lessonViewer.videoLoadingText}</span>
                     </div>
                   )}
 
@@ -327,19 +299,12 @@ export function StudentLessonViewerClient({
                     <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-neutral-950/90 p-6 text-center text-white">
                       <AlertCircle className="size-10 text-red-400" />
                       <div className="space-y-1">
-                        <p className="text-base font-semibold">
-                          {t.lessonViewer.videoErrorTitle}
-                        </p>
+                        <p className="text-base font-semibold">{t.lessonViewer.videoErrorTitle}</p>
                         <p className="mx-auto max-w-md text-xs text-neutral-300">
                           {videoError ?? t.lessonViewer.videoErrorBody}
                         </p>
                       </div>
-                      <Button
-                        type="button"
-                        variant="gold"
-                        size="sm"
-                        onClick={handleRetryVideo}
-                      >
+                      <Button type="button" variant="gold" size="sm" onClick={handleRetryVideo}>
                         <RefreshCw className="size-3.5" />
                         <span>{t.lessonViewer.videoRetryButton}</span>
                       </Button>
@@ -358,18 +323,15 @@ export function StudentLessonViewerClient({
                     }
                     storagePath={data.lesson.attachment_storage_path}
                     fileName={
-                      data.lesson.attachment_storage_path.split("/").pop() ||
-                      `${data.lesson.title}`
+                      data.lesson.attachment_storage_path.split("/").pop() || `${data.lesson.title}`
                     }
                   />
                 </div>
               ) : (
                 <div className="flex aspect-video flex-col items-center justify-center gap-3 bg-gradient-to-br from-charcoal to-black p-6 text-center text-white">
-                  <Film className="size-10 text-gold-highlight" />
+                  <Film className="text-gold-highlight size-10" />
                   <div className="max-w-md space-y-1">
-                    <p className="text-base font-semibold">
-                      {data.lesson.title}
-                    </p>
+                    <p className="text-base font-semibold">{data.lesson.title}</p>
                     <p className="text-xs text-neutral-300">
                       {data.lesson.summary ||
                         "Interactive lesson stage. Use the controls below to save your timestamp or download attached learning materials."}
@@ -393,7 +355,8 @@ export function StudentLessonViewerClient({
                 <Button
                   variant="outline"
                   size="sm"
-                  disabled={isPending} loading={isPending}
+                  disabled={isPending}
+                  loading={isPending}
                   onClick={() => handleSaveResumePosition(false)}
                 >
                   {t.lessonViewer.saveResumePositionButton}
@@ -461,12 +424,10 @@ export function StudentLessonViewerClient({
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">{data.lesson.title}</CardTitle>
-                {data.lesson.summary && (
-                  <CardDescription>{data.lesson.summary}</CardDescription>
-                )}
+                {data.lesson.summary && <CardDescription>{data.lesson.summary}</CardDescription>}
               </CardHeader>
               <CardContent className="space-y-4 text-sm">
-                <div className="whitespace-pre-wrap rounded-lg border border-border/70 bg-muted/30 p-4 text-xs leading-relaxed text-foreground">
+                <div className="rounded-lg border border-border/70 bg-muted/30 p-4 text-xs leading-relaxed whitespace-pre-wrap text-foreground">
                   {data.lesson.content_markdown ||
                     data.lesson.summary ||
                     "Review the lesson lecture and attached materials below."}
@@ -483,8 +444,7 @@ export function StudentLessonViewerClient({
                     }
                     storagePath={data.lesson.attachment_storage_path}
                     fileName={
-                      data.lesson.attachment_storage_path.split("/").pop() ||
-                      `${data.lesson.title}`
+                      data.lesson.attachment_storage_path.split("/").pop() || `${data.lesson.title}`
                     }
                   />
                 )}
@@ -495,9 +455,7 @@ export function StudentLessonViewerClient({
           {activeTab === "notes" && (
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">
-                  {t.lessonViewer.addNoteTitle}
-                </CardTitle>
+                <CardTitle className="text-base">{t.lessonViewer.addNoteTitle}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="grid gap-3 sm:grid-cols-4">
@@ -523,7 +481,8 @@ export function StudentLessonViewerClient({
                 <Button
                   variant="gold"
                   size="sm"
-                  disabled={isPending} loading={isPending}
+                  disabled={isPending}
+                  loading={isPending}
                   onClick={handleSaveNote}
                 >
                   <NotebookPen className="size-3.5" />
@@ -554,14 +513,13 @@ export function StudentLessonViewerClient({
                               {note.created_at.slice(0, 16).replace("T", " ")}
                             </span>
                           </div>
-                          <p className="whitespace-pre-wrap text-foreground">
-                            {note.content}
-                          </p>
+                          <p className="whitespace-pre-wrap text-foreground">{note.content}</p>
                         </div>
                         <Button
                           variant="ghost"
                           size="sm"
-                          disabled={isPending} loading={isPending}
+                          disabled={isPending}
+                          loading={isPending}
                           onClick={() => handleDeleteNote(note.id)}
                         >
                           <Trash2 className="size-3.5 text-destructive" />
@@ -577,19 +535,15 @@ export function StudentLessonViewerClient({
           {activeTab === "quiz" && (
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">
-                  {t.lessonViewer.practiceQuizHeading}
-                </CardTitle>
-                <CardDescription>
-                  {t.lessonViewer.practiceQuizDescription}
-                </CardDescription>
+                <CardTitle className="text-base">{t.lessonViewer.practiceQuizHeading}</CardTitle>
+                <CardDescription>{t.lessonViewer.practiceQuizDescription}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-3 text-xs">
                 {data.practiceQuizzes.length === 0 ? (
                   <div className="space-y-3 rounded-lg border border-border/80 p-4">
                     <p className="text-muted-foreground">
-                      Need extra practice on <strong>{data.lesson.title}</strong>?
-                      Open the AI Study Assistant to generate an instant practice quiz for this lesson.
+                      Need extra practice on <strong>{data.lesson.title}</strong>? Open the AI Study
+                      Assistant to generate an instant practice quiz for this lesson.
                     </p>
                     <Button asChild variant="gold" size="sm">
                       <Link href="/student/ai-assistant">
@@ -605,17 +559,11 @@ export function StudentLessonViewerClient({
                       className="flex items-center justify-between rounded-lg border border-border/80 p-3"
                     >
                       <div>
-                        <p className="font-semibold text-foreground">
-                          {qz.title}
-                        </p>
-                        <p className="text-muted-foreground">
-                          {qz.summary || "Post-Lesson Quiz"}
-                        </p>
+                        <p className="font-semibold text-foreground">{qz.title}</p>
+                        <p className="text-muted-foreground">{qz.summary || "Post-Lesson Quiz"}</p>
                       </div>
                       <Button asChild variant="gold" size="sm">
-                        <Link href={`/student/courses/${qz.id}`}>
-                          Open Quiz
-                        </Link>
+                        <Link href={`/student/courses/${qz.id}`}>Open Quiz</Link>
                       </Button>
                     </div>
                   ))
@@ -627,15 +575,11 @@ export function StudentLessonViewerClient({
           {activeTab === "related" && (
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">
-                  {t.lessonViewer.tabRelatedLessons}
-                </CardTitle>
+                <CardTitle className="text-base">{t.lessonViewer.tabRelatedLessons}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-2.5 text-xs">
                 {data.relatedLessons.length === 0 ? (
-                  <p className="text-muted-foreground">
-                    No other lessons in this chapter.
-                  </p>
+                  <p className="text-muted-foreground">No other lessons in this chapter.</p>
                 ) : (
                   data.relatedLessons.map((rel) => (
                     <div
@@ -646,9 +590,7 @@ export function StudentLessonViewerClient({
                         <p className="font-semibold text-foreground">
                           {rel.position}. {rel.title}
                         </p>
-                        <p className="text-muted-foreground">
-                          {rel.content_type.toUpperCase()}
-                        </p>
+                        <p className="text-muted-foreground">{rel.content_type.toUpperCase()}</p>
                       </div>
                       <Button asChild variant="outline" size="sm">
                         <Link href={`/student/courses/${rel.id}`}>
@@ -675,9 +617,7 @@ export function StudentLessonViewerClient({
           <CardContent className="space-y-2 text-xs">
             {data.courseLessons.map((item) => {
               const isCurrent = item.id === data.lesson.id;
-              const prog = data.courseLessonProgress.find(
-                (p) => p.lesson_id === item.id,
-              );
+              const prog = data.courseLessonProgress.find((p) => p.lesson_id === item.id);
 
               return (
                 <Link
@@ -706,4 +646,3 @@ export function StudentLessonViewerClient({
     </div>
   );
 }
-

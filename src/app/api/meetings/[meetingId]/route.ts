@@ -2,10 +2,15 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-export async function DELETE(request: Request, { params }: { params: Promise<{ meetingId: string }> }) {
+export async function DELETE(
+  request: Request,
+  { params }: { params: Promise<{ meetingId: string }> },
+) {
   const { meetingId } = await params;
   const supabase = await createSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { data: meeting } = await supabase
@@ -16,12 +21,19 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ m
 
   if (!meeting) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  const { data: profile } = await supabase.from("profiles" as any).select("role").eq("id", user.id).single();
+  const { data: profile } = await supabase
+    .from("profiles" as any)
+    .select("role")
+    .eq("id", user.id)
+    .single();
   if ((meeting as any).teacher_id !== user.id && (profile as any)?.role !== "admin") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const { error } = await supabase.from("meetings" as any).delete().eq("id", meetingId);
+  const { error } = await supabase
+    .from("meetings" as any)
+    .delete()
+    .eq("id", meetingId);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ ok: true });
 }

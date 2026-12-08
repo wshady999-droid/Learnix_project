@@ -2,7 +2,7 @@
  * Client-side UI preferences persisted in localStorage.
  * The same keys are read by the inline boot script (see `PreferencesScript`)
  * so the correct theme, sidebar state, and language/direction are applied before first paint.
- * 
+ *
  * Also provides cookie utilities for SSR locale detection.
  */
 

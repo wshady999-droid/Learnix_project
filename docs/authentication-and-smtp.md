@@ -9,19 +9,20 @@ This guide covers production configuration for **Supabase Auth**, **Custom SMTP*
 > **Important**: Supabase's built-in default email sender is strictly for initial local testing (rate-limited to a few emails per hour and restricted to team addresses). **Do not use the default email sender in production.**
 
 ### Step-by-Step SMTP Setup in Supabase Dashboard
+
 1. Open the Supabase Dashboard for project `awakujbdjoajjoxuvygn`.
 2. Navigate to **Project Settings → Authentication → SMTP Settings**.
 3. Toggle **Enable Custom SMTP** to **ON**.
 4. Configure your verified domain transactional email provider:
 
-| Setting | Resend | Postmark | AWS SES (EU West) | SendGrid |
-| :--- | :--- | :--- | :--- | :--- |
-| **Sender Email** | `no-reply@<your-verified-domain>` | `no-reply@<your-verified-domain>` | `no-reply@<your-verified-domain>` | `no-reply@<your-verified-domain>` |
-| **Sender Name** | `Learnix` | `Learnix` | `Learnix` | `Learnix` |
-| **Host** | `smtp.resend.com` | `smtp.postmarkapp.com` | `email-smtp.eu-west-3.amazonaws.com` | `smtp.sendgrid.net` |
-| **Port** | `465` (SSL) or `587` (STARTTLS) | `587` | `587` | `587` |
-| **Username** | `resend` | `<Server API Token>` | `<SES SMTP Username>` | `apikey` |
-| **Password** | `<Resend API Key>` | `<Server API Token>` | `<SES SMTP Password>` | `<SendGrid API Key>` |
+| Setting          | Resend                            | Postmark                          | AWS SES (EU West)                    | SendGrid                          |
+| :--------------- | :-------------------------------- | :-------------------------------- | :----------------------------------- | :-------------------------------- |
+| **Sender Email** | `no-reply@<your-verified-domain>` | `no-reply@<your-verified-domain>` | `no-reply@<your-verified-domain>`    | `no-reply@<your-verified-domain>` |
+| **Sender Name**  | `Learnix`                         | `Learnix`                         | `Learnix`                            | `Learnix`                         |
+| **Host**         | `smtp.resend.com`                 | `smtp.postmarkapp.com`            | `email-smtp.eu-west-3.amazonaws.com` | `smtp.sendgrid.net`               |
+| **Port**         | `465` (SSL) or `587` (STARTTLS)   | `587`                             | `587`                                | `587`                             |
+| **Username**     | `resend`                          | `<Server API Token>`              | `<SES SMTP Username>`                | `apikey`                          |
+| **Password**     | `<Resend API Key>`                | `<Server API Token>`              | `<SES SMTP Password>`                | `<SendGrid API Key>`              |
 
 5. Ensure **SPF**, **DKIM**, and **DMARC** DNS records are verified on your sending domain so email confirmation and password recovery links deliver reliably.
 
@@ -57,6 +58,7 @@ Learnix uses **instant Email + Password registration** with **email confirmation
      - `https://<your-production-domain>/auth/callback?next=/reset-password`
 
 ### How Google Users Receive Their Role
+
 - When a user signs in with Google for the first time, the database trigger `on_auth_user_created` (`private.handle_new_auth_user`) automatically creates their `public.profiles` row with `role = 'student'` and `status = 'active'` (frontend/OAuth metadata is never trusted for privileged roles).
 - On every Google sign-in, [`/auth/callback`](file:///d:/3th/learnix/src/app/auth/callback/route.ts) exchanges the PKCE code for a session, queries `public.profiles` on the server for the user's authoritative `role` and `status`, blocks suspended accounts, logs the login in `public.audit_logs`, and redirects to `/admin`, `/teacher`, or `/student`.
 
@@ -93,6 +95,7 @@ node --env-file=.env.local scripts/provision-admins.mjs --rotate
 ```
 
 What the script does ([scripts/provision-admins.mjs](file:///d:/3th/learnix/scripts/provision-admins.mjs)):
+
 - Checks whether each administrator already exists in Supabase Auth.
 - Creates missing accounts via `supabase.auth.admin.createUser` with `email_confirm: true` without duplicating or overwriting existing passwords unless `--rotate` is passed.
 - Ensures `public.profiles` has `role = 'admin'` and `status = 'active'` without wiping unrelated profile fields.

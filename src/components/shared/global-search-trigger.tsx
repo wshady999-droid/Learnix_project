@@ -2,14 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import {
-  BookOpen,
-  ClipboardCheck,
-  FileText,
-  Loader2,
-  Search,
-  Users,
-} from "lucide-react";
+import { BookOpen, ClipboardCheck, FileText, Loader2, Search, Users } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -76,10 +69,9 @@ export function GlobalSearchTrigger() {
       const controller = new AbortController();
       abortRef.current = controller;
       try {
-        const res = await fetch(
-          `/api/search?q=${encodeURIComponent(trimmed)}`,
-          { signal: controller.signal },
-        );
+        const res = await fetch(`/api/search?q=${encodeURIComponent(trimmed)}`, {
+          signal: controller.signal,
+        });
         const json = (await res.json()) as {
           ok: boolean;
           data?: SearchResults;
@@ -106,15 +98,10 @@ export function GlobalSearchTrigger() {
         size="sm"
         aria-label="Global Search"
         onClick={() => setOpen(true)}
-        className="
-          gap-2 rounded-full bg-white/20 backdrop-blur-md dark:bg-[#121a19] 
-          w-[130px] sm:w-[180px] lg:w-[240px] justify-start px-3
-        "
+        className="w-[130px] justify-start gap-2 rounded-full bg-white/20 px-3 backdrop-blur-md sm:w-[180px] lg:w-[240px] dark:bg-[#121a19]"
       >
         <Search className="size-4 shrink-0 text-muted-foreground" />
-        <span className="text-xs text-muted-foreground font-normal truncate">
-          Search...
-        </span>
+        <span className="truncate text-xs font-normal text-muted-foreground">Search...</span>
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>
@@ -184,16 +171,12 @@ export function GlobalSearchTrigger() {
                     <Link
                       key={l.id}
                       href={
-                        results.role === "teacher"
-                          ? "/teacher/courses"
-                          : `/student/courses/${l.id}`
+                        results.role === "teacher" ? "/teacher/courses" : `/student/courses/${l.id}`
                       }
                       onClick={() => setOpen(false)}
                       className="flex items-center justify-between rounded-lg border border-border/80 p-2.5 hover:bg-muted/50"
                     >
-                      <span className="font-medium text-foreground">
-                        {l.title}
-                      </span>
+                      <span className="font-medium text-foreground">{l.title}</span>
                       <Badge variant="outline" className="uppercase">
                         {l.content_type}
                       </Badge>
@@ -212,16 +195,12 @@ export function GlobalSearchTrigger() {
                     <Link
                       key={ex.id}
                       href={
-                        results.role === "teacher"
-                          ? "/teacher/exams"
-                          : `/student/exams/${ex.id}`
+                        results.role === "teacher" ? "/teacher/exams" : `/student/exams/${ex.id}`
                       }
                       onClick={() => setOpen(false)}
                       className="flex items-center justify-between rounded-lg border border-border/80 p-2.5 hover:bg-muted/50"
                     >
-                      <span className="font-medium text-foreground">
-                        {ex.title}
-                      </span>
+                      <span className="font-medium text-foreground">{ex.title}</span>
                       <Badge variant="gold">{ex.status}</Badge>
                     </Link>
                   ))}
@@ -237,20 +216,12 @@ export function GlobalSearchTrigger() {
                   {results.students.map((s) => (
                     <Link
                       key={s.id}
-                      href={
-                        results.role === "admin"
-                          ? "/admin/users"
-                          : "/teacher/students"
-                      }
+                      href={results.role === "admin" ? "/admin/users" : "/teacher/students"}
                       onClick={() => setOpen(false)}
                       className="flex items-center justify-between rounded-lg border border-border/80 p-2.5 hover:bg-muted/50"
                     >
-                      <span className="font-medium text-foreground">
-                        {s.full_name || s.email}
-                      </span>
-                      <span className="font-mono text-[11px] text-muted-foreground">
-                        {s.email}
-                      </span>
+                      <span className="font-medium text-foreground">{s.full_name || s.email}</span>
+                      <span className="font-mono text-[11px] text-muted-foreground">{s.email}</span>
                     </Link>
                   ))}
                 </div>

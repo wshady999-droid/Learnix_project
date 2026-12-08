@@ -20,10 +20,7 @@ import {
   type AiCitation,
   type AiInlineMediaPart,
 } from "@/services/ai/engine";
-import {
-  executeStudentAiTool,
-  STUDENT_AI_TOOLS,
-} from "@/services/ai/student-tools";
+import { executeStudentAiTool, STUDENT_AI_TOOLS } from "@/services/ai/student-tools";
 import { requireRole } from "@/services/db/utils";
 
 const studentAiModeSchema = z
@@ -70,15 +67,7 @@ const FORBIDDEN_EXTENSIONS = [
   ".cgi",
 ];
 
-const ALLOWED_DOC_EXTENSIONS = [
-  ".pdf",
-  ".docx",
-  ".pptx",
-  ".xlsx",
-  ".txt",
-  ".md",
-  ".csv",
-];
+const ALLOWED_DOC_EXTENSIONS = [".pdf", ".docx", ".pptx", ".xlsx", ".txt", ".md", ".csv"];
 const ALLOWED_IMAGE_EXTENSIONS = [".png", ".jpg", ".jpeg", ".webp"];
 const ALLOWED_AUDIO_EXTENSIONS = [".mp3", ".wav", ".m4a", ".webm", ".ogg"];
 
@@ -148,15 +137,9 @@ function classifyAndValidateFile(file: File): {
     };
   }
 
-  const isDocExt = ALLOWED_DOC_EXTENSIONS.some((ext) =>
-    lowerName.endsWith(ext),
-  );
-  const isImgExt = ALLOWED_IMAGE_EXTENSIONS.some((ext) =>
-    lowerName.endsWith(ext),
-  );
-  const isAudioExt = ALLOWED_AUDIO_EXTENSIONS.some((ext) =>
-    lowerName.endsWith(ext),
-  );
+  const isDocExt = ALLOWED_DOC_EXTENSIONS.some((ext) => lowerName.endsWith(ext));
+  const isImgExt = ALLOWED_IMAGE_EXTENSIONS.some((ext) => lowerName.endsWith(ext));
+  const isAudioExt = ALLOWED_AUDIO_EXTENSIONS.some((ext) => lowerName.endsWith(ext));
 
   const isAllowedMime =
     !rawMime ||
@@ -255,18 +238,13 @@ export function buildSafeAgentProviderFailureResponse(params: {
   errorStatus?: number;
 }): string {
   const code = (params.errorCode ?? "PROVIDER_UNAVAILABLE").toUpperCase();
-  const statusTag = [
-    code,
-    params.errorStatus ? `HTTP ${params.errorStatus}` : null,
-  ]
+  const statusTag = [code, params.errorStatus ? `HTTP ${params.errorStatus}` : null]
     .filter(Boolean)
     .join(" • ");
 
   if (params.toolOutcomes.length > 0) {
     const summaries = params.toolOutcomes
-      .map((o) =>
-        params.detectedLang === "ar" ? o.summaryTextAr : o.summaryTextEn,
-      )
+      .map((o) => (params.detectedLang === "ar" ? o.summaryTextAr : o.summaryTextEn))
       .filter(Boolean)
       .join("\n\n---\n\n");
 
@@ -278,8 +256,7 @@ export function buildSafeAgentProviderFailureResponse(params: {
   if (params.documentCitations.length > 0) {
     const docList = params.documentCitations
       .map(
-        (c, idx) =>
-          `${idx + 1}. **${c.sourceTitle}** (${c.sourceType}): "${c.excerpt.trim()}..."`,
+        (c, idx) => `${idx + 1}. **${c.sourceTitle}** (${c.sourceType}): "${c.excerpt.trim()}..."`,
       )
       .join("\n");
 
@@ -299,8 +276,7 @@ export function buildSafeAgentProviderFailureResponse(params: {
   }
 
   const isTimeout = code.includes("TIMEOUT") || code.includes("ABORT");
-  const isRateLimit =
-    code.includes("RATE_LIMITED") || params.errorStatus === 429;
+  const isRateLimit = code.includes("RATE_LIMITED") || params.errorStatus === 429;
   const isAuthOrConfig =
     code.includes("KEY_NOT_CONFIGURED") ||
     code.includes("SECRET_NOT_SET") ||
@@ -381,24 +357,18 @@ export async function POST(request: Request) {
 
     const rawConvId = String(formData.get("conversationId") ?? "").trim();
     conversationId =
-      rawConvId && rawConvId !== "null" && rawConvId !== "undefined"
-        ? rawConvId
-        : null;
+      rawConvId && rawConvId !== "null" && rawConvId !== "undefined" ? rawConvId : null;
 
     const rawCourseId = String(formData.get("courseId") ?? "").trim();
     selectedCourseId =
-      rawCourseId && rawCourseId !== "null" && rawCourseId !== "undefined"
-        ? rawCourseId
-        : null;
+      rawCourseId && rawCourseId !== "null" && rawCourseId !== "undefined" ? rawCourseId : null;
 
     const rawMode = String(formData.get("mode") ?? "chat").trim();
     const parsedMode = studentAiModeSchema.safeParse(rawMode);
     if (parsedMode.success) mode = parsedMode.data;
 
     promptText = String(formData.get("prompt") ?? "").trim();
-    clientSpeechTranscript = String(
-      formData.get("speechTranscript") ?? "",
-    ).trim();
+    clientSpeechTranscript = String(formData.get("speechTranscript") ?? "").trim();
 
     const filesEntries = formData.getAll("files");
     for (const entry of filesEntries) {
@@ -411,10 +381,7 @@ export async function POST(request: Request) {
     try {
       body = await request.json();
     } catch {
-      return NextResponse.json(
-        { ok: false, error: "Invalid JSON payload." },
-        { status: 400 },
-      );
+      return NextResponse.json({ ok: false, error: "Invalid JSON payload." }, { status: 400 });
     }
 
     const parsed = studentAiJsonSchema.safeParse(body);
@@ -454,8 +421,7 @@ export async function POST(request: Request) {
   }
 
   const userId = auth.data.userId;
-  const studentDisplayName =
-    auth.data.fullName || auth.data.email || "Student";
+  const studentDisplayName = auth.data.fullName || auth.data.email || "Student";
   const supabase = await createSupabaseServerClient();
 
   // 1. Verify course enrollment & publication status if a course is selected, and enforce Active Official Exam Restrictions
@@ -473,8 +439,7 @@ export async function POST(request: Request) {
         return NextResponse.json(
           {
             ok: false,
-            error:
-              "Course access denied. You can only select courses in which you are enrolled.",
+            error: "Course access denied. You can only select courses in which you are enrolled.",
           },
           { status: 403 },
         );
@@ -491,8 +456,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           ok: false,
-          error:
-            "Course access denied. The selected course is not currently published.",
+          error: "Course access denied. The selected course is not currently published.",
         },
         { status: 403 },
       );
@@ -513,8 +477,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           ok: false,
-          error:
-            "Conversation access denied. You can only access your own AI conversations.",
+          error: "Conversation access denied. You can only access your own AI conversations.",
         },
         { status: 403 },
       );
@@ -603,15 +566,11 @@ export async function POST(request: Request) {
           lesson_id: null,
           uploaded_by: userId,
           source_title: file.name,
-          source_type: file.name.toLowerCase().endsWith(".pdf")
-            ? "pdf"
-            : "resource",
+          source_type: file.name.toLowerCase().endsWith(".pdf") ? "pdf" : "resource",
           chunk_index: idx,
           content,
         }));
-        const { error: insertErr } = await supabase
-          .from("ai_document_chunks")
-          .insert(rows);
+        const { error: insertErr } = await supabase.from("ai_document_chunks").insert(rows);
         if (!insertErr) {
           chunksIndexed = rows.length;
         }
@@ -707,8 +666,7 @@ export async function POST(request: Request) {
                 doc &&
                 typeof doc === "object" &&
                 typeof (doc as { fileName?: unknown }).fileName === "string" &&
-                typeof (doc as { extractedText?: unknown }).extractedText ===
-                  "string"
+                typeof (doc as { extractedText?: unknown }).extractedText === "string"
               ) {
                 const d = doc as { fileName: string; extractedText: string };
                 if (d.extractedText.trim().length > 0) {
@@ -812,9 +770,7 @@ export async function POST(request: Request) {
     mode,
   });
 
-  const userPromptParts: string[] = [
-    `Student Message: ${effectiveUserQuestion}`,
-  ];
+  const userPromptParts: string[] = [`Student Message: ${effectiveUserQuestion}`];
 
   if (selectedCourseLabel) {
     userPromptParts.push(`Selected Enrolled Course Context: ${selectedCourseLabel}`);
@@ -829,10 +785,7 @@ export async function POST(request: Request) {
   if (attachmentSummaries.length > 0) {
     userPromptParts.push(
       `Attached Files in Current Request (${attachmentSummaries.length}): ${attachmentSummaries
-        .map(
-          (a) =>
-            `${a.fileName} (${a.kind}, ${Math.round(a.sizeBytes / 1024)} KB)`,
-        )
+        .map((a) => `${a.fileName} (${a.kind}, ${Math.round(a.sizeBytes / 1024)} KB)`)
         .join(", ")}`,
     );
   }
@@ -870,9 +823,7 @@ export async function POST(request: Request) {
   const combinedCitations: AiCitation[] = [...documentCitations];
   for (const cit of agentResult.citations) {
     if (
-      !combinedCitations.some(
-        (c) => c.sourceTitle === cit.sourceTitle && c.excerpt === cit.excerpt,
-      )
+      !combinedCitations.some((c) => c.sourceTitle === cit.sourceTitle && c.excerpt === cit.excerpt)
     ) {
       combinedCitations.push(cit);
     }
@@ -924,12 +875,8 @@ export async function POST(request: Request) {
           }
         : null,
     structuredPayload: {
-      ...(attachmentSummaries.length > 0
-        ? { processedAttachments: attachmentSummaries }
-        : {}),
-      ...(agentResult.calledTools.length > 0
-        ? { calledTools: agentResult.calledTools }
-        : {}),
+      ...(attachmentSummaries.length > 0 ? { processedAttachments: attachmentSummaries } : {}),
+      ...(agentResult.calledTools.length > 0 ? { calledTools: agentResult.calledTools } : {}),
       provider: agentResult.provider,
       ...(sanitizedErrorLog ? { errorCode: sanitizedErrorLog } : {}),
     },

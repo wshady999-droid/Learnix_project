@@ -44,9 +44,7 @@ export interface ExtractedDocumentFailure {
   error: string;
 }
 
-export type ExtractedDocumentResult =
-  | ExtractedDocumentSuccess
-  | ExtractedDocumentFailure;
+export type ExtractedDocumentResult = ExtractedDocumentSuccess | ExtractedDocumentFailure;
 
 export interface ContextPreservingChunk {
   chunkIndex: number;
@@ -146,9 +144,7 @@ export function detectSupportedDocumentKind(params: {
   | { ok: true; kind: SupportedExamFileKind }
   | { ok: false; errorCode: ExtractionErrorCode; error: string } {
   const trimmedName = params.fileName.trim();
-  const ext = trimmedName.includes(".")
-    ? (trimmedName.split(".").pop() ?? "").toLowerCase()
-    : "";
+  const ext = trimmedName.includes(".") ? (trimmedName.split(".").pop() ?? "").toLowerCase() : "";
   const mime = (params.mimeType ?? "").toLowerCase().trim();
 
   if (params.buffer && hasOle2MagicBytes(params.buffer)) {
@@ -336,9 +332,7 @@ function readZipXmlEntries(
       const commentLen = buffer.readUInt16LE(ptr + 32);
       const localHeaderOffset = buffer.readUInt32LE(ptr + 42);
 
-      const entryName = buffer
-        .subarray(ptr + 46, ptr + 46 + fileNameLen)
-        .toString("utf8");
+      const entryName = buffer.subarray(ptr + 46, ptr + 46 + fileNameLen).toString("utf8");
 
       ptr += 46 + fileNameLen + extraLen + commentLen;
 
@@ -374,9 +368,7 @@ function readZipXmlEntries(
       const compressedSize = buffer.readUInt32LE(offset + 18);
       const fileNameLen = buffer.readUInt16LE(offset + 26);
       const extraLen = buffer.readUInt16LE(offset + 28);
-      const entryName = buffer
-        .subarray(offset + 30, offset + 30 + fileNameLen)
-        .toString("utf8");
+      const entryName = buffer.subarray(offset + 30, offset + 30 + fileNameLen).toString("utf8");
       const dataStart = offset + 30 + fileNameLen + extraLen;
       if ((flags & 0x08) !== 0 || compressedSize === 0) break;
       const dataEnd = dataStart + compressedSize;
@@ -407,10 +399,7 @@ function readZipXmlEntries(
  * Extracts structured sections from a DOCX file using Heading styles and paragraph blocks.
  * Never fabricates page numbers.
  */
-function extractStructuredDocx(
-  fileName: string,
-  buffer: Buffer,
-): ExtractedDocumentResult {
+function extractStructuredDocx(fileName: string, buffer: Buffer): ExtractedDocumentResult {
   if (!hasZipMagicBytes(buffer)) {
     return {
       ok: false,
@@ -592,10 +581,7 @@ function extractStructuredDocx(
 /**
  * Extracts structured slides (plus speaker notes) from a PPTX presentation in exact slide order.
  */
-function extractStructuredPptx(
-  fileName: string,
-  buffer: Buffer,
-): ExtractedDocumentResult {
+function extractStructuredPptx(fileName: string, buffer: Buffer): ExtractedDocumentResult {
   if (!hasZipMagicBytes(buffer)) {
     return {
       ok: false,
@@ -608,8 +594,8 @@ function extractStructuredPptx(
   const entries = readZipXmlEntries(
     buffer,
     (name) =>
-      (/^ppt\/slides\/slide\d+\.xml$/i.test(name) ||
-        /^ppt\/notesSlides\/notesSlide\d+\.xml$/i.test(name)),
+      /^ppt\/slides\/slide\d+\.xml$/i.test(name) ||
+      /^ppt\/notesSlides\/notesSlide\d+\.xml$/i.test(name),
   );
 
   const slideNumbers = Array.from(entries.keys())
@@ -700,11 +686,7 @@ function extractStructuredPptx(
     const parsedSlide = extractDrawingText(slideXml);
     const notesText = notesXml
       ? normalizeExtractedTextBlock(
-          decodeXmlEntities(
-            notesXml
-              .replace(/<\/a:p>/g, "\n")
-              .replace(/<[^>]+>/g, " "),
-          ),
+          decodeXmlEntities(notesXml.replace(/<\/a:p>/g, "\n").replace(/<[^>]+>/g, " ")),
         ).replace(/^\d+$/, "")
       : "";
 
@@ -753,9 +735,7 @@ function extractStructuredPptx(
     totalUnits: slideNumbers.length,
     hasGenuinePageNumbers: false,
     hasGenuineSlideNumbers: true,
-    validUnitNumbers: units
-      .map((u) => u.unitNumber)
-      .filter((n): n is number => n !== null),
+    validUnitNumbers: units.map((u) => u.unitNumber).filter((n): n is number => n !== null),
     usedOcr: false,
     totalWords,
     totalChars: fullAnnotatedText.length,
@@ -767,10 +747,7 @@ function extractStructuredPptx(
 /**
  * Extracts structured sheets from XLSX files.
  */
-function extractStructuredXlsx(
-  fileName: string,
-  buffer: Buffer,
-): ExtractedDocumentResult {
+function extractStructuredXlsx(fileName: string, buffer: Buffer): ExtractedDocumentResult {
   if (!hasZipMagicBytes(buffer)) {
     return {
       ok: false,
@@ -886,10 +863,7 @@ function extractStructuredXlsx(
 /**
  * Decodes UTF-8, UTF-16LE, or UTF-16BE plain text / Markdown buffers and splits by sections.
  */
-function extractStructuredPlainText(
-  fileName: string,
-  buffer: Buffer,
-): ExtractedDocumentResult {
+function extractStructuredPlainText(fileName: string, buffer: Buffer): ExtractedDocumentResult {
   let decoded = "";
   if (buffer.length >= 2 && buffer[0] === 0xff && buffer[1] === 0xfe) {
     decoded = buffer.subarray(2).toString("utf16le");
@@ -900,12 +874,7 @@ function extractStructuredPlainText(
       swapped[i - 1] = buffer[i]!;
     }
     decoded = swapped.toString("utf16le");
-  } else if (
-    buffer.length >= 3 &&
-    buffer[0] === 0xef &&
-    buffer[1] === 0xbb &&
-    buffer[2] === 0xbf
-  ) {
+  } else if (buffer.length >= 3 && buffer[0] === 0xef && buffer[1] === 0xbb && buffer[2] === 0xbf) {
     decoded = buffer.subarray(3).toString("utf8");
   } else {
     // Reject binary files masquerading as .txt
@@ -965,11 +934,7 @@ function extractStructuredPlainText(
       currentLines.push(trimmed);
       currentLen += trimmed.length;
     } else {
-      if (
-        trimmed === "" &&
-        currentLen >= 2400 &&
-        currentLines.join("\n").trim().length > 0
-      ) {
+      if (trimmed === "" && currentLen >= 2400 && currentLines.join("\n").trim().length > 0) {
         rawSections.push({ heading: currentHeading, lines: currentLines });
         currentLines = [];
         currentLen = 0;
@@ -1118,9 +1083,7 @@ async function extractStructuredPdf(
       if (wc === 0) continue;
 
       const heading = detectSectionHeading(cleaned);
-      const locatorLabel = heading
-        ? `Page ${page.num} – ${heading}`
-        : `Page ${page.num}`;
+      const locatorLabel = heading ? `Page ${page.num} – ${heading}` : `Page ${page.num}`;
 
       units.push({
         unitIndex: units.length + 1,
@@ -1170,9 +1133,7 @@ async function extractStructuredPdf(
       totalUnits: totalPages,
       hasGenuinePageNumbers: true,
       hasGenuineSlideNumbers: false,
-      validUnitNumbers: units
-        .map((u) => u.unitNumber)
-        .filter((n): n is number => n !== null),
+      validUnitNumbers: units.map((u) => u.unitNumber).filter((n): n is number => n !== null),
       usedOcr,
       totalWords,
       totalChars: fullAnnotatedText.length,
@@ -1224,11 +1185,7 @@ export async function extractStructuredDocumentContent(params: {
 
   switch (kindCheck.kind) {
     case "pdf":
-      return extractStructuredPdf(
-        params.fileName,
-        params.buffer,
-        params.enableOcr !== false,
-      );
+      return extractStructuredPdf(params.fileName, params.buffer, params.enableOcr !== false);
     case "docx":
       return extractStructuredDocx(params.fileName, params.buffer);
     case "pptx":
@@ -1285,7 +1242,11 @@ export function buildContextPreservingChunks(
           firstS === lastS
             ? `Slide ${firstS}${headSuffix}`
             : `Slides ${firstS}–${lastS}${headSuffix}`;
-      } else if (accLastLocator && accLastLocator !== accFirstLocator && uniqueHeadings.length > 1) {
+      } else if (
+        accLastLocator &&
+        accLastLocator !== accFirstLocator &&
+        uniqueHeadings.length > 1
+      ) {
         locatorLabel = `${uniqueHeadings[0]} / ${uniqueHeadings[uniqueHeadings.length - 1]}`;
       }
 
@@ -1313,7 +1274,10 @@ export function buildContextPreservingChunks(
         wordCount: countMeaningfulWords(joined),
       });
 
-      trailingOverlap = joined.slice(-overlapChars).replace(/^\S*\s/, "").trim();
+      trailingOverlap = joined
+        .slice(-overlapChars)
+        .replace(/^\S*\s/, "")
+        .trim();
       accTextParts = [];
       accChars = 0;
       accUnitNumbers = [];
@@ -1457,8 +1421,7 @@ export function planExamGenerationBatches(params: {
     }
   }
 
-  const formatChunk = (c: ContextPreservingChunk) =>
-    `--- [${c.contextHeader}] ---\n${c.content}`;
+  const formatChunk = (c: ContextPreservingChunk) => `--- [${c.contextHeader}] ---\n${c.content}`;
 
   const totalChars = workingChunks.reduce((sum, c) => sum + c.content.length + 80, 0);
 
@@ -1491,10 +1454,7 @@ export function planExamGenerationBatches(params: {
   );
 
   // Partition workingChunks into `desiredBatches` contiguous groups balanced by character length
-  const groups: ContextPreservingChunk[][] = Array.from(
-    { length: desiredBatches },
-    () => [],
-  );
+  const groups: ContextPreservingChunk[][] = Array.from({ length: desiredBatches }, () => []);
   const targetPerGroup = totalChars / desiredBatches;
   let gIdx = 0;
   let gChars = 0;
@@ -1507,8 +1467,7 @@ export function planExamGenerationBatches(params: {
     if (
       gIdx < desiredBatches - 1 &&
       groups[gIdx]!.length > 0 &&
-      (gChars + ch.content.length > targetPerGroup * 1.15 ||
-        remainingChunks <= remainingGroups - 1)
+      (gChars + ch.content.length > targetPerGroup * 1.15 || remainingChunks <= remainingGroups - 1)
     ) {
       gIdx++;
       gChars = 0;
@@ -1523,10 +1482,7 @@ export function planExamGenerationBatches(params: {
   // Allocate question counts across groups proportionally, guaranteeing sum === requestedQuestionCount
   const totalWords = Math.max(
     1,
-    nonEmptyGroups.reduce(
-      (s, g) => s + g.reduce((gs, c) => gs + c.wordCount, 0),
-      0,
-    ),
+    nonEmptyGroups.reduce((s, g) => s + g.reduce((gs, c) => gs + c.wordCount, 0), 0),
   );
 
   const allocations = nonEmptyGroups.map(() => 1);
@@ -1541,9 +1497,7 @@ export function planExamGenerationBatches(params: {
     for (let i = 0; i < groupCount; i++) {
       allocations[i] = (allocations[i] ?? 1) + (floored[i] ?? 0);
     }
-    let leftover =
-      params.requestedQuestionCount -
-      allocations.reduce((s, n) => s + n, 0);
+    let leftover = params.requestedQuestionCount - allocations.reduce((s, n) => s + n, 0);
     const remainders = rawExtras
       .map((x, idx) => ({ idx, rem: x - (floored[idx] ?? 0) }))
       .sort((a, b) => b.rem - a.rem);
@@ -1592,10 +1546,7 @@ function selectEvenlyWithinBudget(
     }
   }
 
-  const perChunkMax = Math.max(
-    900,
-    Math.floor((budgetChars - chosen.length * 90) / chosen.length),
-  );
+  const perChunkMax = Math.max(900, Math.floor((budgetChars - chosen.length * 90) / chosen.length));
   return chosen.map((c) =>
     c.content.length <= perChunkMax
       ? c
@@ -1629,11 +1580,7 @@ export function verifyAndSanitizeSourceReference(params: {
   const anyPptx = docs.some((d) => d.hasGenuineSlideNumbers);
 
   // Score every real unit across the selected documents by lexical overlap with excerpt + question + answer
-  const probeText = [
-    params.rawSourceExcerpt ?? "",
-    params.questionPrompt,
-    params.correctAnswerText,
-  ]
+  const probeText = [params.rawSourceExcerpt ?? "", params.questionPrompt, params.correctAnswerText]
     .join(" ")
     .toLowerCase();
 
@@ -1670,10 +1617,7 @@ export function verifyAndSanitizeSourceReference(params: {
     score: number;
   } | null = null;
 
-  const rawExcerptNorm = (params.rawSourceExcerpt ?? "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toLowerCase();
+  const rawExcerptNorm = (params.rawSourceExcerpt ?? "").replace(/\s+/g, " ").trim().toLowerCase();
 
   for (const doc of docs) {
     for (const unit of doc.units) {
@@ -1740,9 +1684,7 @@ export function verifyAndSanitizeSourceReference(params: {
     // Replace any out-of-range page number in cleanedRef with the verified page number
     cleanedRef = cleanedRef.replace(/\bpage\s+(\d+)\b/gi, (full, numStr) => {
       const n = Number(numStr);
-      return matchedDoc.validUnitNumbers.includes(n)
-        ? full
-        : `Page ${verifiedPageNumber}`;
+      return matchedDoc.validUnitNumbers.includes(n) ? full : `Page ${verifiedPageNumber}`;
     });
   }
 

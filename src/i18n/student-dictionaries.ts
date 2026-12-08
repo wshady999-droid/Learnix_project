@@ -828,8 +828,7 @@ const de: StudentDictionary = {
     tabEnrolled: "Meine eingeschriebenen Kurse",
     tabCatalog: "Verfügbare veröffentlichte Kurse",
     tabFavorites: "Gespeicherte Lieblingslektionen",
-    searchCourseContentPlaceholder:
-      "Lektionen, Kapitel oder Kurscodes durchsuchen…",
+    searchCourseContentPlaceholder: "Lektionen, Kapitel oder Kurscodes durchsuchen…",
     chaptersCountLabel: "Kapitel",
     lessonsCountLabel: "Lektionen",
     progressLabel: "Kursabschluss",
@@ -849,8 +848,7 @@ const de: StudentDictionary = {
     completedBadge: "Lektion abgeschlossen",
     saveResumePositionButton: "Video-Fortsetzungsposition speichern",
     positionSavedToast: "Wiederholungszeitstempel und Studienzeit gespeichert.",
-    lessonCompletedToast:
-      "Lektion als abgeschlossen markiert und Kursfortschritt aktualisiert!",
+    lessonCompletedToast: "Lektion als abgeschlossen markiert und Kursfortschritt aktualisiert!",
     previousLesson: "Vorherige Lektion",
     nextLesson: "Nächste Lektion",
     tabOverviewMaterials: "Lektionsinhalte & Downloads",
@@ -1066,8 +1064,7 @@ const it: StudentDictionary = {
     studyHours: "Ore Totali di Studio",
     unreadNotifications: "Avvisi Non Letti",
     enrolledCoursesSectionTitle: "I Tuoi Corsi Attivi",
-    enrolledCoursesSectionDescription:
-      "Riprendi da dove eri rimasto nei tuoi corsi iscritti.",
+    enrolledCoursesSectionDescription: "Riprendi da dove eri rimasto nei tuoi corsi iscritti.",
     upcomingExamsTitle: "Esami Imminenti",
     upcomingAssignmentsTitle: "Compiti Imminenti",
     recentGradesTitle: "Voti Pubblicati Recenti",
@@ -1394,7 +1391,8 @@ const fr: StudentDictionary = {
     noteSavedToast: "Note personnelle enregistrée.",
     noteDeletedToast: "Note supprimée.",
     practiceQuizHeading: "Quiz de Compréhension et de Pratique Après la Leçon",
-    practiceQuizDescription: "Révisez les exercices d'auto-vérification interactifs pour cette leçon.",
+    practiceQuizDescription:
+      "Révisez les exercices d'auto-vérification interactifs pour cette leçon.",
     videoLoadingText: "Chargement de la vidéo…",
     videoErrorTitle: "Cette vidéo ne peut pas être lue",
     videoErrorBody:

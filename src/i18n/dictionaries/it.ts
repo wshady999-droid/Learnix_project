@@ -170,7 +170,8 @@ export const it: Dictionary = {
     subtitle:
       "I corsi e le categorie vengono caricati dinamicamente dal database Learnix man mano che i docenti pubblicano i programmi approvati.",
     allCategoriesTab: "Tutte le categorie",
-    categoriesHint: "Sincronizzazione database in tempo reale — nessun corso fittizio o dato simulato.",
+    categoriesHint:
+      "Sincronizzazione database in tempo reale — nessun corso fittizio o dato simulato.",
     emptyTitle: "Nessun corso pubblicato ë ancora disponibile nel catalogo",
     emptyDescription:
       "Learnix non mostra mai corsi inventati o numeri di iscritti simulati. Non appena i docenti pubblicheranno i corsi dal database backend, le categorie e le schede appariranno qui automaticamente.",
@@ -219,7 +220,8 @@ export const it: Dictionary = {
         "2. Relazione formale: Dimezzare ripetutamente N elementi richiede log₂(N) passaggi, portando la complessità da O(N) a O(log N).",
       aiResponsePoint3:
         "3. Verifica di comprensione: Se un dataset cresce da 1.024 a 1.048.576 elementi, quanti confronti aggiuntivi servono nell'albero?",
-      footerNote: "Protezioni pedagogiche attive · Incoraggia il ragionamento prima della soluzione",
+      footerNote:
+        "Protezioni pedagogiche attive · Incoraggia il ragionamento prima della soluzione",
     },
   },
   whyChoose: {
@@ -277,13 +279,17 @@ export const it: Dictionary = {
     placeholderNotice:
       "Configurazione del proprietario in attesa: Sostituire i segnaposto seguenti con i recapiti ufficiali dell'organizzazione.",
     emailLabel: "Email di supporto",
-    emailPlaceholderValue: "[Segnaposto — Email ufficiale di supporto non ancora fornita dal proprietario]",
+    emailPlaceholderValue:
+      "[Segnaposto — Email ufficiale di supporto non ancora fornita dal proprietario]",
     phoneLabel: "Telefono / Segreteria",
-    phonePlaceholderValue: "[Segnaposto — Numero di telefono ufficiale non ancora fornito dal proprietario]",
+    phonePlaceholderValue:
+      "[Segnaposto — Numero di telefono ufficiale non ancora fornito dal proprietario]",
     addressLabel: "Sede centrale",
-    addressPlaceholderValue: "[Segnaposto — Indirizzo fisico ufficiale non ancora fornito dal proprietario]",
+    addressPlaceholderValue:
+      "[Segnaposto — Indirizzo fisico ufficiale non ancora fornito dal proprietario]",
     hoursLabel: "Orari di supporto",
-    hoursPlaceholderValue: "[Segnaposto — Orari ufficiali di supporto non ancora forniti dal proprietario]",
+    hoursPlaceholderValue:
+      "[Segnaposto — Orari ufficiali di supporto non ancora forniti dal proprietario]",
     form: {
       fullNameLabel: "Nome e cognome",
       fullNamePlaceholder: "Inserisci il tuo nome completo",
@@ -420,13 +426,15 @@ export const it: Dictionary = {
     participantsTitle: "Partecipanti",
     noParticipants: "Nessun partecipante",
     emptyLiveTitle: "Nessun meeting live al momento",
-    emptyLiveDescription: "Al momento non ci sono meeting disponibili a cui partecipare. Quando un insegnante avvia un nuovo meeting, apparirà qui automaticamente.",
+    emptyLiveDescription:
+      "Al momento non ci sono meeting disponibili a cui partecipare. Quando un insegnante avvia un nuovo meeting, apparirà qui automaticamente.",
   },
   notifications: {
     pageTitle: "Notifiche | Learnix",
     pageDescription: "Notifiche accademiche in tempo reale e preferenze di avviso.",
     sectionTitle: "Cronologia Notifiche",
-    sectionDescription: "Le notifiche rimangono nella tua cronologia finché non le elimini esplicitamente.",
+    sectionDescription:
+      "Le notifiche rimangono nella tua cronologia finché non le elimini esplicitamente.",
     emptyCaughtUp: "Sei aggiornato!",
     emptyNone: "Nessuna notifica ancora",
     emptyDescription: "Nuovi compiti, verifiche, voti e messaggi appariranno qui in tempo reale.",
@@ -459,15 +467,18 @@ export const it: Dictionary = {
     installButton: "Installa Learnix",
     installing: "Installazione…",
     installPromptTitle: "Installa Learnix",
-    installPromptDescription: "Aggiungi Learnix alla schermata principale per un accesso rapido e un'esperienza da app nativa.",
-    installPromptDescriptionIOS: "Per installare Learnix, tocca il pulsante Condividi e seleziona \"Aggiungi a Home Screen\".",
+    installPromptDescription:
+      "Aggiungi Learnix alla schermata principale per un accesso rapido e un'esperienza da app nativa.",
+    installPromptDescriptionIOS:
+      'Per installare Learnix, tocca il pulsante Condividi e seleziona "Aggiungi a Home Screen".',
     alreadyInstalled: "Learnix è già installato",
     installFailed: "Installazione non riuscita. Riprova.",
     installDismissed: "Installazione annullata",
     notSupported: "Installazione non supportata su questo browser",
     installUnavailable: "Installa quando disponibile",
     offlineTitle: "Sei offline",
-    offlineDescription: "Alcune funzionalità potrebbero non essere disponibili. I tuoi progressi si sincronizzeranno quando tornerai online.",
+    offlineDescription:
+      "Alcune funzionalità potrebbero non essere disponibili. I tuoi progressi si sincronizzeranno quando tornerai online.",
     updateAvailable: "È disponibile una nuova versione di Learnix",
     updateButton: "Aggiorna la pagina per aggiornare",
   },

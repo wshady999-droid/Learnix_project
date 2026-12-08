@@ -51,10 +51,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { getTeacherDictionary } from "@/i18n/teacher-dictionaries";
-import {
-  downloadExcelCsv,
-  exportPrintablePdfReport,
-} from "@/lib/admin/export-and-import";
+import { downloadExcelCsv, exportPrintablePdfReport } from "@/lib/admin/export-and-import";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import type { TableRow as DbTableRow } from "@/services/db/utils";
@@ -78,24 +75,18 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
   const t = getTeacherDictionary(locale);
   const [isPending, startTransition] = useTransition();
 
-  const [activeTab, setActiveTab] = useState<
-    "assignments" | "attempts" | "essays" | "violations"
-  >("assignments");
-  const [selectedAttemptId, setSelectedAttemptId] = useState<string | null>(
-    null,
+  const [activeTab, setActiveTab] = useState<"assignments" | "attempts" | "essays" | "violations">(
+    "assignments",
   );
+  const [selectedAttemptId, setSelectedAttemptId] = useState<string | null>(null);
   const [selectedAssignmentId, setSelectedAssignmentId] = useState<string>(
     data.assignments[0]?.id ?? "",
   );
 
   // Assignment authoring modal state
   const [assignmentModalOpen, setAssignmentModalOpen] = useState(false);
-  const [editingAssignmentId, setEditingAssignmentId] = useState<
-    string | undefined
-  >(undefined);
-  const [assignCourseId, setAssignCourseId] = useState<string>(
-    data.courses[0]?.id ?? "",
-  );
+  const [editingAssignmentId, setEditingAssignmentId] = useState<string | undefined>(undefined);
+  const [assignCourseId, setAssignCourseId] = useState<string>(data.courses[0]?.id ?? "");
   const [assignTitle, setAssignTitle] = useState("");
   const [assignDescription, setAssignDescription] = useState("");
   const [assignInstructions, setAssignInstructions] = useState("");
@@ -156,36 +147,24 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
     [data.studentAnswers, selectedAttemptId],
   );
 
-  const activeAssignmentId =
-    selectedAssignmentId || data.assignments[0]?.id || "";
+  const activeAssignmentId = selectedAssignmentId || data.assignments[0]?.id || "";
   const activeAssignment = useMemo(
     () => data.assignments.find((a) => a.id === activeAssignmentId) ?? null,
     [data.assignments, activeAssignmentId],
   );
 
   const activeAssignmentSubmissions = useMemo(
-    () =>
-      data.assignmentSubmissions.filter(
-        (s) => s.assignment_id === activeAssignmentId,
-      ),
+    () => data.assignmentSubmissions.filter((s) => s.assignment_id === activeAssignmentId),
     [data.assignmentSubmissions, activeAssignmentId],
   );
 
   const nonSubmittedStudents = useMemo(() => {
     if (!activeAssignment) return [];
-    const submittedIds = new Set(
-      activeAssignmentSubmissions.map((s) => s.student_id),
-    );
+    const submittedIds = new Set(activeAssignmentSubmissions.map((s) => s.student_id));
     return data.courseEnrollments.filter(
-      (enr) =>
-        enr.courseId === activeAssignment.course_id &&
-        !submittedIds.has(enr.studentId),
+      (enr) => enr.courseId === activeAssignment.course_id && !submittedIds.has(enr.studentId),
     );
-  }, [
-    activeAssignment,
-    activeAssignmentSubmissions,
-    data.courseEnrollments,
-  ]);
+  }, [activeAssignment, activeAssignmentSubmissions, data.courseEnrollments]);
 
   function openNewAssignmentModal() {
     if (data.courses.length === 0) {
@@ -199,9 +178,7 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
     setAssignInstructions(
       "Write your solution clearly or attach your completed file before the deadline.",
     );
-    setAssignRubric(
-      "Accuracy (40%), Completeness (30%), Clarity & Structure (30%).",
-    );
+    setAssignRubric("Accuracy (40%), Completeness (30%), Clarity & Structure (30%).");
     setAssignMaxPoints("100");
     setAssignDueAt("");
     setAssignAllowLate(true);
@@ -230,9 +207,7 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
     setAssignmentModalOpen(true);
   }
 
-  async function handleUploadAssignmentPromptFile(
-    e: React.ChangeEvent<HTMLInputElement>,
-  ) {
+  async function handleUploadAssignmentPromptFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file || !assignCourseId) return;
 
@@ -289,9 +264,7 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
       }
 
       toast.success(
-        publishNow
-          ? "Assignment published to students."
-          : "Assignment saved as draft.",
+        publishNow ? "Assignment published to students." : "Assignment saved as draft.",
       );
       setAssignmentModalOpen(false);
       setSelectedAssignmentId(res.data.id);
@@ -317,10 +290,7 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
     });
   }
 
-  async function handleDownloadAssignmentFile(
-    storagePath: string,
-    courseId: string,
-  ) {
+  async function handleDownloadAssignmentFile(storagePath: string, courseId: string) {
     const res = await teacherGetAssignmentFileSignedUrlAction({
       storagePath,
       courseId,
@@ -392,25 +362,17 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
         toast.error(json.error ?? "AI essay suggestion failed.");
         return;
       }
-      toast.success(
-        `AI suggested ${json.data?.suggestedPoints} marks. Review and approve below.`,
-      );
+      toast.success(`AI suggested ${json.data?.suggestedPoints} marks. Review and approve below.`);
       router.refresh();
     } finally {
       setAiGradingId(null);
     }
   }
 
-  function openEssayGradeDialog(
-    ans: TeacherGradingData["studentAnswers"][number],
-  ) {
+  function openEssayGradeDialog(ans: TeacherGradingData["studentAnswers"][number]) {
     setGradingAnswer(ans);
-    setEssayPoints(
-      String(ans.points_awarded ?? ans.ai_suggested_points ?? ans.maxPoints),
-    );
-    setEssayFeedback(
-      ans.teacher_feedback ?? ans.ai_suggested_feedback ?? "",
-    );
+    setEssayPoints(String(ans.points_awarded ?? ans.ai_suggested_points ?? ans.maxPoints));
+    setEssayFeedback(ans.teacher_feedback ?? ans.ai_suggested_feedback ?? "");
   }
 
   function handleSaveEssayGrade(useAiSuggestion = false, publishResult = true) {
@@ -457,26 +419,13 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
     });
   }
 
-  function openAssignmentGradeDialog(
-    sub: TeacherGradingData["assignmentSubmissions"][number],
-  ) {
+  function openAssignmentGradeDialog(sub: TeacherGradingData["assignmentSubmissions"][number]) {
     setGradingSubmission(sub);
-    const latestAi =
-      liveAiSuggestion?.submissionId === sub.id ? liveAiSuggestion : null;
+    const latestAi = liveAiSuggestion?.submissionId === sub.id ? liveAiSuggestion : null;
     setAssignmentPoints(
-      String(
-        sub.grade_points ??
-          latestAi?.points ??
-          sub.aiSuggestedGrade ??
-          sub.maxPoints,
-      ),
+      String(sub.grade_points ?? latestAi?.points ?? sub.aiSuggestedGrade ?? sub.maxPoints),
     );
-    setAssignmentFeedback(
-      sub.feedback ??
-        latestAi?.feedback ??
-        sub.aiSuggestedFeedback ??
-        "",
-    );
+    setAssignmentFeedback(sub.feedback ?? latestAi?.feedback ?? sub.aiSuggestedFeedback ?? "");
   }
 
   function handleSaveAssignmentGrade(publishGrade: boolean) {
@@ -505,15 +454,7 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
   function handleExportCsv() {
     downloadExcelCsv(
       "learnix-teacher-grading-results.csv",
-      [
-        "Student",
-        "Email",
-        "Course",
-        "Assessment",
-        "Status",
-        "Score (%)",
-        "Passed",
-      ],
+      ["Student", "Email", "Course", "Assessment", "Status", "Score (%)", "Passed"],
       data.attempts.map((att) => [
         att.studentName,
         att.studentEmail,
@@ -549,7 +490,8 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
             Assignments & Grading Workspace
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Create assignments, run AI rubric evaluations, approve & publish student grades, and review quiz attempts.
+            Create assignments, run AI rubric evaluations, approve & publish student grades, and
+            review quiz attempts.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -608,11 +550,7 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
               title="No Assignments Created Yet"
               description="Create your first course assignment with instructions, rubric, attachments, and AI-assisted grading."
               actions={
-                <Button
-                  variant="gold"
-                  size="sm"
-                  onClick={openNewAssignmentModal}
-                >
+                <Button variant="gold" size="sm" onClick={openNewAssignmentModal}>
                   <Plus className="size-4" />
                   <span>New Assignment</span>
                 </Button>
@@ -623,9 +561,7 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
               {/* Assignment Cards Selector */}
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {data.assignments.map((item) => {
-                  const course = data.courses.find(
-                    (c) => c.id === item.course_id,
-                  );
+                  const course = data.courses.find((c) => c.id === item.course_id);
                   const subCount = data.assignmentSubmissions.filter(
                     (s) => s.assignment_id === item.id,
                   ).length;
@@ -650,15 +586,11 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
                           <Badge variant="outline" className="font-mono text-xs">
                             {course?.code ?? "COURSE"}
                           </Badge>
-                          <Badge
-                            variant={item.is_published ? "gold" : "outline"}
-                          >
+                          <Badge variant={item.is_published ? "gold" : "outline"}>
                             {item.is_published ? "Published" : "Draft"}
                           </Badge>
                         </div>
-                        <CardTitle className="mt-1.5 text-base">
-                          {item.title}
-                        </CardTitle>
+                        <CardTitle className="mt-1.5 text-base">{item.title}</CardTitle>
                         <CardDescription className="line-clamp-2 text-xs">
                           {item.description}
                         </CardDescription>
@@ -672,8 +604,7 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
                         </div>
                         {item.due_at && (
                           <p className="font-mono text-[11px]">
-                            Deadline:{" "}
-                            {item.due_at.slice(0, 16).replace("T", " ")}
+                            Deadline: {item.due_at.slice(0, 16).replace("T", " ")}
                           </p>
                         )}
                       </CardContent>
@@ -721,7 +652,8 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
                       </CardTitle>
                       <CardDescription>
                         {activeAssignmentSubmissions.length} submitted •{" "}
-                        {nonSubmittedStudents.length} not yet submitted • AI grades require teacher approval before publishing.
+                        {nonSubmittedStudents.length} not yet submitted • AI grades require teacher
+                        approval before publishing.
                       </CardDescription>
                     </div>
                     {activeAssignment.attachment_storage_path && (
@@ -737,8 +669,7 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
                       >
                         <Download className="size-3.5" />
                         <span>
-                          Prompt Attachment (
-                          {activeAssignment.attachment_file_name || "Download"})
+                          Prompt Attachment ({activeAssignment.attachment_file_name || "Download"})
                         </span>
                       </Button>
                     )}
@@ -748,8 +679,7 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
                     {/* Submitted Students Table */}
                     <div className="space-y-2">
                       <h4 className="text-xs font-semibold tracking-wide text-foreground uppercase">
-                        Students Who Submitted (
-                        {activeAssignmentSubmissions.length})
+                        Students Who Submitted ({activeAssignmentSubmissions.length})
                       </h4>
                       {activeAssignmentSubmissions.length === 0 ? (
                         <p className="rounded-lg border border-border/60 p-4 text-xs text-muted-foreground">
@@ -764,9 +694,7 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
                               <TableHead>Files / Content</TableHead>
                               <TableHead>AI Suggested</TableHead>
                               <TableHead>Official Grade</TableHead>
-                              <TableHead className="text-right">
-                                Actions
-                              </TableHead>
+                              <TableHead className="text-right">Actions</TableHead>
                             </TableRow>
                           </TableHeader>
                           <TableBody>
@@ -788,9 +716,7 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
                                   </TableCell>
                                   <TableCell className="text-xs">
                                     <p className="font-mono text-muted-foreground">
-                                      {sub.submitted_at
-                                        .slice(0, 16)
-                                        .replace("T", " ")}
+                                      {sub.submitted_at.slice(0, 16).replace("T", " ")}
                                     </p>
                                     <Badge
                                       variant={
@@ -809,8 +735,7 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
                                     <div className="space-y-1">
                                       {sub.submission_text && (
                                         <span className="block text-muted-foreground">
-                                          Written text (
-                                          {sub.submission_text.length} chars)
+                                          Written text ({sub.submission_text.length} chars)
                                         </span>
                                       )}
                                       {sub.attachment_storage_path && (
@@ -826,8 +751,7 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
                                         >
                                           <Download className="size-3.5" />
                                           <span className="max-w-[140px] truncate">
-                                            {sub.attachment_file_name ||
-                                              "Download File"}
+                                            {sub.attachment_file_name || "Download File"}
                                           </span>
                                         </Button>
                                       )}
@@ -840,22 +764,16 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
                                         {aiSug} / {sub.maxPoints}
                                       </Badge>
                                     ) : (
-                                      <span className="text-muted-foreground">
-                                        Not run
-                                      </span>
+                                      <span className="text-muted-foreground">Not run</span>
                                     )}
                                   </TableCell>
                                   <TableCell className="font-mono text-xs">
-                                    {sub.gradePublished &&
-                                    sub.grade_points !== null ? (
+                                    {sub.gradePublished && sub.grade_points !== null ? (
                                       <Badge variant="gold">
-                                        {Number(sub.grade_points)} /{" "}
-                                        {sub.maxPoints} (Published)
+                                        {Number(sub.grade_points)} / {sub.maxPoints} (Published)
                                       </Badge>
                                     ) : (
-                                      <Badge variant="outline">
-                                        Unpublished
-                                      </Badge>
+                                      <Badge variant="outline">Unpublished</Badge>
                                     )}
                                   </TableCell>
                                   <TableCell className="text-right">
@@ -864,9 +782,7 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
                                         variant="outline"
                                         size="sm"
                                         disabled={aiGradingSubId === sub.id}
-                                        onClick={() =>
-                                          void handleRunAiAssignmentGrading(sub)
-                                        }
+                                        onClick={() => void handleRunAiAssignmentGrading(sub)}
                                       >
                                         {aiGradingSubId === sub.id ? (
                                           <Loader2 className="size-3.5 animate-spin" />
@@ -878,9 +794,7 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
                                       <Button
                                         variant="gold"
                                         size="sm"
-                                        onClick={() =>
-                                          openAssignmentGradeDialog(sub)
-                                        }
+                                        onClick={() => openAssignmentGradeDialog(sub)}
                                       >
                                         Review & Grade
                                       </Button>
@@ -897,8 +811,7 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
                     {/* Students Who Did Not Submit */}
                     <div className="space-y-2 border-t border-border/60 pt-4">
                       <h4 className="text-xs font-semibold tracking-wide text-foreground uppercase">
-                        Students Who Have Not Submitted (
-                        {nonSubmittedStudents.length})
+                        Students Who Have Not Submitted ({nonSubmittedStudents.length})
                       </h4>
                       {nonSubmittedStudents.length === 0 ? (
                         <p className="text-xs text-muted-foreground">
@@ -959,9 +872,7 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
                     <TableHead>{t.grading.statusLabel}</TableHead>
                     <TableHead>{t.grading.scorePercentLabel}</TableHead>
                     <TableHead>{t.grading.publishedLabel}</TableHead>
-                    <TableHead className="text-right">
-                      {t.common.actions}
-                    </TableHead>
+                    <TableHead className="text-right">{t.common.actions}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -970,20 +881,14 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
                     return (
                       <TableRow key={att.id}>
                         <TableCell>
-                          <p className="font-semibold text-foreground">
-                            {att.studentName}
-                          </p>
+                          <p className="font-semibold text-foreground">{att.studentName}</p>
                           <p className="font-mono text-xs text-muted-foreground">
                             {att.studentEmail}
                           </p>
                         </TableCell>
                         <TableCell>
-                          <p className="font-medium text-foreground">
-                            {att.examTitle}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {att.courseTitle}
-                          </p>
+                          <p className="font-medium text-foreground">{att.examTitle}</p>
+                          <p className="text-xs text-muted-foreground">{att.courseTitle}</p>
                         </TableCell>
                         <TableCell>
                           <Badge variant="outline">{att.status}</Badge>
@@ -993,11 +898,7 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
                         </TableCell>
                         <TableCell>
                           {resultRow ? (
-                            <Badge
-                              variant={
-                                resultRow.is_published ? "gold" : "outline"
-                              }
-                            >
+                            <Badge variant={resultRow.is_published ? "gold" : "outline"}>
                               {resultRow.is_published ? "Published" : "Hidden"}
                             </Badge>
                           ) : (
@@ -1016,16 +917,11 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
                             </Button>
                             {resultRow && (
                               <Button
-                                variant={
-                                  resultRow.is_published ? "ghost" : "gold"
-                                }
+                                variant={resultRow.is_published ? "ghost" : "gold"}
                                 size="sm"
                                 disabled={isPending}
                                 onClick={() =>
-                                  handleTogglePublishResult(
-                                    resultRow.id,
-                                    !resultRow.is_published,
-                                  )
+                                  handleTogglePublishResult(resultRow.id, !resultRow.is_published)
                                 }
                               >
                                 {resultRow.is_published
@@ -1049,11 +945,10 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
       {activeTab === "essays" && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">
-              {t.grading.tabEssayAiReview}
-            </CardTitle>
+            <CardTitle className="text-base">{t.grading.tabEssayAiReview}</CardTitle>
             <CardDescription>
-              Review written quiz answers, inspect AI grading suggestions, and approve or modify scores before publishing.
+              Review written quiz answers, inspect AI grading suggestions, and approve or modify
+              scores before publishing.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -1074,40 +969,31 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
                       <p className="font-semibold text-foreground">
                         {ans.studentName} • {ans.examTitle}
                       </p>
-                      <p className="mt-1 text-muted-foreground">
-                        Prompt: {ans.questionPrompt}
-                      </p>
+                      <p className="mt-1 text-muted-foreground">Prompt: {ans.questionPrompt}</p>
                     </div>
                     <Badge variant="outline">
-                      Awarded: {Number(ans.points_awarded ?? 0)} /{" "}
-                      {ans.maxPoints} pts
+                      Awarded: {Number(ans.points_awarded ?? 0)} / {ans.maxPoints} pts
                     </Badge>
                   </div>
 
                   <div className="mt-3 rounded-lg border border-border/70 bg-background/80 p-3">
-                    <p className="font-medium text-foreground">
-                      Student Answer:
-                    </p>
+                    <p className="font-medium text-foreground">Student Answer:</p>
                     <p className="mt-1 whitespace-pre-wrap text-muted-foreground">
                       {ans.answer_text || "No text response submitted."}
                     </p>
                   </div>
 
-                  {(ans.ai_suggested_points !== null ||
-                    ans.ai_suggested_feedback) && (
+                  {(ans.ai_suggested_points !== null || ans.ai_suggested_feedback) && (
                     <div className="mt-3 rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3">
                       <div className="flex items-center justify-between">
                         <span className="flex items-center gap-1.5 font-semibold text-foreground">
                           <Sparkles className="size-3.5 text-emerald-500" />
-                          {t.grading.aiSuggestedPointsLabel}:{" "}
-                          {Number(ans.ai_suggested_points ?? 0)} /{" "}
-                          {ans.maxPoints}
+                          {t.grading.aiSuggestedPointsLabel}: {Number(ans.ai_suggested_points ?? 0)}{" "}
+                          / {ans.maxPoints}
                         </span>
                       </div>
                       {ans.ai_suggested_feedback && (
-                        <p className="mt-1 text-muted-foreground">
-                          {ans.ai_suggested_feedback}
-                        </p>
+                        <p className="mt-1 text-muted-foreground">{ans.ai_suggested_feedback}</p>
                       )}
                     </div>
                   )}
@@ -1120,17 +1006,9 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
                       onClick={() => void handleRunAiEssaySuggestion(ans.id)}
                     >
                       <Sparkles className="size-3.5 text-emerald-500" />
-                      <span>
-                        {aiGradingId === ans.id
-                          ? "Evaluating..."
-                          : "Run AI Grading"}
-                      </span>
+                      <span>{aiGradingId === ans.id ? "Evaluating..." : "Run AI Grading"}</span>
                     </Button>
-                    <Button
-                      variant="gold"
-                      size="sm"
-                      onClick={() => openEssayGradeDialog(ans)}
-                    >
+                    <Button variant="gold" size="sm" onClick={() => openEssayGradeDialog(ans)}>
                       <CheckCircle2 className="size-3.5" />
                       <span>Approve / Edit Grade</span>
                     </Button>
@@ -1146,11 +1024,11 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
       {activeTab === "violations" && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">
-              Quiz Focus & Tab-Switch Integrity Log
-            </CardTitle>
+            <CardTitle className="text-base">Quiz Focus & Tab-Switch Integrity Log</CardTitle>
             <CardDescription>
-              Timestamped focus-loss and tab-switch logs recorded during timed quizzes to assist instructor review (browser telemetry is advisory and does not guarantee prevention of external assistance).
+              Timestamped focus-loss and tab-switch logs recorded during timed quizzes to assist
+              instructor review (browser telemetry is advisory and does not guarantee prevention of
+              external assistance).
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -1178,9 +1056,7 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
                         {v.studentName}
                       </TableCell>
                       <TableCell>{v.examTitle}</TableCell>
-                      <TableCell className="font-mono text-xs">
-                        {v.violation_type}
-                      </TableCell>
+                      <TableCell className="font-mono text-xs">{v.violation_type}</TableCell>
                       <TableCell>
                         <Badge
                           variant={
@@ -1213,7 +1089,8 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
               {editingAssignmentId ? "Edit Assignment" : "Create Assignment"}
             </DialogTitle>
             <DialogDescription>
-              Configure instructions, maximum marks, deadline, submission types, rubric, and attachments.
+              Configure instructions, maximum marks, deadline, submission types, rubric, and
+              attachments.
             </DialogDescription>
           </DialogHeader>
 
@@ -1341,10 +1218,7 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
           </div>
 
           <DialogFooter className="gap-2">
-            <Button
-              variant="outline"
-              onClick={() => setAssignmentModalOpen(false)}
-            >
+            <Button variant="outline" onClick={() => setAssignmentModalOpen(false)}>
               {t.common.cancel}
             </Button>
             <Button
@@ -1383,22 +1257,15 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
               </p>
             ) : (
               selectedAttemptAnswers.map((ans) => (
-                <div
-                  key={ans.id}
-                  className="rounded-lg border border-border/80 p-3"
-                >
+                <div key={ans.id} className="rounded-lg border border-border/80 p-3">
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-foreground">
-                      {ans.questionPrompt}
-                    </span>
+                    <span className="font-semibold text-foreground">{ans.questionPrompt}</span>
                     <Badge variant="outline">
                       {Number(ans.points_awarded ?? 0)} / {ans.maxPoints} pts
                     </Badge>
                   </div>
                   {ans.answer_text && (
-                    <p className="mt-1.5 text-muted-foreground">
-                      {ans.answer_text}
-                    </p>
+                    <p className="mt-1.5 text-muted-foreground">{ans.answer_text}</p>
                   )}
                   <div className="mt-2 flex justify-end">
                     <Button
@@ -1430,17 +1297,14 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
           <DialogHeader>
             <DialogTitle>{t.grading.saveEssayGradeButton}</DialogTitle>
             <DialogDescription>
-              {gradingAnswer?.studentName} • Max Marks:{" "}
-              {gradingAnswer?.maxPoints}
+              {gradingAnswer?.studentName} • Max Marks: {gradingAnswer?.maxPoints}
             </DialogDescription>
           </DialogHeader>
 
           {gradingAnswer && (
             <div className="space-y-4 py-2 text-xs">
               <div className="rounded-lg border border-border bg-muted/40 p-3">
-                <p className="font-semibold text-foreground">
-                  {gradingAnswer.questionPrompt}
-                </p>
+                <p className="font-semibold text-foreground">{gradingAnswer.questionPrompt}</p>
                 <p className="mt-1.5 whitespace-pre-wrap text-muted-foreground">
                   {gradingAnswer.answer_text || "Choice answer"}
                 </p>
@@ -1451,8 +1315,7 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
                   <div>
                     <p className="font-semibold text-foreground">
                       {t.grading.aiSuggestedPointsLabel}:{" "}
-                      {Number(gradingAnswer.ai_suggested_points)} /{" "}
-                      {gradingAnswer.maxPoints}
+                      {Number(gradingAnswer.ai_suggested_points)} / {gradingAnswer.maxPoints}
                     </p>
                     {gradingAnswer.ai_suggested_feedback && (
                       <p className="mt-0.5 text-muted-foreground">
@@ -1524,8 +1387,7 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
           <DialogHeader>
             <DialogTitle>Review & Grade Assignment Submission</DialogTitle>
             <DialogDescription>
-              {gradingSubmission?.studentName} •{" "}
-              {gradingSubmission?.assignmentTitle} (Max:{" "}
+              {gradingSubmission?.studentName} • {gradingSubmission?.assignmentTitle} (Max:{" "}
               {gradingSubmission?.maxPoints} pts)
             </DialogDescription>
           </DialogHeader>
@@ -1533,9 +1395,7 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
           {gradingSubmission && (
             <div className="space-y-4 py-2 text-xs">
               <div className="rounded-lg border border-border bg-muted/40 p-3">
-                <p className="font-semibold text-foreground">
-                  Student Written Submission
-                </p>
+                <p className="font-semibold text-foreground">Student Written Submission</p>
                 <p className="mt-1 max-h-48 overflow-y-auto whitespace-pre-wrap text-muted-foreground">
                   {gradingSubmission.submission_text ||
                     "No written text included (check attached file below)."}
@@ -1555,8 +1415,7 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
                       <Download className="size-3.5" />
                       <span>
                         Download Submitted File (
-                        {gradingSubmission.attachment_file_name || "Attachment"}
-                        )
+                        {gradingSubmission.attachment_file_name || "Attachment"})
                       </span>
                     </Button>
                   </div>
@@ -1574,9 +1433,7 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
                     variant="outline"
                     size="sm"
                     disabled={aiGradingSubId === gradingSubmission.id}
-                    onClick={() =>
-                      void handleRunAiAssignmentGrading(gradingSubmission)
-                    }
+                    onClick={() => void handleRunAiAssignmentGrading(gradingSubmission)}
                   >
                     {aiGradingSubId === gradingSubmission.id ? (
                       <Loader2 className="size-3.5 animate-spin" />
@@ -1608,9 +1465,7 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
                         : gradingSubmission.aiExplanation}
                     </p>
                     <p>
-                      <strong className="text-foreground">
-                        Suggested Feedback:{" "}
-                      </strong>
+                      <strong className="text-foreground">Suggested Feedback: </strong>
                       {liveAiSuggestion?.submissionId === gradingSubmission.id
                         ? liveAiSuggestion.feedback
                         : gradingSubmission.aiSuggestedFeedback}
@@ -1621,13 +1476,11 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
                       size="sm"
                       onClick={() => {
                         const pts =
-                          liveAiSuggestion?.submissionId ===
-                          gradingSubmission.id
+                          liveAiSuggestion?.submissionId === gradingSubmission.id
                             ? liveAiSuggestion.points
                             : (gradingSubmission.aiSuggestedGrade ?? 0);
                         const fb =
-                          liveAiSuggestion?.submissionId ===
-                          gradingSubmission.id
+                          liveAiSuggestion?.submissionId === gradingSubmission.id
                             ? liveAiSuggestion.feedback
                             : (gradingSubmission.aiSuggestedFeedback ?? "");
                         setAssignmentPoints(String(pts));
@@ -1641,9 +1494,7 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
               </div>
 
               <div className="space-y-1.5">
-                <Label>
-                  Official Marks (0 – {gradingSubmission.maxPoints})
-                </Label>
+                <Label>Official Marks (0 – {gradingSubmission.maxPoints})</Label>
                 <Input
                   type="number"
                   min={0}
@@ -1666,10 +1517,7 @@ export function TeacherGradingClient({ data }: TeacherGradingClientProps) {
           )}
 
           <DialogFooter className="gap-2">
-            <Button
-              variant="outline"
-              onClick={() => setGradingSubmission(null)}
-            >
+            <Button variant="outline" onClick={() => setGradingSubmission(null)}>
               {t.common.cancel}
             </Button>
             <Button

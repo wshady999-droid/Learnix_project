@@ -89,7 +89,9 @@ export async function upsertTeacherReview(params: {
   return { ok: true, data };
 }
 
-export async function listCourseReviews(courseId: string): Promise<ServiceResult<CourseReviewRow[]>> {
+export async function listCourseReviews(
+  courseId: string,
+): Promise<ServiceResult<CourseReviewRow[]>> {
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("course_reviews")

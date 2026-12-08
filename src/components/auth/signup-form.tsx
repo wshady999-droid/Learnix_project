@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -17,27 +17,41 @@ import {
 import { PasswordStrengthChecklist } from "@/components/auth/password-strength-checklist";
 import { useLocale } from "@/components/i18n/locale-provider";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getAuthDictionary } from "@/i18n/auth-dictionaries";
+import { COUNTRY_CALLING_CODES, DEFAULT_COUNTRY_ISO2 } from "@/lib/auth/countries";
 import {
-  COUNTRY_CALLING_CODES,
-  DEFAULT_COUNTRY_ISO2,
-} from "@/lib/auth/countries";
-import { evaluatePasswordStrength } from "@/lib/auth/validation";
+  evaluatePasswordStrength,
+  formatNationalPhoneInput,
+  validateInternationalPhone,
+  validateSignupEmail,
+  validateSignupFullName,
+} from "@/lib/auth/validation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { registerAccountAction } from "@/services/auth/actions";
 
 const ALLOWED_AVATAR_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif"];
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
+
+const PHONE_PLACEHOLDERS_BY_COUNTRY: Readonly<Record<string, string>> = {
+  EG: "010 1234 5678",
+  US: "(202) 555-0143",
+  CA: "(416) 555-0192",
+  GB: "07911 123456",
+  SA: "50 123 4567",
+  AE: "50 123 4567",
+  DE: "0151 23456789",
+  FR: "06 12 34 56 78",
+  IT: "320 123 4567",
+  QA: "3312 3456",
+  KW: "5001 2345",
+  JO: "07 9012 3456",
+  MA: "0612-345678",
+  TN: "20 123 456",
+};
 
 export function SignupForm() {
   const router = useRouter();
@@ -57,8 +71,36 @@ export function SignupForm() {
   const [qualifications, setQualifications] = useState("");
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
 
+  const [touched, setTouched] = useState<{
+    fullName: boolean;
+    email: boolean;
+    phone: boolean;
+  }>({
+    fullName: false,
+    email: false,
+    phone: false,
+  });
+
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const fullNameCheck = useMemo(
+    () => validateSignupFullName(fullName, authT.signup.validation),
+    [fullName, authT.signup.validation],
+  );
+
+  const emailCheck = useMemo(
+    () => validateSignupEmail(email, authT.signup.validation),
+    [email, authT.signup.validation],
+  );
+
+  const phoneCheck = useMemo(
+    () => validateInternationalPhone(phone, countryIso2, authT.signup.validation),
+    [phone, countryIso2, authT.signup.validation],
+  );
+
+  const phonePlaceholder =
+    PHONE_PLACEHOLDERS_BY_COUNTRY[countryIso2] ?? authT.signup.phonePlaceholder;
 
   function handleAvatarChange(event: React.ChangeEvent<HTMLInputElement>) {
     setErrorMessage(null);
@@ -108,15 +150,20 @@ export function SignupForm() {
     event.preventDefault();
     if (submitting) return;
     setErrorMessage(null);
+    setTouched({ fullName: true, email: true, phone: true });
 
-    if (fullName.trim().length < 2) {
-      setErrorMessage(authT.signup.validation.fullNameMin);
+    if (!fullNameCheck.ok) {
+      setErrorMessage(fullNameCheck.message);
       return;
     }
 
-    const cleanedPhone = phone.replace(/[\s()-]/g, "");
-    if (!/^\d{6,15}$/.test(cleanedPhone)) {
-      setErrorMessage(authT.signup.validation.phoneInvalid);
+    if (!emailCheck.ok) {
+      setErrorMessage(emailCheck.message);
+      return;
+    }
+
+    if (!phoneCheck.ok) {
+      setErrorMessage(phoneCheck.message);
       return;
     }
 
@@ -144,26 +191,28 @@ export function SignupForm() {
 
     setSubmitting(true);
 
-    const normalizedEmail = email.trim().toLowerCase();
+    // Trim normalized name and update display fields while preserving lowercase-verified email
+    setFullName(fullNameCheck.fullName);
+    setPhone(phoneCheck.formattedNational);
 
     const payload =
       accountType === "student"
         ? {
             accountType: "student" as const,
-            fullName: fullName.trim(),
-            email: normalizedEmail,
-            countryIso2,
-            phone: cleanedPhone,
+            fullName: fullNameCheck.fullName,
+            email: emailCheck.email,
+            countryIso2: phoneCheck.countryIso2,
+            phone: phone.trim(),
             password,
             confirmPassword,
             locale,
           }
         : {
             accountType: "teacher" as const,
-            fullName: fullName.trim(),
-            email: normalizedEmail,
-            countryIso2,
-            phone: cleanedPhone,
+            fullName: fullNameCheck.fullName,
+            email: emailCheck.email,
+            countryIso2: phoneCheck.countryIso2,
+            phone: phone.trim(),
             specialization: specialization.trim(),
             qualifications: qualifications.trim(),
             password,
@@ -197,17 +246,27 @@ export function SignupForm() {
     router.refresh();
   }
 
+  const showFullNameError =
+    (touched.fullName || fullName.length > 0) && !fullNameCheck.ok && fullName.length > 0
+      ? fullNameCheck.message
+      : touched.fullName && !fullNameCheck.ok
+        ? fullNameCheck.message
+        : null;
+
+  const showEmailError =
+    (/[A-Z]/.test(email) || touched.email) && !emailCheck.ok ? emailCheck.message : null;
+
+  const showPhoneError =
+    (touched.phone || phone.trim().startsWith("+")) && !phoneCheck.ok ? phoneCheck.message : null;
+
   return (
-    // تصغير الـ padding الداخلي لـ p-4
-    <Card className="relative rounded-[1.5rem] border border-emerald-500/30 bg-white/95 dark:bg-[#0a1f1d]/95 backdrop-blur-xl shadow-2xl p-4 sm:p-5 text-slate-900 dark:text-white transition-colors duration-300">
-      
+    <Card className="relative rounded-[1.5rem] border border-emerald-500/30 bg-white/95 p-4 text-slate-900 shadow-2xl backdrop-blur-xl transition-colors duration-300 sm:p-5 dark:bg-[#0a1f1d]/95 dark:text-white">
       <CardHeader className="space-y-1 pb-2">
         <CardTitle className="text-lg font-bold">{authT.signup.title}</CardTitle>
       </CardHeader>
 
       <CardContent className="space-y-2.5">
-        
-        <div className="grid grid-cols-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-[#0f172a]/50 p-1">
+        <div className="grid grid-cols-2 rounded-lg border border-slate-200 bg-slate-100 p-1 dark:border-slate-700 dark:bg-[#0f172a]/50">
           <button
             type="button"
             onClick={() => {
@@ -218,7 +277,7 @@ export function SignupForm() {
               "flex items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-medium transition-all",
               accountType === "student"
                 ? "bg-emerald-500 text-white shadow-sm"
-                : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200",
+                : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200",
             )}
           >
             <GraduationCap className="size-3.5" aria-hidden="true" />
@@ -234,7 +293,7 @@ export function SignupForm() {
               "flex items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-medium transition-all",
               accountType === "teacher"
                 ? "bg-emerald-500 text-white shadow-sm"
-                : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200",
+                : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200",
             )}
           >
             <BookOpen className="size-3.5" aria-hidden="true" />
@@ -245,7 +304,10 @@ export function SignupForm() {
         <form onSubmit={handleSubmit} className="space-y-2.5" noValidate>
           <div className="grid gap-2 sm:grid-cols-2">
             <div className="grid gap-1">
-              <Label htmlFor="signup-full-name" className="text-[11px] font-medium text-slate-700 dark:text-slate-200">
+              <Label
+                htmlFor="signup-full-name"
+                className="text-[11px] font-medium text-slate-700 dark:text-slate-200"
+              >
                 {authT.signup.fullNameLabel}
               </Label>
               <Input
@@ -253,15 +315,37 @@ export function SignupForm() {
                 name="fullName"
                 autoComplete="name"
                 value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
+                onChange={(e) => {
+                  setFullName(e.target.value);
+                  if (errorMessage) setErrorMessage(null);
+                }}
+                onBlur={() => {
+                  setTouched((prev) => ({ ...prev, fullName: true }));
+                  const normalized = fullName.trim().replace(/\s+/g, " ");
+                  if (normalized !== fullName) {
+                    setFullName(normalized);
+                  }
+                }}
+                aria-invalid={Boolean(showFullNameError)}
                 placeholder={authT.signup.fullNamePlaceholder}
                 required
-                className="rounded-lg border-slate-300 bg-slate-50 px-3 py-1.5 text-xs transition-all focus-visible:ring-2 focus-visible:ring-emerald-500 dark:border-slate-600/50 dark:bg-[#0f172a]/60 dark:text-white"
+                className={cn(
+                  "rounded-lg border-slate-300 bg-slate-50 px-3 py-1.5 text-xs transition-all focus-visible:ring-2 focus-visible:ring-emerald-500 dark:border-slate-600/50 dark:bg-[#0f172a]/60 dark:text-white",
+                  showFullNameError && "border-red-500/70 focus-visible:ring-red-500",
+                )}
               />
+              {showFullNameError ? (
+                <p className="text-[10px] font-medium text-red-600 dark:text-red-400">
+                  {showFullNameError}
+                </p>
+              ) : null}
             </div>
 
             <div className="grid gap-1">
-              <Label htmlFor="signup-email" className="text-[11px] font-medium text-slate-700 dark:text-slate-200">
+              <Label
+                htmlFor="signup-email"
+                className="text-[11px] font-medium text-slate-700 dark:text-slate-200"
+              >
                 {authT.signup.emailLabel}
               </Label>
               <Input
@@ -269,37 +353,70 @@ export function SignupForm() {
                 name="email"
                 type="email"
                 autoComplete="email"
+                autoCapitalize="none"
+                spellCheck={false}
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (errorMessage) setErrorMessage(null);
+                }}
+                onBlur={() => {
+                  setTouched((prev) => ({ ...prev, email: true }));
+                  const trimmed = email.trim();
+                  if (trimmed !== email) {
+                    setEmail(trimmed);
+                  }
+                }}
+                aria-invalid={Boolean(showEmailError)}
                 placeholder={authT.signup.emailPlaceholder}
                 required
-                className="rounded-lg border-slate-300 bg-slate-50 px-3 py-1.5 text-xs transition-all focus-visible:ring-2 focus-visible:ring-emerald-500 dark:border-slate-600/50 dark:bg-[#0f172a]/60 dark:text-white"
+                className={cn(
+                  "rounded-lg border-slate-300 bg-slate-50 px-3 py-1.5 text-xs transition-all focus-visible:ring-2 focus-visible:ring-emerald-500 dark:border-slate-600/50 dark:bg-[#0f172a]/60 dark:text-white",
+                  showEmailError && "border-red-500/70 focus-visible:ring-red-500",
+                )}
               />
+              {showEmailError ? (
+                <p className="text-[10px] font-medium text-red-600 dark:text-red-400">
+                  {showEmailError}
+                </p>
+              ) : null}
             </div>
           </div>
 
-          <div className="grid gap-2 sm:grid-cols-[8rem_1fr]">
+          <div className="grid gap-2 sm:grid-cols-[9.5rem_1fr]">
             <div className="grid gap-1">
-              <Label htmlFor="signup-country" className="text-[11px] font-medium text-slate-700 dark:text-slate-200">
+              <Label
+                htmlFor="signup-country"
+                className="text-[11px] font-medium text-slate-700 dark:text-slate-200"
+              >
                 {authT.signup.countryCodeLabel}
               </Label>
               <select
                 id="signup-country"
                 value={countryIso2}
-                onChange={(e) => setCountryIso2(e.target.value)}
+                onChange={(e) => {
+                  const nextCountry = e.target.value;
+                  setCountryIso2(nextCountry);
+                  if (phone.trim()) {
+                    setPhone(formatNationalPhoneInput(phone, nextCountry));
+                  }
+                  if (errorMessage) setErrorMessage(null);
+                }}
                 className="rounded-lg border border-slate-300 bg-slate-50 px-2 py-1.5 text-xs transition-all focus:ring-2 focus:ring-emerald-500 focus:outline-none dark:border-slate-600/50 dark:bg-[#0f172a]/60 dark:text-white"
               >
                 {COUNTRY_CALLING_CODES.map((c) => (
                   <option key={c.iso2} value={c.iso2}>
-                    {/* شيلنا c.flag من هنا */}
-                    {c.iso2} ({c.dialCode})
+                    {c.iso2} ({c.dialCode}) — {c.name}
                   </option>
                 ))}
               </select>
             </div>
 
             <div className="grid gap-1">
-              <Label htmlFor="signup-phone" className="text-[11px] font-medium text-slate-700 dark:text-slate-200">
+              <Label
+                htmlFor="signup-phone"
+                className="text-[11px] font-medium text-slate-700 dark:text-slate-200"
+              >
                 {authT.signup.phoneLabel}
               </Label>
               <Input
@@ -309,18 +426,44 @@ export function SignupForm() {
                 inputMode="tel"
                 autoComplete="tel-national"
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder={authT.signup.phonePlaceholder}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  const formatted =
+                    raw.trim().startsWith("+") || /[A-Za-z]/.test(raw)
+                      ? raw
+                      : formatNationalPhoneInput(raw, countryIso2);
+                  setPhone(formatted);
+                  if (errorMessage) setErrorMessage(null);
+                }}
+                onBlur={() => {
+                  setTouched((prev) => ({ ...prev, phone: true }));
+                  if (phoneCheck.ok) {
+                    setPhone(phoneCheck.formattedNational);
+                  }
+                }}
+                aria-invalid={Boolean(showPhoneError)}
+                placeholder={phonePlaceholder}
                 required
-                className="rounded-lg border-slate-300 bg-slate-50 px-3 py-1.5 text-xs transition-all focus-visible:ring-2 focus-visible:ring-emerald-500 dark:border-slate-600/50 dark:bg-[#0f172a]/60 dark:text-white"
+                className={cn(
+                  "rounded-lg border-slate-300 bg-slate-50 px-3 py-1.5 text-xs transition-all focus-visible:ring-2 focus-visible:ring-emerald-500 dark:border-slate-600/50 dark:bg-[#0f172a]/60 dark:text-white",
+                  showPhoneError && "border-red-500/70 focus-visible:ring-red-500",
+                )}
               />
+              {showPhoneError ? (
+                <p className="text-[10px] font-medium text-red-600 dark:text-red-400">
+                  {showPhoneError}
+                </p>
+              ) : null}
             </div>
           </div>
 
           {accountType === "teacher" ? (
             <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50/50 p-2 dark:border-slate-700 dark:bg-[#0f172a]/30">
               <div className="grid gap-1">
-                <Label htmlFor="signup-specialization" className="text-[11px] font-medium text-slate-700 dark:text-slate-200">
+                <Label
+                  htmlFor="signup-specialization"
+                  className="text-[11px] font-medium text-slate-700 dark:text-slate-200"
+                >
                   {authT.signup.specializationLabel}
                 </Label>
                 <Input
@@ -335,7 +478,10 @@ export function SignupForm() {
               </div>
 
               <div className="grid gap-1">
-                <Label htmlFor="signup-qualifications" className="text-[11px] font-medium text-slate-700 dark:text-slate-200">
+                <Label
+                  htmlFor="signup-qualifications"
+                  className="text-[11px] font-medium text-slate-700 dark:text-slate-200"
+                >
                   {authT.signup.qualificationsLabel}
                 </Label>
                 <Textarea
@@ -354,13 +500,14 @@ export function SignupForm() {
 
           <div className="grid gap-1">
             <div className="flex items-center justify-between">
-              <Label htmlFor="signup-avatar" className="flex items-center gap-1 text-[11px] font-medium text-slate-700 dark:text-slate-200">
+              <Label
+                htmlFor="signup-avatar"
+                className="flex items-center gap-1 text-[11px] font-medium text-slate-700 dark:text-slate-200"
+              >
                 <ImagePlus className="size-3 text-emerald-500" aria-hidden="true" />
                 <span>{authT.signup.avatarLabel}</span>
               </Label>
-              <span className="text-[9px] text-slate-400">
-                {authT.common.optionalTag}
-              </span>
+              <span className="text-[9px] text-slate-400">{authT.common.optionalTag}</span>
             </div>
             <Input
               id="signup-avatar"
@@ -369,12 +516,17 @@ export function SignupForm() {
               onChange={handleAvatarChange}
               className="rounded-lg border-slate-300 bg-slate-50 px-2 py-1 text-[10px] dark:border-slate-600/50 dark:bg-[#0f172a]/60 dark:text-white"
             />
-            <p className="text-[9px] text-slate-500 dark:text-slate-400">{authT.signup.avatarHelp}</p>
+            <p className="text-[9px] text-slate-500 dark:text-slate-400">
+              {authT.signup.avatarHelp}
+            </p>
           </div>
 
           <div className="grid gap-2 sm:grid-cols-2">
             <div className="grid gap-1">
-              <Label htmlFor="signup-password" className="text-[11px] font-medium text-slate-700 dark:text-slate-200">
+              <Label
+                htmlFor="signup-password"
+                className="text-[11px] font-medium text-slate-700 dark:text-slate-200"
+              >
                 {authT.signup.passwordLabel}
               </Label>
               <div className="relative">
@@ -401,7 +553,10 @@ export function SignupForm() {
             </div>
 
             <div className="grid gap-1">
-              <Label htmlFor="signup-confirm-password" className="text-[11px] font-medium text-slate-700 dark:text-slate-200">
+              <Label
+                htmlFor="signup-confirm-password"
+                className="text-[11px] font-medium text-slate-700 dark:text-slate-200"
+              >
                 {authT.signup.confirmPasswordLabel}
               </Label>
               <div className="relative">
@@ -419,7 +574,9 @@ export function SignupForm() {
                 <button
                   type="button"
                   onClick={() => setShowConfirmPassword((prev) => !prev)}
-                  aria-label={showConfirmPassword ? authT.common.hidePassword : authT.common.showPassword}
+                  aria-label={
+                    showConfirmPassword ? authT.common.hidePassword : authT.common.showPassword
+                  }
                   className="absolute inset-y-0 end-0 flex items-center px-2 text-slate-400 transition-colors hover:text-slate-600 dark:hover:text-white"
                 >
                   {showConfirmPassword ? <EyeOff className="size-3" /> : <Eye className="size-3" />}
@@ -431,18 +588,21 @@ export function SignupForm() {
           <PasswordStrengthChecklist password={password} labels={authT.passwordRules} />
 
           {errorMessage ? (
-            <div role="alert" className="flex items-start gap-1.5 rounded-lg border border-red-500/30 bg-red-500/10 p-2 text-[10px] font-medium text-red-600 dark:text-red-400">
+            <div
+              role="alert"
+              className="flex items-start gap-1.5 rounded-lg border border-red-500/30 bg-red-500/10 p-2 text-[10px] font-medium text-red-600 dark:text-red-400"
+            >
               <ShieldAlert className="mt-0.5 size-3 shrink-0" aria-hidden="true" />
               <span>{errorMessage}</span>
             </div>
           ) : null}
 
-          <Button 
-            type="submit" 
-            className="w-full rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white font-bold h-10 text-xs transition-all shadow-lg shadow-emerald-500/30"
+          <Button
+            type="submit"
+            className="h-10 w-full rounded-lg bg-emerald-500 text-xs font-bold text-white shadow-lg shadow-emerald-500/30 transition-all hover:bg-emerald-600"
             loading={submitting}
           >
-            <UserPlus className="size-3.5 me-1.5" aria-hidden="true" />
+            <UserPlus className="me-1.5 size-3.5" aria-hidden="true" />
             <span>
               {submitting
                 ? authT.signup.submittingButton
@@ -457,7 +617,10 @@ export function SignupForm() {
       <CardFooter className="justify-center pt-3 text-sm text-slate-600 dark:text-slate-400">
         <p>
           {authT.signup.hasAccountPrompt}{" "}
-          <Link href="/login" className="font-bold text-emerald-600 dark:text-emerald-400 hover:underline">
+          <Link
+            href="/login"
+            className="font-bold text-emerald-600 hover:underline dark:text-emerald-400"
+          >
             {authT.signup.loginLink}
           </Link>
         </p>

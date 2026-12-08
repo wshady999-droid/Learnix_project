@@ -9,20 +9,14 @@ import { getAdminCoursesData } from "@/services/admin/queries";
 
 export const metadata: Metadata = {
   title: "Course Governance",
-  description:
-    "Approve, publish, archive, and monitor Learnix courses, enrollments, and ratings.",
+  description: "Approve, publish, archive, and monitor Learnix courses, enrollments, and ratings.",
 };
 
 async function AdminCoursesLoader() {
   await connection();
   const result = await getAdminCoursesData();
   if (!result.ok) {
-    return (
-      <ErrorState
-        title="Unable to load Course Governance"
-        description={result.error}
-      />
-    );
+    return <ErrorState title="Unable to load Course Governance" description={result.error} />;
   }
 
   return <AdminCoursesClient data={result.data} />;

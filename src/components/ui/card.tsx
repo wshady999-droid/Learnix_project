@@ -9,12 +9,12 @@ const cardVariants = cva(
       variant: {
         default: "border bg-card shadow-xs",
         /** Featured content – metallic gold hairline border. */
-        premium: "border-gold-metallic shadow-sm",
+        premium: "shadow-sm border-gold-metallic",
         muted: "border border-transparent bg-muted",
         ghost: "bg-transparent",
       },
       interactive: {
-        true: "cursor-pointer hover:shadow-md focus-within:shadow-md",
+        true: "cursor-pointer focus-within:shadow-md hover:shadow-md",
       },
     },
     defaultVariants: { variant: "default" },

@@ -73,7 +73,7 @@ function isAuthenticatedPage(url) {
     "/calendar",
     "/notifications",
   ];
-  
+
   return authenticatedPaths.some((path) => urlObj.pathname.startsWith(path));
 }
 
@@ -82,7 +82,7 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(STATIC_CACHE_NAME);
-      
+
       // Cache required assets - fail installation if these don't exist
       try {
         await cache.addAll(STATIC_ASSETS);
@@ -91,7 +91,7 @@ self.addEventListener("install", (event) => {
         console.error("[SW] Failed to cache required static assets:", error);
         throw error;
       }
-      
+
       // Cache optional assets - don't fail installation if missing
       for (const asset of OPTIONAL_STATIC_ASSETS) {
         try {
@@ -103,12 +103,16 @@ self.addEventListener("install", (event) => {
             console.warn("[SW] Optional asset not found (will cache on first request):", asset);
           }
         } catch (error) {
-          console.warn("[SW] Optional asset fetch failed (will cache on first request):", asset, error);
+          console.warn(
+            "[SW] Optional asset fetch failed (will cache on first request):",
+            asset,
+            error,
+          );
         }
       }
-      
+
       await self.skipWaiting();
-    })()
+    })(),
   );
 });
 
@@ -119,30 +123,33 @@ self.addEventListener("activate", (event) => {
       const cacheNames = await caches.keys();
       await Promise.all(
         cacheNames
-          .filter((name) => name.startsWith("learnix-") && name !== CACHE_NAME && name !== STATIC_CACHE_NAME)
-          .map((name) => caches.delete(name))
+          .filter(
+            (name) =>
+              name.startsWith("learnix-") && name !== CACHE_NAME && name !== STATIC_CACHE_NAME,
+          )
+          .map((name) => caches.delete(name)),
       );
       console.log("[SW] Activated and old Learnix caches cleaned");
       await self.clients.claim();
-    })()
+    })(),
   );
 });
 
 // Fetch event - network-first for HTML, cache-first for static assets
 self.addEventListener("fetch", (event) => {
   const url = event.request.url;
-  
+
   // Skip non-GET requests
   if (event.request.method !== "GET") {
     return;
   }
-  
+
   // Skip cross-origin requests
   const urlObj = new URL(url);
   if (urlObj.origin !== self.location.origin) {
     return;
   }
-  
+
   // Never cache authenticated pages or API routes
   if (isAuthenticatedPage(url) || NEVER_CACHE_PATTERNS.some((p) => p.test(urlObj.pathname))) {
     // Network only for authenticated content
@@ -153,23 +160,23 @@ self.addEventListener("fetch", (event) => {
           return caches.match(OFFLINE_URL);
         }
         return new Response("Offline", { status: 503 });
-      })
+      }),
     );
     return;
   }
-  
+
   // For static assets: cache-first strategy (no background refresh)
   if (CACHEABLE_PATTERNS.some((p) => p.test(urlObj.pathname))) {
     event.respondWith(
       (async () => {
         const cache = await caches.open(STATIC_CACHE_NAME);
         const cachedResponse = await cache.match(event.request);
-        
+
         if (cachedResponse) {
           // Return cached response directly - no background update
           return cachedResponse;
         }
-        
+
         // Not in cache, fetch from network and cache
         try {
           const networkResponse = await fetch(event.request);
@@ -180,13 +187,16 @@ self.addEventListener("fetch", (event) => {
         } catch {
           return new Response("Offline", { status: 503 });
         }
-      })()
+      })(),
     );
     return;
   }
-  
+
   // For HTML pages (public only): network-first with offline fallback
-  if (event.request.mode === "navigate" || event.request.headers.get("accept")?.includes("text/html")) {
+  if (
+    event.request.mode === "navigate" ||
+    event.request.headers.get("accept")?.includes("text/html")
+  ) {
     event.respondWith(
       (async () => {
         try {
@@ -204,11 +214,11 @@ self.addEventListener("fetch", (event) => {
           }
           return caches.match(OFFLINE_URL);
         }
-      })()
+      })(),
     );
     return;
   }
-  
+
   // Default: network only
   event.respondWith(fetch(event.request));
 });
@@ -218,7 +228,7 @@ self.addEventListener("message", (event) => {
   if (event.data === "skipWaiting") {
     self.skipWaiting();
   }
-  
+
   if (event.data === "getVersion") {
     event.ports[0]?.postMessage({ version: CACHE_NAME });
   }

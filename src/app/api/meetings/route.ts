@@ -5,7 +5,9 @@ import { getJaasConfig } from "@/lib/jaas";
 
 export async function POST(request: Request) {
   const supabase = await createSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = await request.json();
@@ -18,7 +20,11 @@ export async function POST(request: Request) {
     .single();
 
   if (!course || (course as any).teacher_id !== user.id) {
-    const { data: profile } = await supabase.from("profiles" as any).select("role").eq("id", user.id).single();
+    const { data: profile } = await supabase
+      .from("profiles" as any)
+      .select("role")
+      .eq("id", user.id)
+      .single();
     if (!profile || (profile as any).role !== "admin") {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
@@ -59,7 +65,9 @@ export async function POST(request: Request) {
 
 export async function GET(request: Request) {
   const supabase = await createSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const url = new URL(request.url);
@@ -71,4 +79,3 @@ export async function GET(request: Request) {
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ meetings: data });
 }
-

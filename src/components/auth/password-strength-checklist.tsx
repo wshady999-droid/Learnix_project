@@ -11,10 +11,7 @@ interface PasswordStrengthChecklistProps {
   labels: AuthDictionary["passwordRules"];
 }
 
-export function PasswordStrengthChecklist({
-  password,
-  labels,
-}: PasswordStrengthChecklistProps) {
+export function PasswordStrengthChecklist({ password, labels }: PasswordStrengthChecklistProps) {
   const checks = evaluatePasswordStrength(password);
 
   const items = [
@@ -35,7 +32,7 @@ export function PasswordStrengthChecklist({
       <p className="mb-2.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
         {labels.heading}
       </p>
-      
+
       {/* تصميم الشبكة: عمودين */}
       <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
         {items.map((item) => (
@@ -46,21 +43,19 @@ export function PasswordStrengthChecklist({
                 "flex size-4 shrink-0 items-center justify-center rounded-full border transition-all duration-300",
                 item.passed
                   ? "border-emerald-500 bg-emerald-500 text-white"
-                  : "border-slate-300 bg-transparent dark:border-slate-600"
+                  : "border-slate-300 bg-transparent dark:border-slate-600",
               )}
             >
-              {item.passed && (
-                <Check className="size-2.5" strokeWidth={4} aria-hidden="true" />
-              )}
+              {item.passed && <Check className="size-2.5" strokeWidth={4} aria-hidden="true" />}
             </div>
-            
+
             {/* نص الشرط */}
             <span
               className={cn(
-                "text-[11px] sm:text-xs leading-snug transition-colors",
-                item.passed 
-                  ? "text-emerald-600 dark:text-emerald-400 font-medium" 
-                  : "text-slate-500 dark:text-slate-400"
+                "text-[11px] leading-snug transition-colors sm:text-xs",
+                item.passed
+                  ? "font-medium text-emerald-600 dark:text-emerald-400"
+                  : "text-slate-500 dark:text-slate-400",
               )}
             >
               {item.label}

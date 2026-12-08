@@ -9,7 +9,8 @@ import { getTeacherOverviewData } from "@/services/teacher/queries";
 
 export const metadata: Metadata = {
   title: "Teacher Command Center | Learnix",
-  description: "Overview of your assigned courses, enrolled students, upcoming classes, and grading queue.",
+  description:
+    "Overview of your assigned courses, enrolled students, upcoming classes, and grading queue.",
 };
 
 async function TeacherOverviewLoader() {

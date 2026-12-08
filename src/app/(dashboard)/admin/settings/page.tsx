@@ -17,12 +17,7 @@ async function AdminSettingsLoader() {
   await connection();
   const result = await getAdminPlatformSettingsData();
   if (!result.ok) {
-    return (
-      <ErrorState
-        title="Unable to load Platform Settings"
-        description={result.error}
-      />
-    );
+    return <ErrorState title="Unable to load Platform Settings" description={result.error} />;
   }
 
   return <AdminSettingsClient settings={result.data} />;

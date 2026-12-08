@@ -92,18 +92,14 @@ export function MessagingClient({ data }: MessagingClientProps) {
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
 
-  const [sidebarTab, setSidebarTab] = useState<
-    "chats" | "contacts" | "announcements"
-  >("chats");
+  const [sidebarTab, setSidebarTab] = useState<"chats" | "contacts" | "announcements">("chats");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedConvId, setSelectedConvId] = useState<string>(() => {
     const byId = searchParams.get("convId");
     if (byId) return byId;
     const byUser = searchParams.get("userId");
     if (byUser) {
-      const match = data.conversations.find(
-        (c) => !c.isGroup && c.peerUserId === byUser,
-      );
+      const match = data.conversations.find((c) => !c.isGroup && c.peerUserId === byUser);
       if (match) return match.id;
     }
     return data.conversations[0]?.id || "";
@@ -132,17 +128,13 @@ export function MessagingClient({ data }: MessagingClientProps) {
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const recordedChunksRef = useRef<Blob[]>([]);
   const recordingStartMsRef = useRef<number>(0);
-  const recordingIntervalRef = useRef<ReturnType<typeof setInterval> | null>(
-    null,
-  );
+  const recordingIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Group chat creation dialog state (teachers & admins)
   const canCreateGroup = data.role === "teacher" || data.role === "admin";
   const [groupDialogOpen, setGroupDialogOpen] = useState(false);
   const [groupSubject, setGroupSubject] = useState("");
-  const [groupCourseId, setGroupCourseId] = useState<string>(
-    data.teacherCourses[0]?.id ?? "",
-  );
+  const [groupCourseId, setGroupCourseId] = useState<string>(data.teacherCourses[0]?.id ?? "");
   const [groupMemberIds, setGroupMemberIds] = useState<string[]>([]);
   const [groupInitialMessage, setGroupInitialMessage] = useState("");
   const [groupMemberSearch, setGroupMemberSearch] = useState("");
@@ -151,10 +143,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
   const autoOpenedUserRef = useRef<string | null>(null);
 
   const activeConv = useMemo(
-    () =>
-      data.conversations.find((c) => c.id === selectedConvId) ??
-      data.conversations[0] ??
-      null,
+    () => data.conversations.find((c) => c.id === selectedConvId) ?? data.conversations[0] ?? null,
     [data.conversations, selectedConvId],
   );
 
@@ -183,9 +172,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
     if (!targetUserId || autoOpenedUserRef.current === targetUserId) return;
     autoOpenedUserRef.current = targetUserId;
 
-    const existing = data.conversations.find(
-      (c) => !c.isGroup && c.peerUserId === targetUserId,
-    );
+    const existing = data.conversations.find((c) => !c.isGroup && c.peerUserId === targetUserId);
     if (existing) {
       return;
     }
@@ -236,10 +223,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
             sender_id?: string;
           };
           if (row.conversation_id && convIds.has(row.conversation_id)) {
-            if (
-              activeConv?.id === row.conversation_id &&
-              row.sender_id !== data.userId
-            ) {
+            if (activeConv?.id === row.conversation_id && row.sender_id !== data.userId) {
               void sharedMarkConversationReadAction(row.conversation_id);
             }
             router.refresh();
@@ -313,8 +297,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
   const groupCandidateContacts = useMemo(() => {
     const q = groupMemberSearch.trim().toLowerCase();
     return data.authorizedContacts.filter((c) => {
-      const matchesCourse =
-        !groupCourseId || !c.courseId || c.courseId === groupCourseId;
+      const matchesCourse = !groupCourseId || !c.courseId || c.courseId === groupCourseId;
       const matchesSearch =
         !q ||
         c.fullName.toLowerCase().includes(q) ||
@@ -324,12 +307,8 @@ export function MessagingClient({ data }: MessagingClientProps) {
     });
   }, [data.authorizedContacts, groupCourseId, groupMemberSearch]);
 
-  function handleOpenContactChat(
-    contact: MessagingContactsData["authorizedContacts"][number],
-  ) {
-    const existing = data.conversations.find(
-      (c) => !c.isGroup && c.peerUserId === contact.id,
-    );
+  function handleOpenContactChat(contact: MessagingContactsData["authorizedContacts"][number]) {
+    const existing = data.conversations.find((c) => !c.isGroup && c.peerUserId === contact.id);
     if (existing) {
       setSelectedConvId(existing.id);
       setSidebarTab("chats");
@@ -386,9 +365,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
     });
   }
 
-  async function handleAttachmentUpload(
-    e: React.ChangeEvent<HTMLInputElement>,
-  ) {
+  async function handleAttachmentUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file || !activeConv) return;
     if (file.size > 25 * 1024 * 1024) {
@@ -428,10 +405,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
 
   async function startVoiceRecording() {
     if (!activeConv) return;
-    if (
-      typeof navigator === "undefined" ||
-      !navigator.mediaDevices?.getUserMedia
-    ) {
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
       toast.error("Voice recording is not supported in this browser.");
       return;
     }
@@ -459,16 +433,11 @@ export function MessagingClient({ data }: MessagingClientProps) {
       recorder.start(250);
       recordingIntervalRef.current = setInterval(() => {
         setRecordingSeconds(
-          Math.max(
-            0,
-            Math.floor((Date.now() - recordingStartMsRef.current) / 1000),
-          ),
+          Math.max(0, Math.floor((Date.now() - recordingStartMsRef.current) / 1000)),
         );
       }, 500);
     } catch {
-      toast.error(
-        "Microphone access denied. Allow microphone permissions to send voice messages.",
-      );
+      toast.error("Microphone access denied. Allow microphone permissions to send voice messages.");
     }
   }
 
@@ -487,10 +456,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
   }
 
   function cancelVoiceRecording() {
-    if (
-      mediaRecorderRef.current &&
-      mediaRecorderRef.current.state !== "inactive"
-    ) {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
       mediaRecorderRef.current.onstop = null;
       mediaRecorderRef.current.stop();
     }
@@ -579,9 +545,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
     if (!activeConv) return;
     const text =
       replyBody.trim() ||
-      (pendingAttachment
-        ? `Shared attachment: ${pendingAttachment.fileName}`
-        : "");
+      (pendingAttachment ? `Shared attachment: ${pendingAttachment.fileName}` : "");
     if (!text) return;
 
     startTransition(async () => {
@@ -619,10 +583,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
     });
   }
 
-  async function handleDeleteConversation(
-    e: React.MouseEvent,
-    convId: string,
-  ) {
+  async function handleDeleteConversation(e: React.MouseEvent, convId: string) {
     e.stopPropagation();
     if (!window.confirm("Delete this conversation? This removes it from your chat list.")) {
       return;
@@ -681,48 +642,31 @@ export function MessagingClient({ data }: MessagingClientProps) {
     }
   }
 
-  const totalUnreadChats = data.conversations.reduce(
-    (sum, c) => sum + c.unreadCount,
-    0,
-  );
-  const unreadAnnouncements = data.announcements.filter(
-    (a) => !a.isRead,
-  ).length;
+  const totalUnreadChats = data.conversations.reduce((sum, c) => sum + c.unreadCount, 0);
+  const unreadAnnouncements = data.announcements.filter((a) => !a.isRead).length;
 
   const contactsLabel =
-    data.role === "student"
-      ? "Teachers"
-      : data.role === "teacher"
-        ? "Students"
-        : "Directory";
+    data.role === "student" ? "Teachers" : data.role === "teacher" ? "Students" : "Directory";
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col space-y-5">
+    <div className="flex min-h-0 flex-1 flex-col space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Academic Messages
-          </h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Academic Messages</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Private chats, voice messages, course group chats, and official
-            announcements.
+            Private chats, voice messages, course group chats, and official announcements.
           </p>
         </div>
 
         {canCreateGroup && (
-          <Button
-            type="button"
-            variant="gold"
-            size="sm"
-            onClick={() => setGroupDialogOpen(true)}
-          >
+          <Button type="button" variant="gold" size="sm" onClick={() => setGroupDialogOpen(true)}>
             <Users className="size-4" />
             <span>New Group Chat</span>
           </Button>
         )}
       </div>
 
-      <div className="flex-1 min-h-0 grid gap-4 lg:grid-cols-12">
+      <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-12">
         <Card className={cn(TRANSLUCENT_PANEL, "lg:col-span-4")}>
           <CardHeader className="space-y-3 border-b border-border pb-3">
             <div className="flex items-center gap-1.5">
@@ -807,17 +751,14 @@ export function MessagingClient({ data }: MessagingClientProps) {
                   filteredConversations.map((conv) => {
                     const isSelected = activeConv?.id === conv.id;
                     return (
-                      <div
-                        key={conv.id}
-                        className="relative group"
-                      >
+                      <div key={conv.id} className="group relative">
                         <button
                           type="button"
                           onClick={() => {
                             setSelectedConvId(conv.id);
                             if (conv.unreadCount > 0) {
-                              void sharedMarkConversationReadAction(conv.id).then(
-                                () => router.refresh(),
+                              void sharedMarkConversationReadAction(conv.id).then(() =>
+                                router.refresh(),
                               );
                             }
                           }}
@@ -884,7 +825,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
                           disabled={deletingConvId === conv.id}
                           onClick={(e) => handleDeleteConversation(e, conv.id)}
                           className={cn(
-                            "absolute top-2 right-2 rounded-md p-1 text-muted-foreground opacity-0 transition-all hover:bg-destructive/15 hover:text-destructive group-hover:opacity-100 disabled:opacity-50",
+                            "absolute top-2 right-2 rounded-md p-1 text-muted-foreground opacity-0 transition-all group-hover:opacity-100 hover:bg-destructive/15 hover:text-destructive disabled:opacity-50",
                             deletingConvId === conv.id && "opacity-100",
                           )}
                           title="Delete Conversation"
@@ -935,9 +876,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
                         </span>
                       )}
                       <div className="min-w-0 flex-1">
-                        <p className="truncate font-semibold text-foreground">
-                          {contact.fullName}
-                        </p>
+                        <p className="truncate font-semibold text-foreground">{contact.fullName}</p>
                         <p className="truncate text-[11px] text-muted-foreground">
                           {contact.courseTitle || contact.email}
                         </p>
@@ -976,12 +915,8 @@ export function MessagingClient({ data }: MessagingClientProps) {
                     )}
                   >
                     <div className="flex items-center justify-between gap-2 pe-6">
-                      <span className="truncate font-semibold text-foreground">
-                        {ann.title}
-                      </span>
-                      {!ann.isRead && (
-                        <Badge className="bg-emerald-500 text-white">New</Badge>
-                      )}
+                      <span className="truncate font-semibold text-foreground">{ann.title}</span>
+                      {!ann.isRead && <Badge className="bg-emerald-500 text-white">New</Badge>}
                     </div>
                     <button
                       type="button"
@@ -989,7 +924,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
                         e.stopPropagation();
                         handleDeleteAnnouncement(ann.recipientRowId);
                       }}
-                      className="absolute top-2.5 right-2.5 rounded-md p-1 text-muted-foreground opacity-70 transition-colors hover:bg-destructive/15 hover:text-destructive group-hover:opacity-100"
+                      className="absolute top-2.5 right-2.5 rounded-md p-1 text-muted-foreground opacity-70 transition-colors group-hover:opacity-100 hover:bg-destructive/15 hover:text-destructive"
                       title="Delete announcement"
                     >
                       <Trash2 className="size-3.5" />
@@ -1018,9 +953,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
                       Official Platform Announcement
                     </Badge>
                     <span className="font-mono text-xs text-muted-foreground">
-                      {activeAnnouncement.createdAt
-                        .slice(0, 16)
-                        .replace("T", " ")}
+                      {activeAnnouncement.createdAt.slice(0, 16).replace("T", " ")}
                     </span>
                   </div>
                   <Button
@@ -1028,27 +961,20 @@ export function MessagingClient({ data }: MessagingClientProps) {
                     variant="outline"
                     size="sm"
                     disabled={isPending}
-                    onClick={() =>
-                      handleDeleteAnnouncement(
-                        activeAnnouncement.recipientRowId,
-                      )
-                    }
+                    onClick={() => handleDeleteAnnouncement(activeAnnouncement.recipientRowId)}
                     className="border-destructive/30 text-destructive hover:bg-destructive/15"
                   >
                     <Trash2 className="size-3.5" />
                     <span>Delete</span>
                   </Button>
                 </div>
-                <CardTitle className="text-xl">
-                  {activeAnnouncement.title}
-                </CardTitle>
+                <CardTitle className="text-xl">{activeAnnouncement.title}</CardTitle>
                 <div className="rounded-xl border border-border bg-muted p-4 text-sm leading-relaxed whitespace-pre-wrap text-foreground backdrop-blur-md">
                   {activeAnnouncement.body}
                 </div>
               </div>
               <div className="rounded-xl border border-border bg-muted px-4 py-3 text-center text-xs text-muted-foreground">
-                Platform announcements remain visible until you explicitly
-                delete them.
+                Platform announcements remain visible until you explicitly delete them.
               </div>
             </div>
           ) : !activeConv ? (
@@ -1080,9 +1006,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
                   )}
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <CardTitle className="truncate text-base">
-                        {activeConv.peerName}
-                      </CardTitle>
+                      <CardTitle className="truncate text-base">{activeConv.peerName}</CardTitle>
                       {activeConv.isGroup && (
                         <Badge
                           variant="outline"
@@ -1094,11 +1018,8 @@ export function MessagingClient({ data }: MessagingClientProps) {
                     </div>
                     <p className="truncate text-xs text-muted-foreground">
                       <span className="capitalize">{activeConv.peerRole}</span>
-                      {activeConv.courseTitle
-                        ? ` • ${activeConv.courseTitle}`
-                        : ""}
-                      {activeConv.isGroup &&
-                      activeConv.participantNames.length > 0
+                      {activeConv.courseTitle ? ` • ${activeConv.courseTitle}` : ""}
+                      {activeConv.isGroup && activeConv.participantNames.length > 0
                         ? ` • ${activeConv.participantNames.join(", ")}`
                         : ""}
                     </p>
@@ -1116,8 +1037,8 @@ export function MessagingClient({ data }: MessagingClientProps) {
                 <div className="flex-1 space-y-3 overflow-y-auto pr-1 text-xs">
                   {activeConv.messages.length === 0 ? (
                     <div className="flex h-full items-center justify-center text-center text-muted-foreground">
-                      Say hello or record a voice message to start your
-                      conversation with {activeConv.peerName}.
+                      Say hello or record a voice message to start your conversation with{" "}
+                      {activeConv.peerName}.
                     </div>
                   ) : (
                     activeConv.messages.map((msg) => {
@@ -1130,11 +1051,10 @@ export function MessagingClient({ data }: MessagingClientProps) {
                       );
                       const showBodyText =
                         !hasVoiceAttachment ||
-                        (msg.body.trim() !== "Voice message" &&
-                          msg.body.trim().length > 0);
+                        (msg.body.trim() !== "Voice message" && msg.body.trim().length > 0);
 
                       return (
-                        <div key={msg.id} className="relative group">
+                        <div key={msg.id} className="group relative">
                           <div
                             className={cn(
                               "max-w-[82%] rounded-2xl p-3 shadow-2xs",
@@ -1143,168 +1063,154 @@ export function MessagingClient({ data }: MessagingClientProps) {
                                 : "mr-auto border border-border bg-card text-foreground backdrop-blur-md",
                             )}
                           >
-                          {!isMine && (
-                            <p className="mb-0.5 text-[10px] font-semibold text-emerald-400">
-                              {msg.senderName}
-                            </p>
-                          )}
+                            {!isMine && (
+                              <p className="mb-0.5 text-[10px] font-semibold text-emerald-400">
+                                {msg.senderName}
+                              </p>
+                            )}
 
-                          {showBodyText && (
-                            <p className="leading-relaxed whitespace-pre-wrap">
-                              {msg.body}
-                            </p>
-                          )}
+                            {showBodyText && (
+                              <p className="leading-relaxed whitespace-pre-wrap">{msg.body}</p>
+                            )}
 
-                          {msg.attachments.length > 0 && (
-                            <div
-                              className={cn(
-                                "flex flex-col gap-2",
-                                showBodyText ? "mt-2" : "",
-                              )}
-                            >
-                              {msg.attachments.map((att) => {
-                                const isAudio =
-                                  msg.messageType === "voice" ||
-                                  att.mimeType.startsWith("audio/") ||
-                                  att.fileName.startsWith("voice_");
+                            {msg.attachments.length > 0 && (
+                              <div
+                                className={cn("flex flex-col gap-2", showBodyText ? "mt-2" : "")}
+                              >
+                                {msg.attachments.map((att) => {
+                                  const isAudio =
+                                    msg.messageType === "voice" ||
+                                    att.mimeType.startsWith("audio/") ||
+                                    att.fileName.startsWith("voice_");
 
-                                if (isAudio && att.signedUrl) {
-                                  return (
-                                    <div
+                                  if (isAudio && att.signedUrl) {
+                                    return (
+                                      <div
+                                        key={att.id}
+                                        className={cn(
+                                          "flex flex-col gap-1 rounded-xl border p-2",
+                                          isMine
+                                            ? "border-white/20 bg-black/20"
+                                            : "border-emerald-500/25 bg-emerald-500/10",
+                                        )}
+                                      >
+                                        <div className="flex items-center justify-between gap-2 text-[10px]">
+                                          <span className="inline-flex items-center gap-1 font-medium">
+                                            <Mic className="size-3" />
+                                            Voice Message
+                                            {msg.voiceDurationSeconds
+                                              ? ` (${formatDuration(msg.voiceDurationSeconds)})`
+                                              : ""}
+                                          </span>
+                                          <a
+                                            href={att.signedUrl}
+                                            download={att.fileName}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-center gap-1 opacity-80 hover:opacity-100"
+                                            title="Download voice message"
+                                          >
+                                            <Download className="size-3" />
+                                          </a>
+                                        </div>
+                                        <audio
+                                          controls
+                                          preload="metadata"
+                                          src={att.signedUrl}
+                                          className="h-9 w-full max-w-[270px] min-w-[210px]"
+                                        />
+                                      </div>
+                                    );
+                                  }
+
+                                  return att.signedUrl ? (
+                                    <a
                                       key={att.id}
+                                      href={att.signedUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
                                       className={cn(
-                                        "flex flex-col gap-1 rounded-xl border p-2",
+                                        "inline-flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition-colors",
                                         isMine
-                                          ? "border-white/20 bg-black/20"
-                                          : "border-emerald-500/25 bg-emerald-500/10",
+                                          ? "border-white/25 bg-white/10 text-white hover:bg-white/20"
+                                          : "border-emerald-500/30 bg-emerald-500/10 text-foreground hover:bg-emerald-500/20",
                                       )}
                                     >
-                                      <div className="flex items-center justify-between gap-2 text-[10px]">
-                                        <span className="inline-flex items-center gap-1 font-medium">
-                                          <Mic className="size-3" />
-                                          Voice Message
-                                          {msg.voiceDurationSeconds
-                                            ? ` (${formatDuration(msg.voiceDurationSeconds)})`
-                                            : ""}
-                                        </span>
-                                        <a
-                                          href={att.signedUrl}
-                                          download={att.fileName}
-                                          target="_blank"
-                                          rel="noopener noreferrer"
-                                          className="inline-flex items-center gap-1 opacity-80 hover:opacity-100"
-                                          title="Download voice message"
-                                        >
-                                          <Download className="size-3" />
-                                        </a>
-                                      </div>
-                                      <audio
-                                        controls
-                                        preload="metadata"
-                                        src={att.signedUrl}
-                                        className="h-9 w-full min-w-[210px] max-w-[270px]"
-                                      />
-                                    </div>
-                                  );
-                                }
-
-                                return att.signedUrl ? (
-                                  <a
-                                    key={att.id}
-                                    href={att.signedUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className={cn(
-                                      "inline-flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition-colors",
-                                      isMine
-                                        ? "border-white/25 bg-white/10 text-white hover:bg-white/20"
-                                        : "border-emerald-500/30 bg-emerald-500/10 text-foreground hover:bg-emerald-500/20",
-                                    )}
-                                  >
-                                    <Paperclip className="size-3.5 shrink-0" />
-                                    <span className="truncate">
+                                      <Paperclip className="size-3.5 shrink-0" />
+                                      <span className="truncate">{att.fileName}</span>
+                                      <Download className="ml-auto size-3.5 shrink-0" />
+                                    </a>
+                                  ) : (
+                                    <Badge key={att.id} variant="outline">
+                                      <Paperclip className="mr-1 size-3" />
                                       {att.fileName}
-                                    </span>
-                                    <Download className="ml-auto size-3.5 shrink-0" />
-                                  </a>
-                                ) : (
-                                  <Badge key={att.id} variant="outline">
-                                    <Paperclip className="mr-1 size-3" />
-                                    {att.fileName}
-                                  </Badge>
-                                );
-                              })}
-                            </div>
-                          )}
+                                    </Badge>
+                                  );
+                                })}
+                              </div>
+                            )}
 
-                          <div
-                            className={cn(
-                              "mt-1.5 flex items-center justify-end gap-1 font-mono text-[10px]",
-                              isMine ? "text-white/80" : "text-muted-foreground",
-                            )}
-                          >
-                            <span>
-                              {msg.createdAt.slice(0, 10) ===
-                              new Date().toISOString().slice(0, 10)
-                                ? msg.createdAt.slice(11, 16)
-                                : `${msg.createdAt.slice(5, 10)} ${msg.createdAt.slice(11, 16)}`}
-                            </span>
-                            {isMine &&
-                              !activeConv.isGroup &&
-                              (msg.isReadByPeer ? (
-                                <CheckCheck
-                                  className="size-3.5 text-emerald-300"
-                                  aria-label="Read"
-                                />
-                              ) : (
-                                <Check
-                                  className="size-3.5 text-white/70"
-                                  aria-label="Sent"
-                                />
-                              ))}
-                          </div>
-                        </div>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <button
-                              type="button"
-                              disabled={deletingMsgId === msg.id}
+                            <div
                               className={cn(
-                                "absolute top-1 right-1 rounded-md p-1 text-muted-foreground opacity-0 transition-all hover:bg-destructive/15 hover:text-destructive group-hover:opacity-100 data-[state=open]:opacity-100 disabled:opacity-50",
-                                deletingMsgId === msg.id && "opacity-100",
+                                "mt-1.5 flex items-center justify-end gap-1 font-mono text-[10px]",
+                                isMine ? "text-white/80" : "text-muted-foreground",
                               )}
-                              title="Delete Message"
                             >
-                              {deletingMsgId === msg.id ? (
-                                <Loader2 className="size-3.5 animate-spin" />
-                              ) : (
-                                <Trash2 className="size-3.5" />
-                              )}
-                            </button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-44">
-                            <DropdownMenuItem
-                              onSelect={() => handleDeleteMessageForMe(msg.id)}
-                            >
-                              <Trash2 className="size-3.5" />
-                              Delete for me
-                            </DropdownMenuItem>
-                            {isMine && (
-                              <DropdownMenuItem
-                                className="text-destructive focus:text-destructive"
-                                onSelect={() =>
-                                  handleDeleteMessageForEveryone(msg.id)
-                                }
+                              <span>
+                                {msg.createdAt.slice(0, 10) ===
+                                new Date().toISOString().slice(0, 10)
+                                  ? msg.createdAt.slice(11, 16)
+                                  : `${msg.createdAt.slice(5, 10)} ${msg.createdAt.slice(11, 16)}`}
+                              </span>
+                              {isMine &&
+                                !activeConv.isGroup &&
+                                (msg.isReadByPeer ? (
+                                  <CheckCheck
+                                    className="size-3.5 text-emerald-300"
+                                    aria-label="Read"
+                                  />
+                                ) : (
+                                  <Check className="size-3.5 text-white/70" aria-label="Sent" />
+                                ))}
+                            </div>
+                          </div>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <button
+                                type="button"
+                                disabled={deletingMsgId === msg.id}
+                                className={cn(
+                                  "absolute top-1 right-1 rounded-md p-1 text-muted-foreground opacity-0 transition-all group-hover:opacity-100 hover:bg-destructive/15 hover:text-destructive disabled:opacity-50 data-[state=open]:opacity-100",
+                                  deletingMsgId === msg.id && "opacity-100",
+                                )}
+                                title="Delete Message"
                               >
+                                {deletingMsgId === msg.id ? (
+                                  <Loader2 className="size-3.5 animate-spin" />
+                                ) : (
+                                  <Trash2 className="size-3.5" />
+                                )}
+                              </button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-44">
+                              <DropdownMenuItem onSelect={() => handleDeleteMessageForMe(msg.id)}>
                                 <Trash2 className="size-3.5" />
-                                Delete for everyone
+                                Delete for me
                               </DropdownMenuItem>
-                            )}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
-                    );
-                  })
+                              {isMine && (
+                                <DropdownMenuItem
+                                  className="text-destructive focus:text-destructive"
+                                  onSelect={() => handleDeleteMessageForEveryone(msg.id)}
+                                >
+                                  <Trash2 className="size-3.5" />
+                                  Delete for everyone
+                                </DropdownMenuItem>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
+                      );
+                    })
                   )}
                   <div ref={messagesEndRef} />
                 </div>
@@ -1439,16 +1345,14 @@ export function MessagingClient({ data }: MessagingClientProps) {
                 <span>Create Course Group Chat</span>
               </DialogTitle>
               <DialogDescription>
-                Start a collaborative study or course announcement group chat
-                with your enrolled students.
+                Start a collaborative study or course announcement group chat with your enrolled
+                students.
               </DialogDescription>
             </DialogHeader>
 
             <div className="space-y-4 py-1 text-xs">
               <div className="space-y-1.5">
-                <label className="font-semibold text-foreground">
-                  Group Chat Name
-                </label>
+                <label className="font-semibold text-foreground">Group Chat Name</label>
                 <Input
                   value={groupSubject}
                   onChange={(e) => setGroupSubject(e.target.value)}
@@ -1459,9 +1363,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
 
               {data.teacherCourses.length > 0 && (
                 <div className="space-y-1.5">
-                  <label className="font-semibold text-foreground">
-                    Course Scope
-                  </label>
+                  <label className="font-semibold text-foreground">Course Scope</label>
                   <select
                     value={groupCourseId}
                     onChange={(e) => {
@@ -1488,11 +1390,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() =>
-                        setGroupMemberIds(
-                          groupCandidateContacts.map((c) => c.id),
-                        )
-                      }
+                      onClick={() => setGroupMemberIds(groupCandidateContacts.map((c) => c.id))}
                       className="text-[11px] font-semibold text-emerald-400 hover:underline"
                     >
                       Select All
@@ -1527,15 +1425,11 @@ export function MessagingClient({ data }: MessagingClientProps) {
                           key={stu.id}
                           className={cn(
                             "flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 transition-colors",
-                            checked
-                              ? "bg-emerald-500/15 text-foreground"
-                              : "hover:bg-white/5",
+                            checked ? "bg-emerald-500/15 text-foreground" : "hover:bg-white/5",
                           )}
                         >
                           <div className="min-w-0">
-                            <p className="truncate font-medium text-foreground">
-                              {stu.fullName}
-                            </p>
+                            <p className="truncate font-medium text-foreground">{stu.fullName}</p>
                             <p className="truncate text-[10px] text-muted-foreground">
                               {stu.courseTitle || stu.email}
                             </p>
@@ -1547,9 +1441,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
                               if (e.target.checked) {
                                 setGroupMemberIds((prev) => [...prev, stu.id]);
                               } else {
-                                setGroupMemberIds((prev) =>
-                                  prev.filter((id) => id !== stu.id),
-                                );
+                                setGroupMemberIds((prev) => prev.filter((id) => id !== stu.id));
                               }
                             }}
                             className="size-4 accent-emerald-500"
@@ -1562,9 +1454,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
               </div>
 
               <div className="space-y-1.5">
-                <label className="font-semibold text-foreground">
-                  Initial Message (optional)
-                </label>
+                <label className="font-semibold text-foreground">Initial Message (optional)</label>
                 <Textarea
                   rows={2}
                   value={groupInitialMessage}
@@ -1576,11 +1466,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
             </div>
 
             <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setGroupDialogOpen(false)}
-              >
+              <Button type="button" variant="outline" onClick={() => setGroupDialogOpen(false)}>
                 Cancel
               </Button>
               <Button

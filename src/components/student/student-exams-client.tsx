@@ -87,6 +87,13 @@ export function StudentExamsClient({ data }: StudentExamsClientProps) {
 
   function getExamStatusBadge(exam: StudentExamsCenterData["exams"][number]) {
     if (exam.activeAttemptId) {
+      const activeAtt = safeAttempts.find((a) => a.id === exam.activeAttemptId);
+      if (activeAtt?.resume_status === "approved") {
+        return <Badge variant="gold">Resume Authorized</Badge>;
+      }
+      if (activeAtt?.is_paused) {
+        return <Badge variant="destructive">Paused — Instructor Review</Badge>;
+      }
       return <Badge variant="gold">In Progress</Badge>;
     }
     if (exam.availabilityStatus === "expired") {
@@ -201,15 +208,13 @@ export function StudentExamsClient({ data }: StudentExamsClientProps) {
                                       {t.exams.proctoredBadge}
                                     </Badge>
                                   )}
-                                  {exam.camera_monitoring_enabled && (
-                                    <Badge
-                                      variant="outline"
-                                      className="border-border bg-muted/60 px-1.5 py-0.5 text-[10px]"
-                                    >
-                                      <Camera className="mr-1 size-3 text-[#C99A22]" />
-                                      Camera
-                                    </Badge>
-                                  )}
+                                  <Badge
+                                    variant="outline"
+                                    className="border-border bg-muted/60 px-1.5 py-0.5 text-[10px]"
+                                  >
+                                    <Camera className="mr-1 size-3 text-[#C99A22]" />
+                                    Camera Required
+                                  </Badge>
                                 </div>
                                 <CardTitle className="text-base">{exam.title}</CardTitle>
                                 {exam.description && (

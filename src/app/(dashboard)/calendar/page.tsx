@@ -10,8 +10,7 @@ import { getSmartCalendarData } from "@/services/shared/queries";
 
 export const metadata: Metadata = {
   title: "Smart Academic Calendar | Learnix",
-  description:
-    "Class schedules, examination windows, assignment deadlines, and study sessions.",
+  description: "Class schedules, examination windows, assignment deadlines, and study sessions.",
 };
 
 async function SmartCalendarLoader() {

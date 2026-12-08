@@ -26,13 +26,7 @@ import { EmptyState } from "@/components/feedback/empty-state";
 import { useLocale } from "@/components/i18n/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogClose,
@@ -81,8 +75,7 @@ interface AdminUsersClientProps {
   data: AdminUsersManagementData;
 }
 
-const glassCardClass =
-  "border border-border bg-card backdrop-blur-md shadow-sm";
+const glassCardClass = "border border-border bg-card backdrop-blur-md shadow-sm";
 
 export function AdminUsersClient({ data }: AdminUsersClientProps) {
   const router = useRouter();
@@ -91,13 +84,11 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
   const authT = getAuthDictionary(locale);
   const { run } = useGlobalLoading();
 
-  const [activeTab, setActiveTab] = useState<"users" | "requests" | "bulk">(
-    "users",
-  );
+  const [activeTab, setActiveTab] = useState<"users" | "requests" | "bulk">("users");
   const [searchQuery, setSearchQuery] = useState("");
-  const [quickPreset, setQuickPreset] = useState<
-    "all" | "students" | "teachers" | "suspended"
-  >("all");
+  const [quickPreset, setQuickPreset] = useState<"all" | "students" | "teachers" | "suspended">(
+    "all",
+  );
 
   // Add User Dialog state
   const [addOpen, setAddOpen] = useState(false);
@@ -140,15 +131,12 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
   } | null>(null);
 
   // Teacher deactivation dialog
-  const [deactivatingTeacher, setDeactivatingTeacher] = useState<
-    ProfileRow | null
-  >(null);
+  const [deactivatingTeacher, setDeactivatingTeacher] = useState<ProfileRow | null>(null);
   const [deactivationReason, setDeactivationReason] = useState("");
 
   // Bulk Import state
   const [rawBulkText, setRawBulkText] = useState("");
-  const [bulkValidation, setBulkValidation] =
-    useState<BulkImportParseResult | null>(null);
+  const [bulkValidation, setBulkValidation] = useState<BulkImportParseResult | null>(null);
   const [importingBulk, setImportingBulk] = useState(false);
 
   const filteredProfiles = useMemo(() => {
@@ -166,10 +154,7 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
     });
   }, [data.profiles, searchQuery, quickPreset]);
 
-  const profilesById = useMemo(
-    () => new Map(data.profiles.map((p) => [p.id, p])),
-    [data.profiles],
-  );
+  const profilesById = useMemo(() => new Map(data.profiles.map((p) => [p.id, p])), [data.profiles]);
 
   async function handleCreateUser(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -267,9 +252,7 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
             ? "Deleting student account and records"
             : "Deleting user account",
         successTitle:
-          target.role === "student"
-            ? "Student account deleted"
-            : "User account deleted",
+          target.role === "student" ? "Student account deleted" : "User account deleted",
         successMessage: `${target.full_name || target.email} has been permanently deleted.`,
         errorTitle: "Deletion failed",
         retry: () => void handleConfirmDeleteUser(),
@@ -342,10 +325,7 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
     router.refresh();
   }
 
-  async function handleReviewTeacherRequest(
-    requestId: string,
-    approve: boolean,
-  ) {
+  async function handleReviewTeacherRequest(requestId: string, approve: boolean) {
     const res = await adminReviewTeacherRequestAction({
       requestId,
       approve,
@@ -396,12 +376,8 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-            {adminT.users.title}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {adminT.users.subtitle}
-          </p>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{adminT.users.title}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{adminT.users.subtitle}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -446,16 +422,12 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
             <DialogContent className="sm:max-w-lg">
               <DialogHeader>
                 <DialogTitle>{adminT.users.addUserDialogTitle}</DialogTitle>
-                <DialogDescription>
-                  {adminT.users.addUserDialogDescription}
-                </DialogDescription>
+                <DialogDescription>{adminT.users.addUserDialogDescription}</DialogDescription>
               </DialogHeader>
               <form onSubmit={handleCreateUser} className="space-y-4">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="grid gap-1.5">
-                    <Label htmlFor="admin-new-name">
-                      {adminT.users.fullNameLabel}
-                    </Label>
+                    <Label htmlFor="admin-new-name">{adminT.users.fullNameLabel}</Label>
                     <Input
                       id="admin-new-name"
                       value={newFullName}
@@ -464,9 +436,7 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
                     />
                   </div>
                   <div className="grid gap-1.5">
-                    <Label htmlFor="admin-new-email">
-                      {adminT.users.emailLabel}
-                    </Label>
+                    <Label htmlFor="admin-new-email">{adminT.users.emailLabel}</Label>
                     <Input
                       id="admin-new-email"
                       type="email"
@@ -479,9 +449,7 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
 
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="grid gap-1.5">
-                    <Label htmlFor="admin-new-role">
-                      {adminT.users.roleLabel}
-                    </Label>
+                    <Label htmlFor="admin-new-role">{adminT.users.roleLabel}</Label>
                     <select
                       id="admin-new-role"
                       value={newRole}
@@ -494,9 +462,7 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
                     </select>
                   </div>
                   <div className="grid gap-1.5">
-                    <Label htmlFor="admin-new-phone">
-                      {adminT.users.phoneLabel}
-                    </Label>
+                    <Label htmlFor="admin-new-phone">{adminT.users.phoneLabel}</Label>
                     <Input
                       id="admin-new-phone"
                       value={newPhone}
@@ -507,9 +473,7 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
                 </div>
 
                 <div className="grid gap-1.5">
-                  <Label htmlFor="admin-new-password">
-                    {authT.signup.passwordLabel}
-                  </Label>
+                  <Label htmlFor="admin-new-password">{authT.signup.passwordLabel}</Label>
                   <Input
                     id="admin-new-password"
                     type="password"
@@ -520,10 +484,7 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
                   />
                 </div>
 
-                <PasswordStrengthChecklist
-                  password={newPassword}
-                  labels={authT.passwordRules}
-                />
+                <PasswordStrengthChecklist password={newPassword} labels={authT.passwordRules} />
 
                 <DialogFooter>
                   <DialogClose asChild>
@@ -552,8 +513,7 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
             {
               id: "requests",
               label: `${adminT.users.tabTeacherRequests} (${
-                data.teacherRequests.filter((r) => r.status === "pending")
-                  .length
+                data.teacherRequests.filter((r) => r.status === "pending").length
               })`,
             },
             { id: "bulk", label: adminT.users.tabBulkImport },
@@ -643,9 +603,7 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
                       <TableHead>{adminT.users.emailLabel}</TableHead>
                       <TableHead>{adminT.users.roleLabel}</TableHead>
                       <TableHead>Status</TableHead>
-                      <TableHead className="text-end">
-                        {adminT.common.actions}
-                      </TableHead>
+                      <TableHead className="text-end">{adminT.common.actions}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -653,20 +611,14 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
                       const isSelf = user.id === data.currentAdminId;
                       const isProtectedAdmin = user.role === "admin";
                       return (
-                        <TableRow
-                          key={user.id}
-                          className="border-border hover:bg-muted/40"
-                        >
+                        <TableRow key={user.id} className="border-border hover:bg-muted/40">
                           <TableCell>
-                            <p className="font-medium text-foreground">
-                              {user.full_name || "—"}
-                            </p>
-                            {user.status === "suspended" &&
-                              user.suspension_reason && (
-                                <p className="mt-0.5 text-[11px] text-destructive">
-                                  Reason: {user.suspension_reason}
-                                </p>
-                              )}
+                            <p className="font-medium text-foreground">{user.full_name || "—"}</p>
+                            {user.status === "suspended" && user.suspension_reason && (
+                              <p className="mt-0.5 text-[11px] text-destructive">
+                                Reason: {user.suspension_reason}
+                              </p>
+                            )}
                           </TableCell>
                           <TableCell className="font-mono text-xs text-muted-foreground">
                             {user.email}
@@ -698,10 +650,7 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
                                 size="sm"
                                 onClick={() => setInspectedUser(user)}
                               >
-                                <ShieldCheck
-                                  className="size-3.5"
-                                  aria-hidden="true"
-                                />
+                                <ShieldCheck className="size-3.5" aria-hidden="true" />
                                 <span>View</span>
                               </Button>
                               {!isProtectedAdmin && (
@@ -709,14 +658,9 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
                                   <Button
                                     variant="ghost"
                                     size="sm"
-                                    onClick={() =>
-                                      handleSendPasswordReset(user.email)
-                                    }
+                                    onClick={() => handleSendPasswordReset(user.email)}
                                   >
-                                    <KeyRound
-                                      className="size-3.5"
-                                      aria-hidden="true"
-                                    />
+                                    <KeyRound className="size-3.5" aria-hidden="true" />
                                     <span>Reset Password</span>
                                   </Button>
                                   {user.status === "suspended" ? (
@@ -724,9 +668,7 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
                                       variant="gold"
                                       size="sm"
                                       disabled={busyUserId === user.id}
-                                      onClick={() =>
-                                        void handleReactivateUser(user)
-                                      }
+                                      onClick={() => void handleReactivateUser(user)}
                                     >
                                       Reactivate
                                     </Button>
@@ -760,9 +702,7 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
                                     size="sm"
                                     title="Delete account permanently"
                                     disabled={busyUserId === user.id || isSelf}
-                                    onClick={() =>
-                                      void handleDeleteUserClick(user)
-                                    }
+                                    onClick={() => void handleDeleteUserClick(user)}
                                   >
                                     <Trash2 className="size-3.5 text-destructive" />
                                   </Button>
@@ -785,9 +725,7 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
       {activeTab === "requests" ? (
         <Card className={glassCardClass}>
           <CardHeader>
-            <CardTitle className="text-base">
-              {adminT.users.tabTeacherRequests}
-            </CardTitle>
+            <CardTitle className="text-base">{adminT.users.tabTeacherRequests}</CardTitle>
             <CardDescription>{adminT.users.subtitle}</CardDescription>
           </CardHeader>
           <CardContent>
@@ -805,9 +743,7 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
                     <TableHead>{authT.signup.specializationLabel}</TableHead>
                     <TableHead>{authT.signup.qualificationsLabel}</TableHead>
                     <TableHead>Status</TableHead>
-                    <TableHead className="text-end">
-                      {adminT.common.actions}
-                    </TableHead>
+                    <TableHead className="text-end">{adminT.common.actions}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -823,10 +759,8 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
                             {applicant?.email || req.user_id}
                           </div>
                         </TableCell>
-                        <TableCell className="font-medium">
-                          {req.specialization}
-                        </TableCell>
-                        <TableCell className="max-w-md whitespace-normal text-xs text-muted-foreground">
+                        <TableCell className="font-medium">{req.specialization}</TableCell>
+                        <TableCell className="max-w-md text-xs whitespace-normal text-muted-foreground">
                           {req.qualifications}
                         </TableCell>
                         <TableCell>
@@ -848,29 +782,17 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
                               <Button
                                 variant="gold"
                                 size="sm"
-                                onClick={() =>
-                                  handleReviewTeacherRequest(req.id, true)
-                                }
+                                onClick={() => handleReviewTeacherRequest(req.id, true)}
                               >
-                                <CheckCircle2
-                                  className="size-3.5"
-                                  aria-hidden="true"
-                                />
-                                <span>
-                                  {adminT.users.teacherRequestApprove}
-                                </span>
+                                <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                                <span>{adminT.users.teacherRequestApprove}</span>
                               </Button>
                               <Button
                                 variant="destructive"
                                 size="sm"
-                                onClick={() =>
-                                  handleReviewTeacherRequest(req.id, false)
-                                }
+                                onClick={() => handleReviewTeacherRequest(req.id, false)}
                               >
-                                <XCircle
-                                  className="size-3.5"
-                                  aria-hidden="true"
-                                />
+                                <XCircle className="size-3.5" aria-hidden="true" />
                                 <span>{adminT.users.teacherRequestReject}</span>
                               </Button>
                             </div>
@@ -896,10 +818,7 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle className="flex items-center gap-2 text-base">
-                <FileSpreadsheet
-                  className="size-5 text-[#C99A22]"
-                  aria-hidden="true"
-                />
+                <FileSpreadsheet className="size-5 text-[#C99A22]" aria-hidden="true" />
                 <span>{adminT.users.bulkImportTitle}</span>
               </CardTitle>
               <Button
@@ -909,14 +828,7 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
                   downloadExcelCsv(
                     "learnix-bulk-import-template.csv",
                     ["full_name", "email", "role", "phone"],
-                    [
-                      [
-                        "Student Example",
-                        "student.cohort1@example.edu",
-                        "student",
-                        "+15550109911",
-                      ],
-                    ],
+                    [["Student Example", "student.cohort1@example.edu", "student", "+15550109911"]],
                   )
                 }
               >
@@ -924,16 +836,12 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
                 <span>{adminT.users.bulkTemplateDownload}</span>
               </Button>
             </div>
-            <CardDescription>
-              {adminT.users.bulkImportDescription}
-            </CardDescription>
+            <CardDescription>{adminT.users.bulkImportDescription}</CardDescription>
           </CardHeader>
 
           <CardContent className="space-y-4">
             <div className="grid gap-3">
-              <Label htmlFor="bulk-file-input">
-                {adminT.users.bulkUploadLabel}
-              </Label>
+              <Label htmlFor="bulk-file-input">{adminT.users.bulkUploadLabel}</Label>
               <Input
                 id="bulk-file-input"
                 type="file"
@@ -954,15 +862,10 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
                 {adminT.users.bulkValidateButton}
               </Button>
               {bulkValidation && bulkValidation.validRows.length > 0 ? (
-                <Button
-                  variant="gold"
-                  loading={importingBulk}
-                  onClick={handleExecuteBulkImport}
-                >
+                <Button variant="gold" loading={importingBulk} onClick={handleExecuteBulkImport}>
                   <Upload className="size-4" aria-hidden="true" />
                   <span>
-                    {adminT.users.bulkImportValidButton} (
-                    {bulkValidation.validRows.length})
+                    {adminT.users.bulkImportValidButton} ({bulkValidation.validRows.length})
                   </span>
                 </Button>
               ) : null}
@@ -972,18 +875,10 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
               <div className="space-y-4 pt-2">
                 <div className="flex flex-wrap gap-3">
                   <Badge variant="success">
-                    {adminT.users.bulkValidRowsCount}:{" "}
-                    {bulkValidation.validRows.length}
+                    {adminT.users.bulkValidRowsCount}: {bulkValidation.validRows.length}
                   </Badge>
-                  <Badge
-                    variant={
-                      bulkValidation.issues.length > 0
-                        ? "destructive"
-                        : "neutral"
-                    }
-                  >
-                    {adminT.users.bulkIssuesCount}:{" "}
-                    {bulkValidation.issues.length}
+                  <Badge variant={bulkValidation.issues.length > 0 ? "destructive" : "neutral"}>
+                    {adminT.users.bulkIssuesCount}: {bulkValidation.issues.length}
                   </Badge>
                 </div>
 
@@ -999,18 +894,11 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
                     <TableBody>
                       {bulkValidation.issues.map((issue) => (
                         <TableRow key={`${issue.rowNumber}-${issue.rawEmail}`}>
-                          <TableCell className="font-mono text-xs">
-                            #{issue.rowNumber}
-                          </TableCell>
-                          <TableCell className="font-mono text-xs">
-                            {issue.rawEmail}
-                          </TableCell>
+                          <TableCell className="font-mono text-xs">#{issue.rowNumber}</TableCell>
+                          <TableCell className="font-mono text-xs">{issue.rawEmail}</TableCell>
                           <TableCell className="text-xs text-destructive">
                             <span className="inline-flex items-center gap-1.5">
-                              <ShieldAlert
-                                className="size-3.5"
-                                aria-hidden="true"
-                              />
+                              <ShieldAlert className="size-3.5" aria-hidden="true" />
                               {issue.message}
                             </span>
                           </TableCell>
@@ -1036,10 +924,7 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
           <DialogHeader>
             <DialogTitle>Suspend User Account</DialogTitle>
             <DialogDescription>
-              Suspending{" "}
-              <strong>
-                {suspendingUser?.full_name || suspendingUser?.email}
-              </strong>{" "}
+              Suspending <strong>{suspendingUser?.full_name || suspendingUser?.email}</strong>{" "}
               blocks access immediately and records an audit & security event.
             </DialogDescription>
           </DialogHeader>
@@ -1081,16 +966,13 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
           <DialogHeader>
             <DialogTitle>Delete User Account Permanently</DialogTitle>
             <DialogDescription>
-              Permanently delete{" "}
-              <strong>{deletingUser?.full_name || deletingUser?.email}</strong>{" "}
+              Permanently delete <strong>{deletingUser?.full_name || deletingUser?.email}</strong>{" "}
               and their account data. This action cannot be undone.
             </DialogDescription>
           </DialogHeader>
           {deletingUser?.role === "student" && studentDeletePreview && (
             <div className="space-y-2 rounded-lg border border-border bg-card p-4">
-              <div className="mb-2 text-xs font-medium text-foreground">
-                Records to be removed:
-              </div>
+              <div className="mb-2 text-xs font-medium text-foreground">Records to be removed:</div>
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Course enrollments</span>
@@ -1155,8 +1037,8 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
           <DialogHeader>
             <DialogTitle>Suspend Teacher Account</DialogTitle>
             <DialogDescription>
-              Suspending will revoke the teacher&apos;s access while preserving
-              their account and records. You can reactivate it later.
+              Suspending will revoke the teacher&apos;s access while preserving their account and
+              records. You can reactivate it later.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 p-4">
@@ -1170,17 +1052,13 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
             />
           </div>
           <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setDeactivatingTeacher(null)}
-            >
+            <Button variant="outline" onClick={() => setDeactivatingTeacher(null)}>
               Cancel
             </Button>
             <Button
               variant="destructive"
               disabled={
-                deactivationReason.trim().length < 3 ||
-                busyUserId === deactivatingTeacher?.id
+                deactivationReason.trim().length < 3 || busyUserId === deactivatingTeacher?.id
               }
               onClick={() => void handleConfirmDeactivateTeacher()}
             >
@@ -1201,20 +1079,16 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
           {inspectedUser ? (
             <>
               <DialogHeader>
-                <DialogTitle>
-                  {inspectedUser.full_name || inspectedUser.email}
-                </DialogTitle>
+                <DialogTitle>{inspectedUser.full_name || inspectedUser.email}</DialogTitle>
                 <DialogDescription className="font-mono text-xs">
-                  {inspectedUser.email} · {t.roles[inspectedUser.role]} ·{" "}
-                  {inspectedUser.status}
+                  {inspectedUser.email} · {t.roles[inspectedUser.role]} · {inspectedUser.status}
                 </DialogDescription>
               </DialogHeader>
 
               <div className="space-y-6">
                 {inspectedUser.suspension_reason && (
                   <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
-                    <strong>Suspension Reason:</strong>{" "}
-                    {inspectedUser.suspension_reason}
+                    <strong>Suspension Reason:</strong> {inspectedUser.suspension_reason}
                   </div>
                 )}
 
@@ -1226,9 +1100,7 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
                   <div className="grid gap-2 sm:grid-cols-2">
                     {data.permissions.map((perm) => {
                       const override = data.userPermissions.find(
-                        (up) =>
-                          up.user_id === inspectedUser.id &&
-                          up.permission_id === perm.id,
+                        (up) => up.user_id === inspectedUser.id && up.permission_id === perm.id,
                       );
                       const isGranted = override?.is_granted === true;
                       return (
@@ -1237,22 +1109,14 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
                           className="flex items-center justify-between rounded-lg border border-border bg-card/70 px-3 py-2 text-xs"
                         >
                           <div>
-                            <p className="font-mono font-semibold text-foreground">
-                              {perm.code}
-                            </p>
-                            <p className="text-[11px] text-muted-foreground">
-                              {perm.description}
-                            </p>
+                            <p className="font-mono font-semibold text-foreground">{perm.code}</p>
+                            <p className="text-[11px] text-muted-foreground">{perm.description}</p>
                           </div>
                           <Button
                             size="sm"
                             variant={isGranted ? "gold" : "outline"}
                             onClick={() =>
-                              handleToggleUserPermission(
-                                inspectedUser.id,
-                                perm.id,
-                                !isGranted,
-                              )
+                              handleToggleUserPermission(inspectedUser.id, perm.id, !isGranted)
                             }
                           >
                             {isGranted
@@ -1272,9 +1136,7 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
                   </h4>
                   <div className="max-h-56 overflow-y-auto rounded-lg border border-border">
                     {data.recentAuditLogs.filter(
-                      (l) =>
-                        l.actor_id === inspectedUser.id ||
-                        l.entity_id === inspectedUser.id,
+                      (l) => l.actor_id === inspectedUser.id || l.entity_id === inspectedUser.id,
                     ).length === 0 ? (
                       <p className="p-4 text-center text-xs text-muted-foreground">
                         {adminT.common.noRecordsTitle}
@@ -1284,28 +1146,21 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
                         <TableHeader>
                           <TableRow>
                             <TableHead>{adminT.security.actionCol}</TableHead>
-                            <TableHead>
-                              {adminT.security.timestampCol}
-                            </TableHead>
+                            <TableHead>{adminT.security.timestampCol}</TableHead>
                           </TableRow>
                         </TableHeader>
                         <TableBody>
                           {data.recentAuditLogs
                             .filter(
                               (l) =>
-                                l.actor_id === inspectedUser.id ||
-                                l.entity_id === inspectedUser.id,
+                                l.actor_id === inspectedUser.id || l.entity_id === inspectedUser.id,
                             )
                             .slice(0, 15)
                             .map((log) => (
                               <TableRow key={log.id}>
-                                <TableCell className="font-mono text-xs">
-                                  {log.action}
-                                </TableCell>
+                                <TableCell className="font-mono text-xs">{log.action}</TableCell>
                                 <TableCell className="font-mono text-xs text-muted-foreground">
-                                  {log.created_at
-                                    .replace("T", " ")
-                                    .slice(0, 19)}
+                                  {log.created_at.replace("T", " ").slice(0, 19)}
                                 </TableCell>
                               </TableRow>
                             ))}

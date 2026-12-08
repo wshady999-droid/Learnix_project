@@ -27,7 +27,12 @@ export function LegalPageShell({ kind }: LegalPageShellProps) {
 
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-12 sm:px-6 lg:px-8">
         <div className="mb-6">
-          <Button asChild variant="ghost" size="sm" className="text-[#B8CECA] hover:text-white hover:bg-[#12352D]">
+          <Button
+            asChild
+            variant="ghost"
+            size="sm"
+            className="text-[#B8CECA] hover:bg-[#12352D] hover:text-white"
+          >
             <Link href="/">
               <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden="true" />
               <span>{t.common.backToHome}</span>
@@ -40,9 +45,7 @@ export function LegalPageShell({ kind }: LegalPageShellProps) {
             <FileText className="size-3.5" aria-hidden="true" />
             <span>{t.legal.placeholderBadge}</span>
           </Badge>
-          <h1 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">
-            {title}
-          </h1>
+          <h1 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">{title}</h1>
           <p className="text-sm text-[#B8CECA] sm:text-base">{subtitle}</p>
         </div>
 

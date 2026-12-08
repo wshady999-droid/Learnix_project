@@ -1,9 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import {
-  publicContactMessageSchema,
-  submitPublicContactMessage,
-} from "@/services/db/messaging";
+import { publicContactMessageSchema, submitPublicContactMessage } from "@/services/db/messaging";
 
 export async function POST(request: NextRequest) {
   try {
@@ -27,9 +24,6 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ ok: true, data: result.data }, { status: 201 });
   } catch {
-    return NextResponse.json(
-      { ok: false, error: "Malformed JSON request body." },
-      { status: 400 },
-    );
+    return NextResponse.json({ ok: false, error: "Malformed JSON request body." }, { status: 400 });
   }
 }

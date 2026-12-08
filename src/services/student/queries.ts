@@ -1140,6 +1140,18 @@ export async function getStudentExamsCenterData(): Promise<ServiceResult<Student
   const supabase = await createSupabaseServerClient();
   const studentId = auth.data.userId;
 
+  // Server-authoritative stale-session guard: transition interrupted in-progress attempts into paused state
+  await supabase
+    .rpc("enforce_stale_exam_attempt_pauses", {
+      p_student_id: studentId,
+      p_exam_id: null,
+      p_stale_seconds: 18,
+    })
+    .then(
+      () => undefined,
+      () => undefined,
+    );
+
   const [profileRes, enrollmentsRes, attemptsRes, resultsRes] = await Promise.all([
     supabase.from("profiles").select("id, full_name, email").eq("id", studentId).single(),
     supabase.from("course_enrollments").select("course_id").eq("student_id", studentId),
@@ -1325,6 +1337,19 @@ export async function getStudentExamRunnerData(
   const supabase = await createSupabaseServerClient();
   const studentId = auth.data.userId;
 
+  // Server-authoritative stale-session guard: if the student closed or refreshed an active exam tab,
+  // auto-transition stale heartbeat attempts into paused state awaiting instructor authorization.
+  await supabase
+    .rpc("enforce_stale_exam_attempt_pauses", {
+      p_student_id: studentId,
+      p_exam_id: examId,
+      p_stale_seconds: 18,
+    })
+    .then(
+      () => undefined,
+      () => undefined,
+    );
+
   const [profileRes, examRes] = await Promise.all([
     supabase.from("profiles").select("id, full_name, email").eq("id", studentId).single(),
     supabase.from("exams").select("*").eq("id", examId).maybeSingle(),
@@ -1338,7 +1363,11 @@ export async function getStudentExamRunnerData(
     };
   }
 
-  const exam = examRes.data;
+  const exam = {
+    ...examRes.data,
+    // Camera verification & continuous proctoring are mandatory for all examinations
+    camera_monitoring_enabled: true,
+  };
   const nowMs = Date.now();
   const availabilityStatus = getExamAvailabilityStatus(exam, nowMs);
 

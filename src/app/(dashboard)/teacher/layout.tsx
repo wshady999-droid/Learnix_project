@@ -34,11 +34,7 @@ async function TeacherLayoutGuard({ children }: { children: React.ReactNode }) {
   );
 }
 
-export default function TeacherDashboardLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function TeacherDashboardLayout({ children }: { children: React.ReactNode }) {
   return (
     <Suspense fallback={<LoadingState />}>
       <TeacherLayoutGuard>{children}</TeacherLayoutGuard>

@@ -17,12 +17,7 @@ async function AdminReviewsLoader() {
   await connection();
   const result = await getAdminReviewsModerationData();
   if (!result.ok) {
-    return (
-      <ErrorState
-        title="Unable to load Reviews Moderation"
-        description={result.error}
-      />
-    );
+    return <ErrorState title="Unable to load Reviews Moderation" description={result.error} />;
   }
 
   return <AdminReviewsClient data={result.data} />;

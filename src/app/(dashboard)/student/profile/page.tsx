@@ -9,7 +9,8 @@ import { getStudentPerformanceAndGrowthData } from "@/services/student/queries";
 
 export const metadata: Metadata = {
   title: "Student Profile & Settings | Learnix Student",
-  description: "Manage your avatar, personal information, password, language, theme, notifications, certificates, and achievements.",
+  description:
+    "Manage your avatar, personal information, password, language, theme, notifications, certificates, and achievements.",
 };
 
 async function StudentProfileLoader() {

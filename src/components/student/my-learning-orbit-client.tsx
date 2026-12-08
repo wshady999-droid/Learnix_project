@@ -26,13 +26,7 @@ import {
 import { EmptyState } from "@/components/feedback/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -63,29 +57,21 @@ export function MyLearningOrbitClient({ data }: MyLearningOrbitClientProps) {
   const existingCourseRev = useMemo(
     () =>
       activeCourse
-        ? data.myCourseReviews.find((r) => r.course_id === activeCourse.id) ??
-          null
+        ? (data.myCourseReviews.find((r) => r.course_id === activeCourse.id) ?? null)
         : null,
     [activeCourse, data.myCourseReviews],
   );
   const existingTeacherRev = useMemo(
     () =>
       activeCourse
-        ? data.myTeacherReviews.find((r) => r.course_id === activeCourse.id) ??
-          null
+        ? (data.myTeacherReviews.find((r) => r.course_id === activeCourse.id) ?? null)
         : null,
     [activeCourse, data.myTeacherReviews],
   );
 
-  const [courseRating, setCourseRating] = useState<number>(
-    existingCourseRev?.rating ?? 5,
-  );
-  const [teacherRating, setTeacherRating] = useState<number>(
-    existingTeacherRev?.rating ?? 5,
-  );
-  const [reviewComment, setReviewComment] = useState<string>(
-    existingCourseRev?.comment ?? "",
-  );
+  const [courseRating, setCourseRating] = useState<number>(existingCourseRev?.rating ?? 5);
+  const [teacherRating, setTeacherRating] = useState<number>(existingTeacherRev?.rating ?? 5);
+  const [reviewComment, setReviewComment] = useState<string>(existingCourseRev?.comment ?? "");
   const [improvementSuggestions, setImprovementSuggestions] = useState<string>(
     existingCourseRev?.improvement_suggestions ?? "",
   );
@@ -100,11 +86,7 @@ export function MyLearningOrbitClient({ data }: MyLearningOrbitClientProps) {
     router.push(`/student/my-learning?courseId=${courseId}`);
   }
 
-  function handleToggleLessonComplete(
-    courseId: string,
-    lessonId: string,
-    nextCompleted: boolean,
-  ) {
+  function handleToggleLessonComplete(courseId: string, lessonId: string, nextCompleted: boolean) {
     startTransition(async () => {
       const res = await studentToggleLessonCompletionAction({
         courseId,
@@ -115,11 +97,7 @@ export function MyLearningOrbitClient({ data }: MyLearningOrbitClientProps) {
         toast.error(res.error);
         return;
       }
-      toast.success(
-        nextCompleted
-          ? "Lesson marked as completed!"
-          : "Lesson marked incomplete.",
-      );
+      toast.success(nextCompleted ? "Lesson marked as completed!" : "Lesson marked incomplete.");
       router.refresh();
     });
   }
@@ -161,27 +139,18 @@ export function MyLearningOrbitClient({ data }: MyLearningOrbitClientProps) {
   // VIEW A: FULL ENROLLED COURSE WORKSPACE
   // ---------------------------------------------------------------------------
   if (activeCourse) {
-    const courseChapters = data.chapters.filter(
-      (ch) => ch.course_id === activeCourse.id,
-    );
-    const courseLessons = data.lessons.filter(
-      (l) => l.course_id === activeCourse.id,
-    );
+    const courseChapters = data.chapters.filter((ch) => ch.course_id === activeCourse.id);
+    const courseLessons = data.lessons.filter((l) => l.course_id === activeCourse.id);
     const completedLessonIds = new Set(
       data.lessonProgress
         .filter((lp) => lp.course_id === activeCourse.id && lp.is_completed)
         .map((lp) => lp.lesson_id),
     );
-    const courseReviewsList = data.approvedReviews.filter(
-      (r) => r.courseId === activeCourse.id,
-    );
+    const courseReviewsList = data.approvedReviews.filter((r) => r.courseId === activeCourse.id);
     const isCompleted =
-      activeCourse.progressPercent >= 100 ||
-      activeCourse.enrollmentStatus === "completed";
+      activeCourse.progressPercent >= 100 || activeCourse.enrollmentStatus === "completed";
     const firstIncompleteLesson =
-      courseLessons.find((l) => !completedLessonIds.has(l.id)) ??
-      courseLessons[0] ??
-      null;
+      courseLessons.find((l) => !completedLessonIds.has(l.id)) ?? courseLessons[0] ?? null;
 
     return (
       <div className="space-y-6">
@@ -217,9 +186,7 @@ export function MyLearningOrbitClient({ data }: MyLearningOrbitClientProps) {
                 <Link href={`/student/lessons/${firstIncompleteLesson.id}`}>
                   <PlayCircle className="size-4" />
                   <span>
-                    {completedLessonIds.size > 0
-                      ? "Resume Lesson"
-                      : "Start First Lesson"}
+                    {completedLessonIds.size > 0 ? "Resume Lesson" : "Start First Lesson"}
                   </span>
                 </Link>
               </Button>
@@ -232,9 +199,7 @@ export function MyLearningOrbitClient({ data }: MyLearningOrbitClientProps) {
           <CardContent className="grid gap-6 p-6 lg:grid-cols-12">
             <div className="lg:col-span-4">
               <img
-                src={
-                  activeCourse.thumbnail_url?.trim() || FALLBACK_COURSE_IMAGE
-                }
+                src={activeCourse.thumbnail_url?.trim() || FALLBACK_COURSE_IMAGE}
                 alt={activeCourse.title}
                 className="h-48 w-full rounded-xl border border-border object-cover"
               />
@@ -270,8 +235,7 @@ export function MyLearningOrbitClient({ data }: MyLearningOrbitClientProps) {
                     >
                       {activeCourse.teacherName}
                     </Link>{" "}
-                    • {completedLessonIds.size}/{courseLessons.length} lessons
-                    completed
+                    • {completedLessonIds.size}/{courseLessons.length} lessons completed
                   </span>
                   <span className="font-mono font-bold text-emerald-500">
                     {activeCourse.progressPercent}%
@@ -303,8 +267,8 @@ export function MyLearningOrbitClient({ data }: MyLearningOrbitClientProps) {
                   </span>
                 </CardTitle>
                 <CardDescription>
-                  Open video lectures, presentations, and documents with in-app
-                  previews, or mark completed lessons to save your progress.
+                  Open video lectures, presentations, and documents with in-app previews, or mark
+                  completed lessons to save your progress.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -316,9 +280,7 @@ export function MyLearningOrbitClient({ data }: MyLearningOrbitClientProps) {
                   />
                 ) : (
                   courseChapters.map((chapter) => {
-                    const chLessons = courseLessons.filter(
-                      (l) => l.chapter_id === chapter.id,
-                    );
+                    const chLessons = courseLessons.filter((l) => l.chapter_id === chapter.id);
                     return (
                       <div
                         key={chapter.id}
@@ -330,9 +292,7 @@ export function MyLearningOrbitClient({ data }: MyLearningOrbitClientProps) {
                               Section {chapter.position}: {chapter.title}
                             </h3>
                             {chapter.description && (
-                              <p className="text-xs text-muted-foreground">
-                                {chapter.description}
-                              </p>
+                              <p className="text-xs text-muted-foreground">{chapter.description}</p>
                             )}
                           </div>
                           <Badge variant="outline" className="text-[11px]">
@@ -343,10 +303,7 @@ export function MyLearningOrbitClient({ data }: MyLearningOrbitClientProps) {
                         <div className="space-y-2">
                           {chLessons.map((lesson) => {
                             const done = completedLessonIds.has(lesson.id);
-                            const TypeIcon =
-                              lesson.content_type === "video"
-                                ? Film
-                                : FileText;
+                            const TypeIcon = lesson.content_type === "video" ? Film : FileText;
                             return (
                               <div
                                 key={lesson.id}
@@ -357,11 +314,7 @@ export function MyLearningOrbitClient({ data }: MyLearningOrbitClientProps) {
                                     type="button"
                                     disabled={isPending}
                                     onClick={() =>
-                                      handleToggleLessonComplete(
-                                        activeCourse.id,
-                                        lesson.id,
-                                        !done,
-                                      )
+                                      handleToggleLessonComplete(activeCourse.id, lesson.id, !done)
                                     }
                                     title={
                                       done
@@ -387,13 +340,7 @@ export function MyLearningOrbitClient({ data }: MyLearningOrbitClientProps) {
                                       </span>
                                       {lesson.duration_seconds > 0 && (
                                         <span>
-                                          •{" "}
-                                          {Math.max(
-                                            1,
-                                            Math.round(
-                                              lesson.duration_seconds / 60,
-                                            ),
-                                          )}{" "}
+                                          • {Math.max(1, Math.round(lesson.duration_seconds / 60))}{" "}
                                           min
                                         </span>
                                       )}
@@ -456,9 +403,7 @@ export function MyLearningOrbitClient({ data }: MyLearningOrbitClientProps) {
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label>
-                      Instructor Rating ({activeCourse.teacherName})
-                    </Label>
+                    <Label>Instructor Rating ({activeCourse.teacherName})</Label>
                     <div className="flex gap-1.5">
                       {[1, 2, 3, 4, 5].map((st) => (
                         <Button
@@ -489,9 +434,7 @@ export function MyLearningOrbitClient({ data }: MyLearningOrbitClientProps) {
                     <Textarea
                       rows={2}
                       value={improvementSuggestions}
-                      onChange={(e) =>
-                        setImprovementSuggestions(e.target.value)
-                      }
+                      onChange={(e) => setImprovementSuggestions(e.target.value)}
                       placeholder="Any topics that could make this course even better?"
                     />
                   </div>
@@ -515,33 +458,22 @@ export function MyLearningOrbitClient({ data }: MyLearningOrbitClientProps) {
                     <span>Course Reviews ({courseReviewsList.length})</span>
                   </CardTitle>
                   <CardDescription className="text-xs">
-                    Complete 100% of lessons ({activeCourse.progressPercent}%
-                    done) to unlock the course and instructor rating form.
+                    Complete 100% of lessons ({activeCourse.progressPercent}% done) to unlock the
+                    course and instructor rating form.
                   </CardDescription>
                 </CardHeader>
                 {courseReviewsList.length > 0 && (
                   <CardContent className="space-y-2 text-xs">
                     {courseReviewsList.slice(0, 4).map((rev) => (
-                      <div
-                        key={rev.id}
-                        className="rounded-lg border border-border/70 p-2.5"
-                      >
+                      <div key={rev.id} className="rounded-lg border border-border/70 p-2.5">
                         <div className="flex items-center justify-between">
-                          <span className="font-semibold">
-                            {rev.studentName}
-                          </span>
-                          <span className="text-amber-500">
-                            {"★".repeat(rev.rating)}
-                          </span>
+                          <span className="font-semibold">{rev.studentName}</span>
+                          <span className="text-amber-500">{"★".repeat(rev.rating)}</span>
                         </div>
                         <p className="mt-0.5 text-[10px] text-muted-foreground">
                           {activeCourse.title} • {activeCourse.teacherName}
                         </p>
-                        {rev.comment && (
-                          <p className="mt-1 text-muted-foreground">
-                            {rev.comment}
-                          </p>
-                        )}
+                        {rev.comment && <p className="mt-1 text-muted-foreground">{rev.comment}</p>}
                       </div>
                     ))}
                   </CardContent>
@@ -569,17 +501,11 @@ export function MyLearningOrbitClient({ data }: MyLearningOrbitClientProps) {
             My Enrolled Courses
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Access your active courses, track lesson completion, and view your
-            instructors.
+            Access your active courses, track lesson completion, and view your instructors.
           </p>
         </div>
 
-        <Button
-          asChild
-          variant="outline"
-          size="sm"
-          className="bg-card backdrop-blur-md"
-        >
+        <Button asChild variant="outline" size="sm" className="bg-card backdrop-blur-md">
           <Link href="/student/courses">
             <BookOpen className="size-4 text-[#10b981]" aria-hidden="true" />
             <span>Explore Courses</span>
@@ -604,15 +530,10 @@ export function MyLearningOrbitClient({ data }: MyLearningOrbitClientProps) {
       ) : (
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
           {data.enrolledCourses.map((course) => {
-            const chaptersCount = data.chapters.filter(
-              (ch) => ch.course_id === course.id,
-            ).length;
-            const lessonsCount = data.lessons.filter(
-              (l) => l.course_id === course.id,
-            ).length;
+            const chaptersCount = data.chapters.filter((ch) => ch.course_id === course.id).length;
+            const lessonsCount = data.lessons.filter((l) => l.course_id === course.id).length;
             const isCompleted =
-              course.progressPercent >= 100 ||
-              course.enrollmentStatus === "completed";
+              course.progressPercent >= 100 || course.enrollmentStatus === "completed";
             const thumb =
               course.thumbnail_url && course.thumbnail_url.trim()
                 ? course.thumbnail_url.trim()
@@ -625,11 +546,7 @@ export function MyLearningOrbitClient({ data }: MyLearningOrbitClientProps) {
               >
                 <div>
                   <div className="relative h-48 w-full overflow-hidden">
-                    <img
-                      src={thumb}
-                      alt={course.title}
-                      className="h-full w-full object-cover"
-                    />
+                    <img src={thumb} alt={course.title} className="h-full w-full object-cover" />
                     <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-2 bg-gradient-to-b from-black/75 to-transparent p-3.5">
                       <Badge variant="gold-subtle">{course.category}</Badge>
                       <Badge
@@ -640,9 +557,7 @@ export function MyLearningOrbitClient({ data }: MyLearningOrbitClientProps) {
                             : "border-white/25 bg-black/60 text-white backdrop-blur-md"
                         }
                       >
-                        {isCompleted && (
-                          <CheckCircle2 className="mr-1 size-3" />
-                        )}
+                        {isCompleted && <CheckCircle2 className="mr-1 size-3" />}
                         {course.progressPercent}%
                       </Badge>
                     </div>
@@ -693,9 +608,7 @@ export function MyLearningOrbitClient({ data }: MyLearningOrbitClientProps) {
                     className="w-full justify-center gap-2"
                   >
                     <PlayCircle className="size-4" />
-                    <span>
-                      {isCompleted ? "Open & Review Course" : "Open Course"}
-                    </span>
+                    <span>{isCompleted ? "Open & Review Course" : "Open Course"}</span>
                     <ArrowRight className="ml-1 size-4" />
                   </Button>
                 </div>
@@ -707,4 +620,3 @@ export function MyLearningOrbitClient({ data }: MyLearningOrbitClientProps) {
     </div>
   );
 }
-

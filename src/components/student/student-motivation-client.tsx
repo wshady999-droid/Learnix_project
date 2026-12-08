@@ -35,23 +35,18 @@ interface StudentMotivationClientProps {
   data: StudentPerformanceAndGrowthData;
 }
 
-export function StudentMotivationClient({
-  data,
-}: StudentMotivationClientProps) {
+export function StudentMotivationClient({ data }: StudentMotivationClientProps) {
   const router = useRouter();
   const { locale } = useLocale();
   const t = getStudentDictionary(locale);
   const [isPending, startTransition] = useTransition();
 
-  const [activeTab, setActiveTab] = useState<
-    "challenges" | "achievements" | "certificates"
-  >("challenges");
+  const [activeTab, setActiveTab] = useState<"challenges" | "achievements" | "certificates">(
+    "challenges",
+  );
 
   const totalStudyMinutes = Math.round(
-    data.studySessions.reduce(
-      (sum, s) => sum + Number(s.duration_seconds ?? 0),
-      0,
-    ) / 60,
+    data.studySessions.reduce((sum, s) => sum + Number(s.duration_seconds ?? 0), 0) / 60,
   );
   const completedCourses = data.enrolledCourses.filter(
     (c) => c.progressPercent >= 100 || c.enrollmentStatus === "completed",
@@ -121,9 +116,7 @@ export function StudentMotivationClient({
     });
   }
 
-  function handlePrintCertificate(
-    cert: StudentPerformanceAndGrowthData["certificates"][number],
-  ) {
+  function handlePrintCertificate(cert: StudentPerformanceAndGrowthData["certificates"][number]) {
     exportPrintablePdfReport({
       title: "Official Certificate of Course Completion",
       subtitle: `Issued to ${data.profile.full_name || data.profile.email} for successfully completing ${cert.courseTitle}`,
@@ -151,12 +144,8 @@ export function StudentMotivationClient({
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">
-          {t.motivation.title}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {t.motivation.subtitle}
-        </p>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">{t.motivation.title}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">{t.motivation.subtitle}</p>
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -190,18 +179,11 @@ export function StudentMotivationClient({
             const pct = Math.min(100, Math.round((ch.progress / ch.target) * 100));
             const done = ch.progress >= ch.target;
             return (
-              <Card
-                key={ch.id}
-                className={
-                  done ? "border-gold-primary/60 bg-gold-primary/5" : ""
-                }
-              >
+              <Card key={ch.id} className={done ? "border-gold-primary/60 bg-gold-primary/5" : ""}>
                 <CardHeader className="pb-2">
                   <div className="flex items-center justify-between">
                     <Flame className="size-5 text-gold-foreground" />
-                    <Badge variant={done ? "gold" : "outline"}>
-                      {ch.rewardLabel}
-                    </Badge>
+                    <Badge variant={done ? "gold" : "outline"}>{ch.rewardLabel}</Badge>
                   </div>
                   <CardTitle className="mt-2 text-base">{ch.title}</CardTitle>
                 </CardHeader>
@@ -231,26 +213,16 @@ export function StudentMotivationClient({
           {achievements.map((ach) => (
             <Card
               key={ach.id}
-              className={
-                ach.unlocked
-                  ? "border-gold-primary/60 bg-gold-primary/5"
-                  : "opacity-75"
-              }
+              className={ach.unlocked ? "border-gold-primary/60 bg-gold-primary/5" : "opacity-75"}
             >
               <CardHeader className="flex flex-row items-center justify-between space-y-0">
                 <div className="flex items-center gap-3">
                   <div className="rounded-xl bg-gold-primary/15 p-2.5 text-gold-foreground">
-                    {ach.unlocked ? (
-                      <Trophy className="size-5" />
-                    ) : (
-                      <Medal className="size-5" />
-                    )}
+                    {ach.unlocked ? <Trophy className="size-5" /> : <Medal className="size-5" />}
                   </div>
                   <div>
                     <CardTitle className="text-base">{ach.title}</CardTitle>
-                    <CardDescription className="text-xs">
-                      {ach.description}
-                    </CardDescription>
+                    <CardDescription className="text-xs">{ach.description}</CardDescription>
                   </div>
                 </div>
                 <Badge variant={ach.unlocked ? "gold" : "outline"}>
@@ -266,17 +238,14 @@ export function StudentMotivationClient({
       {activeTab === "certificates" && (
         <div className="space-y-6">
           {/* Eligible completed courses awaiting certificate claim */}
-          {completedCourses.filter((c) => !issuedCourseIds.has(c.id)).length >
-            0 && (
+          {completedCourses.filter((c) => !issuedCourseIds.has(c.id)).length > 0 && (
             <Card className="border-gold-primary/50 bg-gold-primary/5">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
                   <Sparkles className="size-4 text-gold-foreground" />
                   <span>{t.motivation.rewardsTitle}</span>
                 </CardTitle>
-                <CardDescription>
-                  {t.motivation.certificatesDescription}
-                </CardDescription>
+                <CardDescription>{t.motivation.certificatesDescription}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-2.5">
                 {completedCourses
@@ -318,10 +287,7 @@ export function StudentMotivationClient({
           ) : (
             <div className="grid gap-5 md:grid-cols-2">
               {data.certificates.map((cert) => (
-                <Card
-                  key={cert.id}
-                  className="border-gold-primary/60 shadow-md"
-                >
+                <Card key={cert.id} className="border-gold-primary/60 shadow-md">
                   <CardHeader>
                     <div className="flex items-center justify-between">
                       <Badge variant="gold" className="gap-1">
@@ -332,12 +298,9 @@ export function StudentMotivationClient({
                         {cert.issued_at.slice(0, 10)}
                       </span>
                     </div>
-                    <CardTitle className="mt-2 text-lg">
-                      {cert.courseTitle}
-                    </CardTitle>
+                    <CardTitle className="mt-2 text-lg">{cert.courseTitle}</CardTitle>
                     <CardDescription>
-                      Awarded to{" "}
-                      {data.profile.full_name || data.profile.email}
+                      Awarded to {data.profile.full_name || data.profile.email}
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-1.5 text-xs text-muted-foreground">
@@ -345,24 +308,18 @@ export function StudentMotivationClient({
                       <strong className="text-foreground">
                         {t.motivation.certificateNumberLabel}:
                       </strong>{" "}
-                      <span className="font-mono">
-                        {cert.certificate_number}
-                      </span>
+                      <span className="font-mono">{cert.certificate_number}</span>
                     </p>
                     <p className="truncate">
                       <strong className="text-foreground">
                         {t.motivation.verificationHashLabel}:
                       </strong>{" "}
-                      <span className="font-mono">
-                        {cert.verification_hash}
-                      </span>
+                      <span className="font-mono">{cert.verification_hash}</span>
                     </p>
                     {cert.final_score !== null && (
                       <p className="flex items-center gap-1.5 text-emerald-600 dark:text-gold-foreground">
                         <CheckCircle2 className="size-3.5" />
-                        <span>
-                          Final Score: {Number(cert.final_score).toFixed(1)}%
-                        </span>
+                        <span>Final Score: {Number(cert.final_score).toFixed(1)}%</span>
                       </p>
                     )}
                   </CardContent>
@@ -374,9 +331,7 @@ export function StudentMotivationClient({
                       onClick={() => handlePrintCertificate(cert)}
                     >
                       <Download className="size-3.5" />
-                      <span>
-                        {t.motivation.downloadCertificatePdfButton}
-                      </span>
+                      <span>{t.motivation.downloadCertificatePdfButton}</span>
                     </Button>
                   </CardFooter>
                 </Card>

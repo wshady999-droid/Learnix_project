@@ -9,7 +9,8 @@ import { getStudentOverviewData } from "@/services/student/queries";
 
 export const metadata: Metadata = {
   title: "Student Dashboard | Learnix",
-  description: "Your enrolled courses, progress, upcoming exams, assignments, grades, and notifications.",
+  description:
+    "Your enrolled courses, progress, upcoming exams, assignments, grades, and notifications.",
 };
 
 async function StudentOverviewLoader() {

@@ -9,7 +9,8 @@ import { getTeacherCoursesData } from "@/services/teacher/queries";
 
 export const metadata: Metadata = {
   title: "Course & Curriculum Management | Learnix Teacher",
-  description: "Create courses, organize chapters, upload videos/PDFs/PowerPoints, schedule lessons, and set post-lesson quizzes.",
+  description:
+    "Create courses, organize chapters, upload videos/PDFs/PowerPoints, schedule lessons, and set post-lesson quizzes.",
 };
 
 async function TeacherCoursesLoader() {

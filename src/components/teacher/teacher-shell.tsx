@@ -27,11 +27,7 @@ import { LanguageSelector } from "@/components/i18n/language-selector";
 import { useLocale } from "@/components/i18n/locale-provider";
 import { GlobalSearchTrigger } from "@/components/shared/global-search-trigger";
 import { NotificationBell } from "@/components/shared/notification-bell";
-import {
-  AppSidebar,
-  AppTopbar,
-  MobileBottomNav,
-} from "@/components/navigation/app-navigation";
+import { AppSidebar, AppTopbar, MobileBottomNav } from "@/components/navigation/app-navigation";
 import { SidebarProvider } from "@/components/navigation/sidebar-provider";
 import { Button } from "@/components/ui/button";
 import { PWAInstallButton } from "@/components/pwa/pwa-install-button";
@@ -181,20 +177,24 @@ export function TeacherShell({
   // دالة الترجمة للـ 5 لغات
   const getWelcomeMessage = (loc: string) => {
     switch (loc) {
-      case "ar": return "أهلاً بعودتك،";
-      case "de": return "Willkommen zurück,";
-      case "it": return "Bentornato,";
-      case "fr": return "Bon retour,";
+      case "ar":
+        return "أهلاً بعودتك،";
+      case "de":
+        return "Willkommen zurück,";
+      case "it":
+        return "Bentornato,";
+      case "fr":
+        return "Bon retour,";
       case "en":
-      default: return "Welcome back,";
+      default:
+        return "Welcome back,";
     }
   };
 
   return (
     <SidebarProvider>
       <div className="relative flex min-h-dvh w-full bg-transparent text-foreground">
-
-        <div className="fixed inset-0 z-[-1] bg-[url('/student-light.png')] bg-cover bg-center bg-no-repeat bg-fixed dark:bg-[url('/student-dark.png')]" />
+        <div className="fixed inset-0 z-[-1] bg-[url('/student-light.png')] bg-cover bg-fixed bg-center bg-no-repeat dark:bg-[url('/student-dark.png')]" />
 
         <AppSidebar sections={sections} />
         <div className="flex min-w-0 flex-1 flex-col">
@@ -202,14 +202,14 @@ export function TeacherShell({
             sections={sections}
             title={`${getWelcomeMessage(locale)} ${teacherName}`}
             actions={
-              <div className="hidden md:flex items-center gap-2">
+              <div className="hidden items-center gap-2 md:flex">
                 <GlobalSearchTrigger />
                 <NotificationBell />
                 <LanguageSelector />
               </div>
             }
             endActions={
-              <div className="hidden md:flex items-center">
+              <div className="hidden items-center md:flex">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button
@@ -227,9 +227,7 @@ export function TeacherShell({
                       ) : (
                         <User className="size-4 text-emerald-500" aria-hidden="true" />
                       )}
-                      <span className="hidden max-w-32 truncate sm:inline">
-                        {teacherName}
-                      </span>
+                      <span className="hidden max-w-32 truncate sm:inline">{teacherName}</span>
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-56">
@@ -251,7 +249,11 @@ export function TeacherShell({
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem asChild>
-                      <PWAInstallButton variant="default" showLabel={true} className="w-full justify-start" />
+                      <PWAInstallButton
+                        variant="default"
+                        showLabel={true}
+                        className="w-full justify-start"
+                      />
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
@@ -260,9 +262,7 @@ export function TeacherShell({
                       onClick={handleSignOut}
                     >
                       <LogOut className="size-4" aria-hidden="true" />
-                      <span>
-                        {signingOut ? authT.common.signingOut : authT.common.signOut}
-                      </span>
+                      <span>{signingOut ? authT.common.signingOut : authT.common.signOut}</span>
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -312,7 +312,11 @@ export function TeacherShell({
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem asChild>
-                      <PWAInstallButton variant="default" showLabel={true} className="w-full justify-start" />
+                      <PWAInstallButton
+                        variant="default"
+                        showLabel={true}
+                        className="w-full justify-start"
+                      />
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
@@ -321,9 +325,7 @@ export function TeacherShell({
                       onClick={handleSignOut}
                     >
                       <LogOut className="size-4" aria-hidden="true" />
-                      <span>
-                        {signingOut ? authT.common.signingOut : authT.common.signOut}
-                      </span>
+                      <span>{signingOut ? authT.common.signingOut : authT.common.signOut}</span>
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>

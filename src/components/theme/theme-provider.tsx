@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 import { useMediaQuery } from "@/hooks/use-media-query";
 import {
@@ -70,16 +63,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       // Ignore storage write errors in restricted contexts
     }
 
-    const systemDark =
-      typeof window !== "undefined" && window.matchMedia(DARK_QUERY).matches;
+    const systemDark = typeof window !== "undefined" && window.matchMedia(DARK_QUERY).matches;
     const newResolved = resolveTheme(next, systemDark);
     setThemeState(next);
     applyTheme(newResolved);
 
-    window.setTimeout(
-      () => root.classList.remove("theme-transition"),
-      TRANSITION_MS,
-    );
+    window.setTimeout(() => root.classList.remove("theme-transition"), TRANSITION_MS);
   }, []);
 
   const value = useMemo(
@@ -87,14 +76,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     [theme, resolvedTheme, setTheme],
   );
 
-  return (
-    <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
-  );
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
 export function useTheme(): ThemeContextValue {
   const context = useContext(ThemeContext);
-  if (!context)
-    throw new Error("useTheme must be used within <ThemeProvider>.");
+  if (!context) throw new Error("useTheme must be used within <ThemeProvider>.");
   return context;
 }

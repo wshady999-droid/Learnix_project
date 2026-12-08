@@ -22,9 +22,7 @@ export function detectAssistantLanguage(text: string): "ar" | "en" {
 }
 
 export function getPoliteOffTopicRedirection(lang: "ar" | "en"): string {
-  return lang === "ar"
-    ? LEARNIX_OFF_TOPIC_REDIRECT_AR
-    : LEARNIX_OFF_TOPIC_REDIRECT_EN;
+  return lang === "ar" ? LEARNIX_OFF_TOPIC_REDIRECT_AR : LEARNIX_OFF_TOPIC_REDIRECT_EN;
 }
 
 const EDUCATIONAL_OR_PLATFORM_SIGNALS: ReadonlyArray<RegExp> = [

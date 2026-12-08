@@ -4,16 +4,10 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export const COURSE_THUMBNAIL_BUCKET = "course-thumbnails";
 export const MAX_COURSE_THUMBNAIL_BYTES = 5 * 1024 * 1024; // 5 MB
-export const ALLOWED_COURSE_THUMBNAIL_TYPES = [
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-] as const;
+export const ALLOWED_COURSE_THUMBNAIL_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 
 export function validateCourseThumbnailFile(file: File): string | null {
-  if (
-    !(ALLOWED_COURSE_THUMBNAIL_TYPES as readonly string[]).includes(file.type)
-  ) {
+  if (!(ALLOWED_COURSE_THUMBNAIL_TYPES as readonly string[]).includes(file.type)) {
     return "Only JPG, PNG, or WEBP images are allowed for the course cover.";
   }
 
@@ -44,9 +38,7 @@ export async function uploadCourseThumbnail(params: {
   }
 
   const supabase = createSupabaseBrowserClient();
-  const safeFileName = params.file.name
-    .replace(/[^a-zA-Z0-9._-]/g, "_")
-    .replace(/\.{2,}/g, "_");
+  const safeFileName = params.file.name.replace(/[^a-zA-Z0-9._-]/g, "_").replace(/\.{2,}/g, "_");
   const folder = params.folderId.trim() || "courses";
   const storagePath = `${folder}/${Date.now()}_${safeFileName}`;
 
@@ -62,9 +54,7 @@ export async function uploadCourseThumbnail(params: {
     throw new Error(uploadError.message);
   }
 
-  const { data } = supabase.storage
-    .from(COURSE_THUMBNAIL_BUCKET)
-    .getPublicUrl(storagePath);
+  const { data } = supabase.storage.from(COURSE_THUMBNAIL_BUCKET).getPublicUrl(storagePath);
 
   if (!data?.publicUrl) {
     throw new Error("Unable to retrieve public URL for uploaded course thumbnail.");

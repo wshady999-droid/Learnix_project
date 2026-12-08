@@ -33,7 +33,7 @@ export async function aiDeleteConversationAction(
   if (!auth.ok) return auth;
 
   const supabase = await createSupabaseServerClient();
-  
+
   // حذف المحادثة بشرط أن تكون ملك المستخدم الحالي
   const { error } = await supabase
     .from("ai_conversations")

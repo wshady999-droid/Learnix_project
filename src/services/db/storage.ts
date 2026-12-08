@@ -125,9 +125,7 @@ export function validateStorageUpload(
     };
   }
 
-  const sanitizedFileName = file.fileName
-    .replace(/[^a-zA-Z0-9._-]/g, "_")
-    .replace(/\.{2,}/g, "_");
+  const sanitizedFileName = file.fileName.replace(/[^a-zA-Z0-9._-]/g, "_").replace(/\.{2,}/g, "_");
 
   if (!sanitizedFileName) {
     return { ok: false, error: "Invalid file name." };

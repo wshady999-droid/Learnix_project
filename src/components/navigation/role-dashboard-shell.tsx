@@ -11,11 +11,7 @@ import { getCachedCallerProfile } from "@/services/db/utils";
  * in the logged-in user's exact role shell (`StudentShell`, `TeacherShell`, or `AdminShell`)
  * so navigation and theme chrome stay 100% consistent across pages.
  */
-export async function RoleDashboardShell({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export async function RoleDashboardShell({ children }: { children: React.ReactNode }) {
   await connection();
   const { userId, profile } = await getCachedCallerProfile();
 
@@ -27,8 +23,7 @@ export async function RoleDashboardShell({
     redirect("/login?reason=suspended");
   }
 
-  const displayName =
-    profile.full_name?.trim() || profile.email || "Learnix User";
+  const displayName = profile.full_name?.trim() || profile.email || "Learnix User";
 
   if (profile.role === "admin") {
     return (

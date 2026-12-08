@@ -76,8 +76,14 @@ export interface AuthDictionary {
     loginLink: string;
     validation: {
       fullNameMin: string;
+      fullNameInvalid: string;
       emailInvalid: string;
+      emailUppercase: string;
       phoneInvalid: string;
+      phoneTooShort: string;
+      phoneTooLong: string;
+      phoneNationalOnly: string;
+      phoneEgypt11Digits: string;
       specializationMin: string;
       qualificationsMin: string;
       avatarSizeError: string;
@@ -223,8 +229,18 @@ export const AUTH_DICTIONARIES: Readonly<Record<Locale, AuthDictionary>> = {
       loginLink: "Sign in",
       validation: {
         fullNameMin: "Full name must be at least 2 characters.",
+        fullNameInvalid:
+          "Full name may only contain Arabic or English letters, spaces, hyphens, and apostrophes (no numbers or special characters).",
         emailInvalid: "Please enter a valid email address.",
-        phoneInvalid: "Please enter a valid phone number (6–15 digits).",
+        emailUppercase:
+          "Email address must contain lowercase letters only (uppercase characters are not allowed).",
+        phoneInvalid: "Please enter a valid phone number for the selected country.",
+        phoneTooShort: "Phone number is too short for the selected country.",
+        phoneTooLong: "Phone number is too long for the selected country.",
+        phoneNationalOnly:
+          "Enter the national phone number only without the international dialing code.",
+        phoneEgypt11Digits:
+          "Enter a valid 11-digit Egyptian mobile number starting with 01 (e.g. 01012345678).",
         specializationMin: "Please specify your academic specialization (at least 3 characters).",
         qualificationsMin:
           "Please provide your educational and professional details (at least 20 characters).",
@@ -371,8 +387,16 @@ export const AUTH_DICTIONARIES: Readonly<Record<Locale, AuthDictionary>> = {
       loginLink: "تسجيل الدخول",
       validation: {
         fullNameMin: "يجب أن يتكون الاسم الكامل من حرفين على الأقل.",
+        fullNameInvalid:
+          "يجب أن يحتوي الاسم الكامل على حروف عربية أو إنجليزية ومسافات فقط (دون أرقام أو رموز خاصة).",
         emailInvalid: "يرجى إدخال بريد إلكتروني صحيح.",
-        phoneInvalid: "يرجى إدخال رقم هاتف صحيح (من 6 إلى 15 رقماً).",
+        emailUppercase: "يجب كتابة البريد الإلكتروني بأحرف صغيرة فقط (لا يُسمح بالأحرف الكبيرة).",
+        phoneInvalid: "يرجى إدخال رقم هاتف صحيح متوافق مع الدولة المحددة.",
+        phoneTooShort: "رقم الهاتف أقصر من المطلوب للدولة المحددة.",
+        phoneTooLong: "رقم الهاتف أطول من المسموح للدولة المحددة.",
+        phoneNationalOnly: "أدخل الرقم المحلي فقط دون مفتاح الدولة الدولي.",
+        phoneEgypt11Digits:
+          "يرجى إدخال رقم هاتف مصري صحيح مكون من 11 رقماً يبدأ بـ 01 (مثال: 01012345678).",
         specializationMin: "يرجى تحديد التخصص الأكاديمي (3 أحرف على الأقل).",
         qualificationsMin: "يرجى كتابة المؤهلات العلمية والمهنية (20 حرفاً على الأقل).",
         avatarSizeError: "يجب ألا يتجاوز حجم الصورة الشخصية 5 ميجابايت.",
@@ -401,8 +425,7 @@ export const AUTH_DICTIONARIES: Readonly<Record<Locale, AuthDictionary>> = {
     },
     profile: {
       pageTitle: "الملف الشخصي وأمان الحساب",
-      pageSubtitle:
-        "إدارة بياناتك الشخصية وصورتك واللغة والمظهر وتفضيلات الإشعارات وكلمة المرور.",
+      pageSubtitle: "إدارة بياناتك الشخصية وصورتك واللغة والمظهر وتفضيلات الإشعارات وكلمة المرور.",
       personalInfoTitle: "المعلومات الشخصية",
       personalInfoDescription: "تحديث الاسم ورقم الهاتف والنبذة الأكاديمية.",
       avatarSectionTitle: "الصورة الشخصية",
@@ -519,11 +542,20 @@ export const AUTH_DICTIONARIES: Readonly<Record<Locale, AuthDictionary>> = {
       loginLink: "Anmelden",
       validation: {
         fullNameMin: "Der vollständige Name muss mindestens 2 Zeichen enthalten.",
+        fullNameInvalid:
+          "Der vollständige Name darf nur Buchstaben, Leerzeichen, Bindestriche und Apostrophe enthalten (keine Zahlen oder Sonderzeichen).",
         emailInvalid: "Bitte geben Sie eine gültige E-Mail-Adresse ein.",
-        phoneInvalid: "Bitte geben Sie eine gültige Telefonnummer ein (6–15 Ziffern).",
+        emailUppercase:
+          "Die E-Mail-Adresse darf nur Kleinbuchstaben enthalten (Großbuchstaben sind nicht zulässig).",
+        phoneInvalid: "Bitte geben Sie eine gültige Telefonnummer für das ausgewählte Land ein.",
+        phoneTooShort: "Die Telefonnummer ist für das ausgewählte Land zu kurz.",
+        phoneTooLong: "Die Telefonnummer ist für das ausgewählte Land zu lang.",
+        phoneNationalOnly:
+          "Bitte geben Sie nur die nationale Nummer ohne internationale Vorwahl ein.",
+        phoneEgypt11Digits:
+          "Bitte geben Sie eine gültige 11-stellige ägyptische Mobilnummer mit 01 am Anfang ein.",
         specializationMin: "Bitte geben Sie Ihr Fachgebiet an (mindestens 3 Zeichen).",
-        qualificationsMin:
-          "Bitte beschreiben Sie Ihre Qualifikationen (mindestens 20 Zeichen).",
+        qualificationsMin: "Bitte beschreiben Sie Ihre Qualifikationen (mindestens 20 Zeichen).",
         avatarSizeError: "Das Profilbild darf maximal 5 MB groß sein.",
         avatarTypeError: "Nur JPEG-, PNG-, WebP- oder AVIF-Bilder sind zulässig.",
       },
@@ -553,7 +585,8 @@ export const AUTH_DICTIONARIES: Readonly<Record<Locale, AuthDictionary>> = {
       pageSubtitle:
         "Verwalten Sie persönliche Daten, Profilbild, Sprache, Design, Benachrichtigungen und Passwort.",
       personalInfoTitle: "Persönliche Angaben",
-      personalInfoDescription: "Aktualisieren Sie Name, Telefonnummer und akademische Kurzbiografie.",
+      personalInfoDescription:
+        "Aktualisieren Sie Name, Telefonnummer und akademische Kurzbiografie.",
       avatarSectionTitle: "Profilbild",
       uploadAvatarButton: "Neues Foto hochladen",
       uploadingAvatarButton: "Wird hochgeladen…",
@@ -668,8 +701,17 @@ export const AUTH_DICTIONARIES: Readonly<Record<Locale, AuthDictionary>> = {
       loginLink: "Accedi",
       validation: {
         fullNameMin: "Il nome completo deve contenere almeno 2 caratteri.",
+        fullNameInvalid:
+          "Il nome completo può contenere solo lettere, spazi, trattini e apostrofi (senza numeri o caratteri speciali).",
         emailInvalid: "Inserisci un indirizzo email valido.",
-        phoneInvalid: "Inserisci un numero di telefono valido (6–15 cifre).",
+        emailUppercase:
+          "L'indirizzo email deve contenere solo lettere minuscole (le maiuscole non sono consentite).",
+        phoneInvalid: "Inserisci un numero di telefono valido per il Paese selezionato.",
+        phoneTooShort: "Il numero di telefono è troppo corto per il Paese selezionato.",
+        phoneTooLong: "Il numero di telefono è troppo lungo per il Paese selezionato.",
+        phoneNationalOnly: "Inserisci solo il numero nazionale senza il prefisso internazionale.",
+        phoneEgypt11Digits:
+          "Inserisci un numero cellulare egiziano valido di 11 cifre che inizi con 01.",
         specializationMin: "Indica la tua specializzazione accademica (almeno 3 caratteri).",
         qualificationsMin:
           "Descrivi le tue qualifiche accademiche e professionali (almeno 20 caratteri).",
@@ -699,8 +741,7 @@ export const AUTH_DICTIONARIES: Readonly<Record<Locale, AuthDictionary>> = {
     },
     profile: {
       pageTitle: "Profilo e sicurezza dell'account",
-      pageSubtitle:
-        "Gestisci dati personali, foto profilo, lingua, tema, notifiche e password.",
+      pageSubtitle: "Gestisci dati personali, foto profilo, lingua, tema, notifiche e password.",
       personalInfoTitle: "Informazioni personali",
       personalInfoDescription: "Aggiorna nome, numero di telefono e biografia accademica.",
       avatarSectionTitle: "Foto profilo",
@@ -806,7 +847,8 @@ export const AUTH_DICTIONARIES: Readonly<Record<Locale, AuthDictionary>> = {
       avatarLabel: "Photo de profil",
       avatarHelp: "JPEG, PNG, WebP ou AVIF jusqu'à 5 Mo.",
       specializationLabel: "Spécialisation académique / Discipline",
-      specializationPlaceholder: "ex. Intelligence Artificielle, Mathématiques Appliquées, Physique",
+      specializationPlaceholder:
+        "ex. Intelligence Artificielle, Mathématiques Appliquées, Physique",
       qualificationsLabel: "Qualifications professionnelles et académiques",
       qualificationsPlaceholder:
         "Résumez votre diplôme, votre expérience d'enseignement, votre établissement et vos références…",
@@ -817,8 +859,18 @@ export const AUTH_DICTIONARIES: Readonly<Record<Locale, AuthDictionary>> = {
       loginLink: "Se connecter",
       validation: {
         fullNameMin: "Le nom complet doit comporter au moins 2 caractères.",
+        fullNameInvalid:
+          "Le nom complet ne peut contenir que des lettres, espaces, tirets et apostrophes (sans chiffres ni caractères spéciaux).",
         emailInvalid: "Veuillez saisir une adresse e-mail valide.",
-        phoneInvalid: "Veuillez saisir un numéro de téléphone valide (6 à 15 chiffres).",
+        emailUppercase:
+          "L'adresse e-mail doit contenir uniquement des lettres minuscules (les majuscules ne sont pas autorisées).",
+        phoneInvalid: "Veuillez saisir un numéro de téléphone valide pour le pays sélectionné.",
+        phoneTooShort: "Le numéro de téléphone est trop court pour le pays sélectionné.",
+        phoneTooLong: "Le numéro de téléphone est trop long pour le pays sélectionné.",
+        phoneNationalOnly:
+          "Saisissez uniquement le numéro national sans l'indicatif international.",
+        phoneEgypt11Digits:
+          "Veuillez saisir un numéro mobile égyptien valide à 11 chiffres commençant par 01.",
         specializationMin: "Veuillez indiquer votre spécialisation (au moins 3 caractères).",
         qualificationsMin:
           "Veuillez détailler vos qualifications académiques et professionnelles (au moins 20 caractères).",
@@ -852,7 +904,8 @@ export const AUTH_DICTIONARIES: Readonly<Record<Locale, AuthDictionary>> = {
       pageSubtitle:
         "Gérez vos informations personnelles, photo de profil, langue, thème, notifications et mot de passe.",
       personalInfoTitle: "Informations personnelles",
-      personalInfoDescription: "Mettez à jour votre nom, numéro de téléphone et biographie académique.",
+      personalInfoDescription:
+        "Mettez à jour votre nom, numéro de téléphone et biographie académique.",
       avatarSectionTitle: "Photo de profil",
       uploadAvatarButton: "Téléverser une nouvelle photo",
       uploadingAvatarButton: "Téléversement…",

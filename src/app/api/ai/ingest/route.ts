@@ -25,15 +25,11 @@ export async function POST(request: Request) {
 
   const courseId = String(formData.get("courseId") ?? "").trim();
   const lessonIdRaw = String(formData.get("lessonId") ?? "").trim();
-  const lessonId =
-    lessonIdRaw && lessonIdRaw !== "all" ? lessonIdRaw : null;
+  const lessonId = lessonIdRaw && lessonIdRaw !== "all" ? lessonIdRaw : null;
   const file = formData.get("file");
 
   if (!courseId) {
-    return NextResponse.json(
-      { ok: false, error: "Target courseId is required." },
-      { status: 400 },
-    );
+    return NextResponse.json({ ok: false, error: "Target courseId is required." }, { status: 400 });
   }
 
   if (!(file instanceof File)) {
@@ -72,8 +68,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         ok: false,
-        error:
-          "Only PDF, DOCX, PPTX, XLSX, TXT, and Markdown educational files are supported.",
+        error: "Only PDF, DOCX, PPTX, XLSX, TXT, and Markdown educational files are supported.",
       },
       { status: 400 },
     );
@@ -88,10 +83,7 @@ export async function POST(request: Request) {
   });
 
   if (!extraction.ok) {
-    return NextResponse.json(
-      { ok: false, error: extraction.error },
-      { status: 422 },
-    );
+    return NextResponse.json({ ok: false, error: extraction.error }, { status: 422 });
   }
 
   const chunks = chunkDocumentText(extraction.fullAnnotatedText);
@@ -120,10 +112,7 @@ export async function POST(request: Request) {
 
   const { error } = await supabase.from("ai_document_chunks").insert(rows);
   if (error) {
-    return NextResponse.json(
-      { ok: false, error: error.message },
-      { status: 403 },
-    );
+    return NextResponse.json({ ok: false, error: error.message }, { status: 403 });
   }
 
   return NextResponse.json({

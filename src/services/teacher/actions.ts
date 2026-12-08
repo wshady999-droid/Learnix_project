@@ -1375,12 +1375,9 @@ export async function teacherSaveGeneratedQuizAction(
   // Persist material references for AI grounding (exam_question_materials)
   if (createdQuestionIds.length > 0) {
     const supabase = await createSupabaseServerClient();
-    const uuidRegex =
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
     const uuidMaterialIds = parsed.data.materialIds.filter((id) => uuidRegex.test(id));
-    const ingestMaterialKeys = parsed.data.materialIds.filter((id) =>
-      id.startsWith("ingest:"),
-    );
+    const ingestMaterialKeys = parsed.data.materialIds.filter((id) => id.startsWith("ingest:"));
 
     const [materialsRes, lessonsRes, assignmentMatsRes] =
       uuidMaterialIds.length > 0
@@ -1468,9 +1465,7 @@ export async function teacherSaveGeneratedQuizAction(
           material_source_type: matchedSource?.sourceType ?? "selected_file",
           material_source_id: matchedSource?.sourceId ?? "selected_file",
           material_name:
-            qInput.sourceMaterialName ||
-            matchedSource?.name ||
-            "Selected Course Material",
+            qInput.sourceMaterialName || matchedSource?.name || "Selected Course Material",
           excerpt: excerptParts.join(" — ") || null,
           page_number: qInput.sourcePage ?? null,
         });
@@ -2425,74 +2420,104 @@ export async function teacherReviewPausedExamAttemptAction(
     return { ok: false, error: "You do not own this course." };
   }
 
-  const now = new Date();
-  const nowIso = now.toISOString();
+  // Prefer server-authoritative RPC (records audit trail, reviews pending violations, and notifies student)
+  const rpcDecision = parsed.data.decision === "approved" ? "approve_resume" : "cancel_attempt";
+  const rpcRes = await supabase.rpc("teacher_authorize_exam_resume", {
+    p_attempt_id: attempt.id,
+    p_decision: rpcDecision,
+    p_notes: parsed.data.reviewNotes || null,
+  });
 
-  if (parsed.data.decision === "approved") {
-    const fallbackRemaining = Math.max(
-      60,
-      Math.floor((new Date(attempt.expires_at).getTime() - now.getTime()) / 1000),
-    );
-    const resumeSeconds = Math.max(60, attempt.remaining_seconds ?? fallbackRemaining);
-    const nextExpiresAt = new Date(now.getTime() + resumeSeconds * 1000).toISOString();
+  if (rpcRes.error) {
+    // Fallback when Migration 28 RPC has not been manually executed yet
+    const now = new Date();
+    const nowIso = now.toISOString();
 
-    const { error } = await supabase
-      .from("exam_attempts")
-      .update({
-        is_paused: false,
-        resume_status: "approved",
-        expires_at: nextExpiresAt,
-        resume_reviewed_by: auth.data.userId,
-        resume_reviewed_at: nowIso,
-        resume_review_notes: parsed.data.reviewNotes || null,
-      })
-      .eq("id", attempt.id);
+    if (parsed.data.decision === "approved") {
+      const fallbackRemaining = Math.max(
+        60,
+        Math.floor((new Date(attempt.expires_at).getTime() - now.getTime()) / 1000),
+      );
+      const resumeSeconds = Math.max(60, attempt.remaining_seconds ?? fallbackRemaining);
 
-    if (error) return { ok: false, error: error.message };
+      const { error } = await supabase
+        .from("exam_attempts")
+        .update({
+          // Keep is_paused=true so timer remains frozen until student re-verifies camera via studentConfirmExamResumeAction
+          is_paused: true,
+          remaining_seconds: resumeSeconds,
+          resume_status: "approved",
+          resume_reviewed_by: auth.data.userId,
+          resume_reviewed_at: nowIso,
+          resume_review_notes: parsed.data.reviewNotes || null,
+        })
+        .eq("id", attempt.id);
 
-    await supabase.rpc("dispatch_event_notification", {
-      p_title: `Exam Resume Approved: ${exam.title}`,
-      p_body: `Your instructor approved your request to resume "${exam.title}".${
-        parsed.data.reviewNotes ? ` Note: ${parsed.data.reviewNotes}` : ""
-      }`,
-      p_type: "exam",
-      p_recipient_ids: [attempt.student_id],
-      p_target_scope: "individual",
-      p_course_id: exam.course_id,
-      p_action_url: `/student/exams/${exam.id}`,
-    });
-  } else {
-    const { error } = await supabase
-      .from("exam_attempts")
-      .update({
-        is_paused: false,
-        status: "invalidated",
-        submitted_at: nowIso,
-        resume_status: "rejected",
-        resume_reviewed_by: auth.data.userId,
-        resume_reviewed_at: nowIso,
-        resume_review_notes: parsed.data.reviewNotes || null,
-      })
-      .eq("id", attempt.id);
+      if (error) return { ok: false, error: error.message };
 
-    if (error) return { ok: false, error: error.message };
+      await supabase.rpc("dispatch_event_notification", {
+        p_title: `Exam Resume Authorized: ${exam.title}`,
+        p_body: `Your instructor authorized you to continue "${exam.title}". Re-verify your camera to resume.${
+          parsed.data.reviewNotes ? ` Note: ${parsed.data.reviewNotes}` : ""
+        }`,
+        p_type: "exam",
+        p_recipient_ids: [attempt.student_id],
+        p_target_scope: "individual",
+        p_course_id: exam.course_id,
+        p_action_url: `/student/exams/${exam.id}`,
+      });
+    } else {
+      const { error } = await supabase
+        .from("exam_attempts")
+        .update({
+          is_paused: false,
+          status: "invalidated",
+          submitted_at: nowIso,
+          resume_status: "rejected",
+          resume_reviewed_by: auth.data.userId,
+          resume_reviewed_at: nowIso,
+          resume_review_notes: parsed.data.reviewNotes || null,
+        })
+        .eq("id", attempt.id);
 
-    await supabase.rpc("dispatch_event_notification", {
-      p_title: `Exam Attempt Closed: ${exam.title}`,
-      p_body: `Your paused attempt on "${exam.title}" was closed by your instructor.${
-        parsed.data.reviewNotes ? ` Reason: ${parsed.data.reviewNotes}` : ""
-      }`,
-      p_type: "security",
-      p_recipient_ids: [attempt.student_id],
-      p_target_scope: "individual",
-      p_course_id: exam.course_id,
-      p_action_url: `/student/exams`,
-    });
+      if (error) return { ok: false, error: error.message };
+
+      await supabase.rpc("dispatch_event_notification", {
+        p_title: `Exam Attempt Closed: ${exam.title}`,
+        p_body: `Your paused attempt on "${exam.title}" was closed by your instructor.${
+          parsed.data.reviewNotes ? ` Reason: ${parsed.data.reviewNotes}` : ""
+        }`,
+        p_type: "security",
+        p_recipient_ids: [attempt.student_id],
+        p_target_scope: "individual",
+        p_course_id: exam.course_id,
+        p_action_url: `/student/exams`,
+      });
+    }
   }
 
+  await logTeacherAudit({
+    actorId: auth.data.userId,
+    action:
+      parsed.data.decision === "approved"
+        ? "teacher.exam_attempt.resume_approved"
+        : "teacher.exam_attempt.resume_rejected",
+    entityType: "exam_attempts",
+    entityId: attempt.id,
+    newValues: {
+      examId: exam.id,
+      studentId: attempt.student_id,
+      decision: parsed.data.decision,
+      reviewNotes: parsed.data.reviewNotes ?? null,
+    },
+  });
+
+  revalidatePath("/teacher");
+  revalidatePath("/teacher/exams");
   revalidatePath("/teacher/assignments");
   revalidatePath("/student/exams");
   revalidatePath(`/student/exams/${exam.id}`);
+  revalidatePath("/student/ai-assistant");
   return { ok: true, data: { decision: parsed.data.decision } };
 }
 
@@ -2534,7 +2559,13 @@ export async function teacherCancelExamAttemptAction(
     return { ok: false, error: "Exam attempt not found." };
   }
 
-  const exam = attempt.exams as { id: string; title: string; course_id: string; total_points: number; passing_score: number } | null;
+  const exam = attempt.exams as {
+    id: string;
+    title: string;
+    course_id: string;
+    total_points: number;
+    passing_score: number;
+  } | null;
   if (!exam) {
     return { ok: false, error: "Exam not found." };
   }

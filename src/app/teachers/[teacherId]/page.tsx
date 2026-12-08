@@ -18,13 +18,7 @@ import {
 import { LoadingState } from "@/components/feedback/loading-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getPublicTeacherProfileData } from "@/services/shared/queries";
 
 export const metadata: Metadata = {
@@ -62,7 +56,7 @@ async function PublicTeacherProfileLoader({
         </div>
 
         {/* Hero Profile Card */}
-        <Card className="overflow-hidden border-border bg-card text-foreground backdrop-blur-xl shadow-[0_12px_36px_rgba(0,0,0,0.35)]">
+        <Card className="overflow-hidden border-border bg-card text-foreground shadow-[0_12px_36px_rgba(0,0,0,0.35)] backdrop-blur-xl">
           <CardContent className="grid gap-6 p-6 sm:p-8 lg:grid-cols-12">
             <div className="flex flex-col items-start gap-4 sm:flex-row lg:col-span-8">
               {profile.avatarUrl ? (
@@ -82,9 +76,7 @@ async function PublicTeacherProfileLoader({
                   <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
                     {profile.fullName}
                   </h1>
-                  <p className="mt-1 text-sm font-medium text-emerald-400">
-                    {profile.headline}
-                  </p>
+                  <p className="mt-1 text-sm font-medium text-emerald-400">{profile.headline}</p>
                 </div>
 
                 <p className="max-w-2xl text-sm leading-relaxed whitespace-pre-wrap text-muted-foreground">
@@ -95,8 +87,8 @@ async function PublicTeacherProfileLoader({
                   {profile.experienceYears !== null && (
                     <Badge variant="outline" className="gap-1 border-border">
                       <Briefcase className="size-3 text-emerald-400" />
-                      {profile.experienceYears}{" "}
-                      {profile.experienceYears === 1 ? "year" : "years"} teaching
+                      {profile.experienceYears} {profile.experienceYears === 1 ? "year" : "years"}{" "}
+                      teaching
                     </Badge>
                   )}
                   <Badge variant="outline" className="gap-1 border-border">
@@ -134,20 +126,14 @@ async function PublicTeacherProfileLoader({
               <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-center">
                 <Award className="mx-auto size-5 text-emerald-400" />
                 <p className="mt-2 text-2xl font-bold text-foreground">
-                  {profile.averageTeacherRating > 0
-                    ? `${profile.averageTeacherRating}★`
-                    : "New"}
+                  {profile.averageTeacherRating > 0 ? `${profile.averageTeacherRating}★` : "New"}
                 </p>
-                <p className="text-xs text-muted-foreground">
-                  Instructor Rating
-                </p>
+                <p className="text-xs text-muted-foreground">Instructor Rating</p>
               </div>
               <div className="rounded-xl border border-border bg-popover p-4 text-center">
                 <Star className="mx-auto size-5 text-amber-400" />
                 <p className="mt-2 text-2xl font-bold text-foreground">
-                  {profile.averageCourseRating > 0
-                    ? `${profile.averageCourseRating}★`
-                    : "New"}
+                  {profile.averageCourseRating > 0 ? `${profile.averageCourseRating}★` : "New"}
                 </p>
                 <p className="text-xs text-muted-foreground">
                   Avg Course Rating ({profile.totalReviews} reviews)
@@ -206,9 +192,7 @@ async function PublicTeacherProfileLoader({
                 >
                   <div>
                     <img
-                      src={
-                        course.thumbnailUrl?.trim() || "/learnix-hero.jpg"
-                      }
+                      src={course.thumbnailUrl?.trim() || "/learnix-hero.jpg"}
                       alt={course.title}
                       className="h-44 w-full object-cover"
                     />
@@ -222,13 +206,9 @@ async function PublicTeacherProfileLoader({
                           </span>
                         )}
                       </div>
-                      <CardTitle className="mt-2 line-clamp-2 text-base">
-                        {course.title}
-                      </CardTitle>
+                      <CardTitle className="mt-2 line-clamp-2 text-base">{course.title}</CardTitle>
                       <CardDescription className="line-clamp-2 text-xs">
-                        {course.subtitle ||
-                          course.description ||
-                          "Structured Learnix curriculum"}
+                        {course.subtitle || course.description || "Structured Learnix curriculum"}
                       </CardDescription>
                     </CardHeader>
                   </div>
@@ -261,10 +241,7 @@ async function PublicTeacherProfileLoader({
           ) : (
             <div className="grid gap-4 md:grid-cols-2">
               {profile.reviews.map((rev) => (
-                <Card
-                  key={rev.id}
-                  className="border-border bg-card p-4 text-xs"
-                >
+                <Card key={rev.id} className="border-border bg-card p-4 text-xs">
                   <div className="flex items-start justify-between gap-2">
                     <div className="space-y-0.5">
                       <p className="flex items-center gap-1.5 font-semibold text-foreground">

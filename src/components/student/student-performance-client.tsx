@@ -26,13 +26,7 @@ import { EmptyState } from "@/components/feedback/empty-state";
 import { useLocale } from "@/components/i18n/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -46,27 +40,18 @@ import { getStudentDictionary } from "@/i18n/student-dictionaries";
 import { cn } from "@/lib/utils";
 import type { StudentPerformanceAndGrowthData } from "@/services/student/queries";
 
-const DARK_GLASS_CARD =
-  "border-border bg-card text-card-foreground backdrop-blur-xl shadow-sm";
+const DARK_GLASS_CARD = "border-border bg-card text-card-foreground backdrop-blur-xl shadow-sm";
 
 const KPI_GLASS_CARD =
   "border-border bg-card text-card-foreground backdrop-blur-xl shadow-sm transition-all duration-300 ease-out hover:-translate-y-1 hover:scale-[1.02] hover:border-primary/45 hover:bg-accent";
 
-type DatePreset =
-  | "today"
-  | "last_2_days"
-  | "last_7_days"
-  | "last_30_days"
-  | "all_time"
-  | "custom";
+type DatePreset = "today" | "last_2_days" | "last_7_days" | "last_30_days" | "all_time" | "custom";
 
 interface StudentPerformanceClientProps {
   data: StudentPerformanceAndGrowthData;
 }
 
-export function StudentPerformanceClient({
-  data,
-}: StudentPerformanceClientProps) {
+export function StudentPerformanceClient({ data }: StudentPerformanceClientProps) {
   const { locale } = useLocale();
   const t = getStudentDictionary(locale);
 
@@ -143,10 +128,8 @@ export function StudentPerformanceClient({
     filteredResults.length > 0
       ? Number(
           (
-            filteredResults.reduce(
-              (sum, r) => sum + Number(r.score_percent ?? 0),
-              0,
-            ) / filteredResults.length
+            filteredResults.reduce((sum, r) => sum + Number(r.score_percent ?? 0), 0) /
+            filteredResults.length
           ).toFixed(1),
         )
       : 0;
@@ -155,10 +138,8 @@ export function StudentPerformanceClient({
     filteredAssignmentGrades.length > 0
       ? Number(
           (
-            filteredAssignmentGrades.reduce(
-              (sum, g) => sum + g.scorePercent,
-              0,
-            ) / filteredAssignmentGrades.length
+            filteredAssignmentGrades.reduce((sum, g) => sum + g.scorePercent, 0) /
+            filteredAssignmentGrades.length
           ).toFixed(1),
         )
       : 0;
@@ -169,11 +150,7 @@ export function StudentPerformanceClient({
   ];
   const overallAverageGrade =
     combinedScores.length > 0
-      ? Number(
-          (
-            combinedScores.reduce((a, b) => a + b, 0) / combinedScores.length
-          ).toFixed(1),
-        )
+      ? Number((combinedScores.reduce((a, b) => a + b, 0) / combinedScores.length).toFixed(1))
       : 0;
 
   const overallCourseProgress =
@@ -191,10 +168,7 @@ export function StudentPerformanceClient({
   ).length;
 
   const studyMinutes = Math.round(
-    filteredStudySessions.reduce(
-      (sum, s) => sum + Number(s.duration_seconds ?? 0),
-      0,
-    ) / 60,
+    filteredStudySessions.reduce((sum, s) => sum + Number(s.duration_seconds ?? 0), 0) / 60,
   );
 
   const trendSeries = useMemo(() => {
@@ -269,7 +243,8 @@ export function StudentPerformanceClient({
             {t.performance.title}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Real-time analytics across course completion, quiz scores, assignment grades, and study activity.
+            Real-time analytics across course completion, quiz scores, assignment grades, and study
+            activity.
           </p>
         </div>
 
@@ -298,9 +273,7 @@ export function StudentPerformanceClient({
       {preset === "custom" && (
         <Card className={DARK_GLASS_CARD}>
           <CardContent className="flex flex-wrap items-center gap-4 py-3 text-xs">
-            <span className="font-semibold text-foreground">
-              Custom Date Range:
-            </span>
+            <span className="font-semibold text-foreground">Custom Date Range:</span>
             <div className="flex items-center gap-2">
               <span>From</span>
               <Input
@@ -333,8 +306,7 @@ export function StudentPerformanceClient({
               className={cn(
                 "group",
                 KPI_GLASS_CARD,
-                item.highlight &&
-                  "border-[#C99A22]/50 shadow-[0_0_24px_rgba(201,154,34,0.12)]",
+                item.highlight && "border-[#C99A22]/50 shadow-[0_0_24px_rgba(201,154,34,0.12)]",
               )}
             >
               <CardContent className="flex items-center justify-between p-4">
@@ -342,12 +314,8 @@ export function StudentPerformanceClient({
                   <p className="text-xs font-medium text-muted-foreground transition-colors group-hover:text-gold-foreground">
                     {item.label}
                   </p>
-                  <p className="mt-1 text-xl font-bold text-foreground">
-                    {item.value}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-muted-foreground">
-                    {item.sub}
-                  </p>
+                  <p className="mt-1 text-xl font-bold text-foreground">{item.value}</p>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">{item.sub}</p>
                 </div>
                 <div className="rounded-lg border border-emerald-400/25 bg-emerald-500/15 p-2.5 text-gold-foreground transition-transform duration-300 group-hover:scale-110">
                   <Icon className="size-4" />
@@ -376,17 +344,9 @@ export function StudentPerformanceClient({
               />
             ) : (
               <div className="h-72 w-full">
-                <ResponsiveContainer
-                  width="100%"
-                  height="100%"
-                  minWidth={0}
-                  minHeight={260}
-                >
+                <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={260}>
                   <LineChart data={trendSeries}>
-                    <CartesianGrid
-                      strokeDasharray="3 3"
-                      stroke="rgba(255,255,255,0.12)"
-                    />
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.12)" />
                     <XAxis dataKey="name" fontSize={11} />
                     <YAxis fontSize={12} domain={[0, 100]} />
                     <Tooltip />
@@ -410,9 +370,7 @@ export function StudentPerformanceClient({
             <CardTitle className="text-base">
               Course Completion, Quiz & Assignment Averages
             </CardTitle>
-            <CardDescription>
-              Per-course breakdown across all enrolled courses.
-            </CardDescription>
+            <CardDescription>Per-course breakdown across all enrolled courses.</CardDescription>
           </CardHeader>
           <CardContent className="pt-5">
             {courseComparisonChart.length === 0 ? (
@@ -423,17 +381,9 @@ export function StudentPerformanceClient({
               />
             ) : (
               <div className="h-72 w-full">
-                <ResponsiveContainer
-                  width="100%"
-                  height="100%"
-                  minWidth={0}
-                  minHeight={260}
-                >
+                <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={260}>
                   <BarChart data={courseComparisonChart}>
-                    <CartesianGrid
-                      strokeDasharray="3 3"
-                      stroke="rgba(255,255,255,0.12)"
-                    />
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.12)" />
                     <XAxis dataKey="course" fontSize={12} />
                     <YAxis fontSize={12} domain={[0, 100]} />
                     <Tooltip />
@@ -491,13 +441,8 @@ export function StudentPerformanceClient({
                 </TableHeader>
                 <TableBody>
                   {filteredResults.map((r) => (
-                    <TableRow
-                      key={r.id}
-                      className="border-border hover:bg-muted/50"
-                    >
-                      <TableCell className="font-semibold text-foreground">
-                        {r.examTitle}
-                      </TableCell>
+                    <TableRow key={r.id} className="border-border hover:bg-muted/50">
+                      <TableCell className="font-semibold text-foreground">{r.examTitle}</TableCell>
                       <TableCell className="text-xs">{r.courseTitle}</TableCell>
                       <TableCell className="font-mono text-xs">
                         {Number(r.score_percent).toFixed(1)}%
@@ -519,9 +464,7 @@ export function StudentPerformanceClient({
           <CardHeader className="border-b border-border">
             <CardTitle className="flex items-center gap-2 text-base">
               <FileText className="size-4 text-[#C99A22]" />
-              <span>
-                Assignment Grades ({filteredAssignmentGrades.length})
-              </span>
+              <span>Assignment Grades ({filteredAssignmentGrades.length})</span>
             </CardTitle>
           </CardHeader>
           <CardContent className="pt-4">
@@ -543,10 +486,7 @@ export function StudentPerformanceClient({
                 </TableHeader>
                 <TableBody>
                   {filteredAssignmentGrades.map((g) => (
-                    <TableRow
-                      key={g.id}
-                      className="border-border hover:bg-muted/50"
-                    >
+                    <TableRow key={g.id} className="border-border hover:bg-muted/50">
                       <TableCell className="font-semibold text-foreground">
                         {g.assignmentTitle}
                       </TableCell>

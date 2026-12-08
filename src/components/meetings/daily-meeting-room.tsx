@@ -27,12 +27,15 @@ export function DailyMeetingRoom({ meetingId }: { meetingId: string }) {
         if (active) setLoading(false);
       }
     })();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [meetingId]);
 
   if (loading) return <p className="text-sm text-muted-foreground">{t.common.loading}</p>;
   if (error) return <p className="text-sm text-destructive">{error}</p>;
-  if (!roomUrl || !token) return <p className="text-sm text-destructive">{t.meetings.permissionDenied}</p>;
+  if (!roomUrl || !token)
+    return <p className="text-sm text-destructive">{t.meetings.permissionDenied}</p>;
 
   return (
     <iframe

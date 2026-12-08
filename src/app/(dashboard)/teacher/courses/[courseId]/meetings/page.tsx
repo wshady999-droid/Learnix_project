@@ -5,7 +5,13 @@ import { useLocale } from "@/components/i18n/locale-provider";
 import { MeetingForm } from "@/components/meetings/meeting-form";
 import { MeetingListState } from "@/components/meetings/meeting-list-state";
 
-type Meeting = { id: string; title: string; status: string; scheduled_start: string; scheduled_end: string };
+type Meeting = {
+  id: string;
+  title: string;
+  status: string;
+  scheduled_start: string;
+  scheduled_end: string;
+};
 
 export default function TeacherCourseMeetingsPage({ params }: { params: { courseId: string } }) {
   const { t } = useLocale();

@@ -23,15 +23,7 @@ import {
 import { cn } from "@/lib/utils";
 
 export type LearnixFileCategory =
-  | "pdf"
-  | "word"
-  | "powerpoint"
-  | "excel"
-  | "video"
-  | "image"
-  | "text"
-  | "archive"
-  | "unsupported";
+  "pdf" | "word" | "powerpoint" | "excel" | "video" | "image" | "text" | "archive" | "unsupported";
 
 export interface LearnixFilePreviewProps {
   bucketId: string;
@@ -52,10 +44,7 @@ export function categorizeLearnixFile(
   if (mime.startsWith("video/") || /\.(mp4|webm|mov|avi|mkv)$/.test(name)) {
     return "video";
   }
-  if (
-    mime.startsWith("image/") ||
-    /\.(jpg|jpeg|png|webp|avif|gif|svg)$/.test(name)
-  ) {
+  if (mime.startsWith("image/") || /\.(jpg|jpeg|png|webp|avif|gif|svg)$/.test(name)) {
     return "image";
   }
   if (mime === "application/pdf" || name.endsWith(".pdf")) {
@@ -87,11 +76,7 @@ export function categorizeLearnixFile(
   ) {
     return "excel";
   }
-  if (
-    mime.startsWith("text/") ||
-    name.endsWith(".txt") ||
-    name.endsWith(".md")
-  ) {
+  if (mime.startsWith("text/") || name.endsWith(".txt") || name.endsWith(".md")) {
     return "text";
   }
   if (name.endsWith(".zip") || name.endsWith(".rar") || name.endsWith(".7z")) {
@@ -121,19 +106,15 @@ export function LearnixFilePreview({
   className,
 }: LearnixFilePreviewProps) {
   const category = categorizeLearnixFile(mimeType, fileName);
-  const isOffice =
-    category === "word" || category === "powerpoint" || category === "excel";
-  const isExtractable =
-    isOffice || category === "text" || fileName.toLowerCase().endsWith(".csv");
+  const isOffice = category === "word" || category === "powerpoint" || category === "excel";
+  const isExtractable = isOffice || category === "text" || fileName.toLowerCase().endsWith(".csv");
 
   const [retryTick, setRetryTick] = useState(0);
   const previewKey = `${bucketId}:${storagePath}:${fileName}:${retryTick}`;
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [signedUrl, setSignedUrl] = useState<string | null>(null);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
-  const [extracted, setExtracted] = useState<ExtractedDocumentPreview | null>(
-    null,
-  );
+  const [extracted, setExtracted] = useState<ExtractedDocumentPreview | null>(null);
   const [officeMode, setOfficeMode] = useState<"embed" | "reader">(
     fileName.toLowerCase().endsWith(".csv") ? "reader" : "embed",
   );
@@ -199,27 +180,17 @@ export function LearnixFilePreview({
     <Card className={cn("border-border/80 bg-card/60", className)}>
       <CardHeader className="flex flex-wrap items-center justify-between gap-2 pb-3">
         <div className="flex min-w-0 items-center gap-2">
-          {category === "pdf" && (
-            <FileText className="size-4 shrink-0 text-emerald-500" />
-          )}
-          {category === "word" && (
-            <FileText className="size-4 shrink-0 text-blue-500" />
-          )}
+          {category === "pdf" && <FileText className="size-4 shrink-0 text-emerald-500" />}
+          {category === "word" && <FileText className="size-4 shrink-0 text-blue-500" />}
           {category === "powerpoint" && (
             <Presentation className="size-4 shrink-0 text-orange-500" />
           )}
-          {category === "excel" && (
-            <FileSpreadsheet className="size-4 shrink-0 text-green-500" />
+          {category === "excel" && <FileSpreadsheet className="size-4 shrink-0 text-green-500" />}
+          {category === "video" && <Video className="size-4 shrink-0 text-red-500" />}
+          {category === "image" && <ImageIcon className="size-4 shrink-0 text-purple-500" />}
+          {!["pdf", "word", "powerpoint", "excel", "video", "image"].includes(category) && (
+            <FileText className="size-4 shrink-0 text-muted-foreground" />
           )}
-          {category === "video" && (
-            <Video className="size-4 shrink-0 text-red-500" />
-          )}
-          {category === "image" && (
-            <ImageIcon className="size-4 shrink-0 text-purple-500" />
-          )}
-          {!["pdf", "word", "powerpoint", "excel", "video", "image"].includes(
-            category,
-          ) && <FileText className="size-4 shrink-0 text-muted-foreground" />}
           <span className="max-w-[260px] truncate text-sm font-semibold text-foreground">
             {fileName}
           </span>
@@ -264,9 +235,7 @@ export function LearnixFilePreview({
         {loading && (
           <div className="flex flex-col items-center gap-2">
             <Spinner />
-            <p className="text-xs text-muted-foreground">
-              Preparing secure preview…
-            </p>
+            <p className="text-xs text-muted-foreground">Preparing secure preview…</p>
           </div>
         )}
 
@@ -274,11 +243,7 @@ export function LearnixFilePreview({
           <div className="flex flex-col items-center gap-2 p-4 text-center">
             <EyeOff className="size-6 text-muted-foreground" />
             <p className="text-sm text-muted-foreground">{error}</p>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleRetryPreview}
-            >
+            <Button variant="outline" size="sm" onClick={handleRetryPreview}>
               <RefreshCw className="mr-1 size-3.5" />
               Retry
             </Button>
@@ -289,11 +254,7 @@ export function LearnixFilePreview({
           <>
             {category === "pdf" && (
               <div className="h-[480px] w-full overflow-hidden rounded-lg border border-border/60 bg-background">
-                <iframe
-                  src={signedUrl}
-                  className="h-full w-full"
-                  title={fileName}
-                />
+                <iframe src={signedUrl} className="h-full w-full" title={fileName} />
               </div>
             )}
 
@@ -318,11 +279,7 @@ export function LearnixFilePreview({
 
             {isOffice && officeMode === "embed" && officeEmbedUrl && (
               <div className="h-[480px] w-full overflow-hidden rounded-lg border border-border/60 bg-background">
-                <iframe
-                  src={officeEmbedUrl}
-                  className="h-full w-full"
-                  title={fileName}
-                />
+                <iframe src={officeEmbedUrl} className="h-full w-full" title={fileName} />
               </div>
             )}
 
@@ -330,15 +287,13 @@ export function LearnixFilePreview({
               <div className="max-h-[460px] w-full space-y-4 overflow-y-auto rounded-lg border border-border/60 bg-background/80 p-4 text-xs">
                 {!extracted || extracted.sections.length === 0 ? (
                   <p className="text-muted-foreground">
-                    No inline text extracted. Switch to Office Viewer or click
-                    Download to inspect the original file.
+                    No inline text extracted. Switch to Office Viewer or click Download to inspect
+                    the original file.
                   </p>
                 ) : (
                   extracted.sections.map((sec, idx) => (
                     <div key={idx} className="space-y-2">
-                      <h4 className="font-semibold text-foreground">
-                        {sec.heading}
-                      </h4>
+                      <h4 className="font-semibold text-foreground">{sec.heading}</h4>
                       {sec.rows && sec.rows.length > 0 ? (
                         <div className="overflow-x-auto rounded border border-border/60">
                           <table className="w-full border-collapse text-left text-[11px]">

@@ -23,11 +23,7 @@ import { LanguageSelector } from "@/components/i18n/language-selector";
 import { useLocale } from "@/components/i18n/locale-provider";
 import { GlobalSearchTrigger } from "@/components/shared/global-search-trigger";
 import { NotificationBell } from "@/components/shared/notification-bell";
-import {
-  AppSidebar,
-  AppTopbar,
-  MobileBottomNav,
-} from "@/components/navigation/app-navigation";
+import { AppSidebar, AppTopbar, MobileBottomNav } from "@/components/navigation/app-navigation";
 import { SidebarProvider } from "@/components/navigation/sidebar-provider";
 import { Button } from "@/components/ui/button";
 import { PWAInstallButton } from "@/components/pwa/pwa-install-button";
@@ -51,12 +47,7 @@ interface AdminShellProps {
   children: React.ReactNode;
 }
 
-export function AdminShell({
-  adminName,
-  adminEmail,
-  adminAvatarUrl,
-  children,
-}: AdminShellProps) {
+export function AdminShell({ adminName, adminEmail, adminAvatarUrl, children }: AdminShellProps) {
   const router = useRouter();
   const { locale } = useLocale();
   const adminT = getAdminDictionary(locale);
@@ -151,36 +142,40 @@ export function AdminShell({
   // دالة الترجمة للـ 5 لغات مع اللقب
   const getWelcomeMessage = (loc: string) => {
     switch (loc) {
-      case "ar": return "أهلاً بعودتك، بشمنهدس";
-      case "de": return "Willkommen zurück, Ing."; 
-      case "it": return "Bentornato, Ing.";        
-      case "fr": return "Bon retour, Ing.";        
+      case "ar":
+        return "أهلاً بعودتك، بشمنهدس";
+      case "de":
+        return "Willkommen zurück, Ing.";
+      case "it":
+        return "Bentornato, Ing.";
+      case "fr":
+        return "Bon retour, Ing.";
       case "en":
-      default: return "Welcome back, Eng.";        
+      default:
+        return "Welcome back, Eng.";
     }
   };
 
   return (
     <SidebarProvider>
       <div className="relative flex min-h-dvh w-full bg-transparent text-foreground">
-        
         {/* الباكجراوند الثابت */}
-        <div className="fixed inset-0 z-[-1] bg-[url('/student-light.png')] bg-cover bg-center bg-no-repeat bg-fixed dark:bg-[url('/student-dark.png')]" />
-        
+        <div className="fixed inset-0 z-[-1] bg-[url('/student-light.png')] bg-cover bg-fixed bg-center bg-no-repeat dark:bg-[url('/student-dark.png')]" />
+
         <AppSidebar sections={sections} />
         <div className="flex min-w-0 flex-1 flex-col">
           <AppTopbar
             sections={sections}
             title={`${getWelcomeMessage(locale)} ${adminName}`}
             actions={
-              <div className="hidden md:flex items-center gap-2">
+              <div className="hidden items-center gap-2 md:flex">
                 <GlobalSearchTrigger />
                 <NotificationBell />
                 <LanguageSelector />
               </div>
             }
             endActions={
-              <div className="hidden md:flex items-center">
+              <div className="hidden items-center md:flex">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button
@@ -198,9 +193,7 @@ export function AdminShell({
                       ) : (
                         <User className="size-4 text-emerald-500" aria-hidden="true" />
                       )}
-                      <span className="hidden max-w-32 truncate sm:inline">
-                        {adminName}
-                      </span>
+                      <span className="hidden max-w-32 truncate sm:inline">{adminName}</span>
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-56">
@@ -222,7 +215,11 @@ export function AdminShell({
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem asChild>
-                      <PWAInstallButton variant="default" showLabel={true} className="w-full justify-start" />
+                      <PWAInstallButton
+                        variant="default"
+                        showLabel={true}
+                        className="w-full justify-start"
+                      />
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
@@ -231,9 +228,7 @@ export function AdminShell({
                       onClick={handleSignOut}
                     >
                       <LogOut className="size-4" aria-hidden="true" />
-                      <span>
-                        {signingOut ? authT.common.signingOut : authT.common.signOut}
-                      </span>
+                      <span>{signingOut ? authT.common.signingOut : authT.common.signOut}</span>
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -283,7 +278,11 @@ export function AdminShell({
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem asChild>
-                      <PWAInstallButton variant="default" showLabel={true} className="w-full justify-start" />
+                      <PWAInstallButton
+                        variant="default"
+                        showLabel={true}
+                        className="w-full justify-start"
+                      />
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
@@ -292,9 +291,7 @@ export function AdminShell({
                       onClick={handleSignOut}
                     >
                       <LogOut className="size-4" aria-hidden="true" />
-                      <span>
-                        {signingOut ? authT.common.signingOut : authT.common.signOut}
-                      </span>
+                      <span>{signingOut ? authT.common.signingOut : authT.common.signOut}</span>
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>

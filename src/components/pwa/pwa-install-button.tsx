@@ -33,8 +33,10 @@ function getInitialIOS(): boolean {
 
 function getInitialStandalone(): boolean {
   if (typeof window === "undefined") return false;
-  return window.matchMedia("(display-mode: standalone)").matches ||
-    (navigator as NavigatorStandalone).standalone === true;
+  return (
+    window.matchMedia("(display-mode: standalone)").matches ||
+    (navigator as NavigatorStandalone).standalone === true
+  );
 }
 
 function getInitialInstalled(): boolean {
@@ -53,7 +55,9 @@ export function PWAInstallButton({
   const [showButton, setShowButton] = useState(false);
   const [isInstalled, setIsInstalled] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
-  const [installState, setInstallState] = useState<"idle" | "prompting" | "installed" | "dismissed" | "unsupported">("idle");
+  const [installState, setInstallState] = useState<
+    "idle" | "prompting" | "installed" | "dismissed" | "unsupported"
+  >("idle");
   const [isStandalone, setIsStandalone] = useState(false);
   const [hasPromptSupport, setHasPromptSupport] = useState(false);
 
@@ -95,11 +99,11 @@ export function PWAInstallButton({
     // If we have a deferred prompt, use it
     if (deferredPrompt.current) {
       setInstallState("prompting");
-      
+
       try {
         await deferredPrompt.current.prompt();
         const choiceResult = await deferredPrompt.current.userChoice;
-        
+
         if (choiceResult.outcome === "accepted") {
           setIsInstalled(true);
           setShowButton(false);
@@ -144,11 +148,7 @@ export function PWAInstallButton({
       <Button
         variant={isUnsupported ? "gold" : "gold-outline"}
         size={variant === "compact" ? "sm" : variant === "header" ? "icon-sm" : "md"}
-        className={cn(
-          "gap-2",
-          variant === "header" && "p-1.5",
-          className
-        )}
+        className={cn("gap-2", variant === "header" && "p-1.5", className)}
         onClick={() => window.dispatchEvent(new CustomEvent("pwa-open-ios-guide"))}
         aria-label={t.pwa.installButton}
       >
@@ -170,17 +170,11 @@ export function PWAInstallButton({
         <Button
           variant="gold"
           size={variant === "compact" ? "sm" : variant === "header" ? "icon-sm" : "md"}
-          className={cn(
-            "gap-2",
-            variant === "header" && "p-1.5",
-            className
-          )}
+          className={cn("gap-2", variant === "header" && "p-1.5", className)}
           disabled
           aria-label={t.pwa.alreadyInstalled}
         >
-          {showLabel && !variant.includes("header") && (
-            <span>{t.pwa.alreadyInstalled}</span>
-          )}
+          {showLabel && !variant.includes("header") && <span>{t.pwa.alreadyInstalled}</span>}
           <CheckCircle2 className="size-4" aria-hidden="true" />
         </Button>
       );
@@ -190,11 +184,7 @@ export function PWAInstallButton({
       <Button
         variant="gold"
         size={variant === "compact" ? "sm" : variant === "header" ? "icon-sm" : "md"}
-        className={cn(
-          "gap-2",
-          variant === "header" && "p-1.5",
-          className
-        )}
+        className={cn("gap-2", variant === "header" && "p-1.5", className)}
         onClick={handleInstallClick}
         disabled={isPrompting}
         aria-label={t.pwa.installButton}
@@ -216,17 +206,13 @@ export function PWAInstallButton({
   // but might still be installable (or show guidance)
   if (!isInstalled && !isIOS) {
     const isUnsupported = installState === "unsupported";
-    
+
     // Show a button that explains how to install or triggers the prompt if it becomes available
     return (
       <Button
         variant={isUnsupported ? "outline" : "gold-outline"}
         size={variant === "compact" ? "sm" : variant === "header" ? "icon-sm" : "md"}
-        className={cn(
-          "gap-2",
-          variant === "header" && "p-1.5",
-          className
-        )}
+        className={cn("gap-2", variant === "header" && "p-1.5", className)}
         onClick={handleInstallClick}
         aria-label={t.pwa.installButton}
       >
@@ -255,8 +241,13 @@ export function IOSInstallGuide({ isOpen, onClose }: IOSInstallGuideProps) {
   const deviceName = isIPad ? "iPad" : "iPhone";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="ios-install-title">
-      <div className="w-full max-w-sm rounded-2xl bg-card p-6 shadow-2xl border border-border">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="ios-install-title"
+    >
+      <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-6 shadow-2xl">
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 id="ios-install-title" className="text-lg font-semibold text-foreground">
@@ -268,7 +259,7 @@ export function IOSInstallGuide({ isOpen, onClose }: IOSInstallGuideProps) {
           </div>
           <button
             onClick={onClose}
-            className="flex shrink-0 items-center justify-center size-8 rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
+            className="flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             aria-label={t.common.close}
           >
             <XCircle className="size-5" aria-hidden="true" />
@@ -277,55 +268,75 @@ export function IOSInstallGuide({ isOpen, onClose }: IOSInstallGuideProps) {
 
         <div className="mt-6 space-y-4">
           <div className="rounded-xl border border-border bg-muted p-4 text-left">
-            <p className="text-sm font-medium text-foreground mb-3">
+            <p className="mb-3 text-sm font-medium text-foreground">
               {deviceName === "iPad" ? "On iPad:" : "On iPhone:"}
             </p>
             <ol className="space-y-3 text-sm text-foreground">
               <li className="flex items-start gap-3">
-                <span className="flex shrink-0 items-center justify-center size-6 rounded-full bg-primary text-primary-foreground text-xs font-bold">1</span>
-                <span>Open Learnix in <strong>Safari</strong> (not Chrome or other browsers)</span>
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+                  1
+                </span>
+                <span>
+                  Open Learnix in <strong>Safari</strong> (not Chrome or other browsers)
+                </span>
               </li>
               <li className="flex items-start gap-3">
-                <span className="flex shrink-0 items-center justify-center size-6 rounded-full bg-primary text-primary-foreground text-xs font-bold">2</span>
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+                  2
+                </span>
                 <span>
                   Tap the <strong>Share button</strong>{" "}
-                  <svg className="inline size-4 ml-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                  <svg
+                    className="ml-1 inline size-4"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  >
                     <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
                     <polyline points="16 6 12 2 8 6" />
                     <line x1={12} y1={2} x2={12} y2={15} />
-                  </svg>
-                  {" "}
+                  </svg>{" "}
                   at the bottom of the screen
                 </span>
               </li>
               <li className="flex items-start gap-3">
-                <span className="flex shrink-0 items-center justify-center size-6 rounded-full bg-primary text-primary-foreground text-xs font-bold">3</span>
-                <span>Scroll down and tap <strong>&ldquo;Add to Home Screen&rdquo;</strong></span>
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+                  3
+                </span>
+                <span>
+                  Scroll down and tap <strong>&ldquo;Add to Home Screen&rdquo;</strong>
+                </span>
               </li>
               <li className="flex items-start gap-3">
-                <span className="flex shrink-0 items-center justify-center size-6 rounded-full bg-primary text-primary-foreground text-xs font-bold">4</span>
-                <span>Tap <strong>&ldquo;Add&rdquo;</strong> in the top right corner</span>
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+                  4
+                </span>
+                <span>
+                  Tap <strong>&ldquo;Add&rdquo;</strong> in the top right corner
+                </span>
               </li>
             </ol>
           </div>
 
           <div className="rounded-xl border border-border bg-muted p-4 text-left">
-            <p className="text-sm font-medium text-foreground mb-2">What you&rsquo;ll get:</p>
+            <p className="mb-2 text-sm font-medium text-foreground">What you&rsquo;ll get:</p>
             <ul className="space-y-1.5 text-sm text-foreground">
               <li className="flex items-center gap-2">
-                <CheckCircle2 className="size-4 text-emerald-500 shrink-0" aria-hidden="true" />
+                <CheckCircle2 className="size-4 shrink-0 text-emerald-500" aria-hidden="true" />
                 <span>Learnix icon on your home screen</span>
               </li>
               <li className="flex items-center gap-2">
-                <CheckCircle2 className="size-4 text-emerald-500 shrink-0" aria-hidden="true" />
+                <CheckCircle2 className="size-4 shrink-0 text-emerald-500" aria-hidden="true" />
                 <span>Full-screen app experience (no browser UI)</span>
               </li>
               <li className="flex items-center gap-2">
-                <CheckCircle2 className="size-4 text-emerald-500 shrink-0" aria-hidden="true" />
+                <CheckCircle2 className="size-4 shrink-0 text-emerald-500" aria-hidden="true" />
                 <span>Faster access to your courses and AI assistant</span>
               </li>
               <li className="flex items-center gap-2">
-                <CheckCircle2 className="size-4 text-emerald-500 shrink-0" aria-hidden="true" />
+                <CheckCircle2 className="size-4 shrink-0 text-emerald-500" aria-hidden="true" />
                 <span>Offline access to cached content</span>
               </li>
             </ul>
@@ -333,11 +344,7 @@ export function IOSInstallGuide({ isOpen, onClose }: IOSInstallGuideProps) {
         </div>
 
         <div className="mt-6 flex gap-3">
-          <Button
-            variant="gold"
-            className="flex-1"
-            onClick={onClose}
-          >
+          <Button variant="gold" className="flex-1" onClick={onClose}>
             {t.common.close}
           </Button>
         </div>
@@ -358,10 +365,7 @@ export function PWAInstallProvider({ children }: { children: React.ReactNode }) 
   return (
     <>
       {children}
-      <IOSInstallGuide
-        isOpen={showIOSGuide}
-        onClose={() => setShowIOSGuide(false)}
-      />
+      <IOSInstallGuide isOpen={showIOSGuide} onClose={() => setShowIOSGuide(false)} />
     </>
   );
 }

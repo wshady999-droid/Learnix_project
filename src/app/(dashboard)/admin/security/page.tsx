@@ -18,10 +18,7 @@ async function AdminSecurityLoader() {
   const result = await getAdminSecurityControlData();
   if (!result.ok) {
     return (
-      <ErrorState
-        title="Unable to load Security & Audit Control"
-        description={result.error}
-      />
+      <ErrorState title="Unable to load Security & Audit Control" description={result.error} />
     );
   }
 

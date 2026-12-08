@@ -73,11 +73,7 @@ export async function getCourseBySlug(slug: string): Promise<ServiceResult<Cours
   if (!isSupabaseConfigured()) return { ok: true, data: null };
 
   const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase
-    .from("courses")
-    .select("*")
-    .eq("slug", slug)
-    .maybeSingle();
+  const { data, error } = await supabase.from("courses").select("*").eq("slug", slug).maybeSingle();
 
   if (error) return { ok: false, error: error.message };
   return { ok: true, data };
@@ -101,11 +97,7 @@ export async function createCourse(
     status: "draft",
   };
 
-  const { data, error } = await supabase
-    .from("courses")
-    .insert(payload)
-    .select("*")
-    .single();
+  const { data, error } = await supabase.from("courses").insert(payload).select("*").single();
 
   if (error) return { ok: false, error: error.message };
   return { ok: true, data };

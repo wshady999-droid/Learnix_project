@@ -170,11 +170,13 @@ export const de: Dictionary = {
     subtitle:
       "Kurse und Kategorien werden dynamisch aus der Learnix-Datenbank geladen, sobald Lehrkräfte freigegebene Lehrpläne veröffentlichen.",
     allCategoriesTab: "Alle Kategorien",
-    categoriesHint: "Live-Datenbanksynchronisation — keine künstlichen oder erfundenen Kurseinträge.",
+    categoriesHint:
+      "Live-Datenbanksynchronisation — keine künstlichen oder erfundenen Kurseinträge.",
     emptyTitle: "Derzeit sind noch keine veröffentlichten Kurse im Katalog verfügbar",
     emptyDescription:
       "Learnix zeigt niemals erfundene Kurse oder fiktive Teilnehmerzahlen an. Sobald Lehrkräfte Kurse in der Backend-Datenbank veröffentlichen, erscheinen Kategorien und Kurskarten hier automatisch.",
-    emptyBackendNote: "Status: Mit Katalogschema verbunden · Wartet auf veröffentlichte Kursdatensätze",
+    emptyBackendNote:
+      "Status: Mit Katalogschema verbunden · Wartet auf veröffentlichte Kursdatensätze",
     emptyPrimaryCta: "Konto für Neuigkeiten erstellen",
     emptySecondaryCta: "Akademisches Team kontaktieren",
   },
@@ -225,8 +227,7 @@ export const de: Dictionary = {
   whyChoose: {
     eyebrow: "Warum Learnix wählen",
     title: "Entwickelt für akademische Klarheit, Geschwindigkeit und Vertrauen",
-    subtitle:
-      "Sechs grundlegende Vorteile, die Learnix von herkömmlichen Lernplattformen abheben.",
+    subtitle: "Sechs grundlegende Vorteile, die Learnix von herkömmlichen Lernplattformen abheben.",
     items: [
       {
         id: "adv-1",
@@ -277,13 +278,17 @@ export const de: Dictionary = {
     placeholderNotice:
       "Betreiberkonfiguration ausstehend: Ersetzen Sie die folgenden Platzhalter durch offizielle Kontaktdaten der Organisation.",
     emailLabel: "Support-E-Mail",
-    emailPlaceholderValue: "[Platzhalter — Offizielle Support-E-Mail noch nicht vom Betreiber hinterlegt]",
+    emailPlaceholderValue:
+      "[Platzhalter — Offizielle Support-E-Mail noch nicht vom Betreiber hinterlegt]",
     phoneLabel: "Telefon / Zentrale",
-    phonePlaceholderValue: "[Platzhalter — Offizielle Telefonnummer noch nicht vom Betreiber hinterlegt]",
+    phonePlaceholderValue:
+      "[Platzhalter — Offizielle Telefonnummer noch nicht vom Betreiber hinterlegt]",
     addressLabel: "Hauptsitz",
-    addressPlaceholderValue: "[Platzhalter — Offizielle Anschrift noch nicht vom Betreiber hinterlegt]",
+    addressPlaceholderValue:
+      "[Platzhalter — Offizielle Anschrift noch nicht vom Betreiber hinterlegt]",
     hoursLabel: "Servicezeiten",
-    hoursPlaceholderValue: "[Platzhalter — Offizielle Servicezeiten noch nicht vom Betreiber hinterlegt]",
+    hoursPlaceholderValue:
+      "[Platzhalter — Offizielle Servicezeiten noch nicht vom Betreiber hinterlegt]",
     form: {
       fullNameLabel: "Vollständiger Name",
       fullNamePlaceholder: "Geben Sie Ihren vollständigen Namen ein",
@@ -300,7 +305,8 @@ export const de: Dictionary = {
       successToastDescription:
         "Vielen Dank für Ihre Nachricht an Learnix. Ihre Anfrage wurde erfasst.",
       errorToastTitle: "Bitte überprüfen Sie die markierten Felder",
-      errorToastDescription: "Einige erforderliche Angaben müssen vor dem Senden korrigiert werden.",
+      errorToastDescription:
+        "Einige erforderliche Angaben müssen vor dem Senden korrigiert werden.",
       validation: {
         fullNameMin: "Der vollständige Name muss mindestens 2 Zeichen lang sein.",
         fullNameMax: "Der vollständige Name darf maximal 80 Zeichen lang sein.",
@@ -354,7 +360,8 @@ export const de: Dictionary = {
     },
     forgotPassword: {
       title: "Passwort zurücksetzen",
-      subtitle: "Geben Sie Ihre Konto-E-Mail-Adresse ein, um Anweisungen zur Wiederherstellung zu erhalten.",
+      subtitle:
+        "Geben Sie Ihre Konto-E-Mail-Adresse ein, um Anweisungen zur Wiederherstellung zu erhalten.",
       emailLabel: "E-Mail-Adresse",
       submitButton: "Wiederherstellungslink senden",
       rememberedPrompt: "Passwort wieder eingefallen?",
@@ -369,8 +376,7 @@ export const de: Dictionary = {
     placeholderNotice:
       "Der folgende Rechtstext dient als struktureller Platzhalter, bis der Plattformbetreiber rechtsverbindliche Bedingungen hinterlegt.",
     privacyTitle: "Datenschutzerklärung",
-    privacySubtitle:
-      "Wie Learnix Kontodaten, Lernnachweise und Systemsicherheit verarbeitet.",
+    privacySubtitle: "Wie Learnix Kontodaten, Lernnachweise und Systemsicherheit verarbeitet.",
     privacySections: [
       {
         title: "1. Datenerhebung & Zweck [Betreiber-Platzhalter]",
@@ -420,13 +426,15 @@ export const de: Dictionary = {
     participantsTitle: "Teilnehmer",
     noParticipants: "Noch keine Teilnehmer",
     emptyLiveTitle: "Keine Live-Meetings derzeit",
-    emptyLiveDescription: "Derzeit gibt es keine verfügbaren Meetings zum Beitreten. Wenn ein Lehrer ein neues Meeting startet, erscheint es hier automatisch.",
+    emptyLiveDescription:
+      "Derzeit gibt es keine verfügbaren Meetings zum Beitreten. Wenn ein Lehrer ein neues Meeting startet, erscheint es hier automatisch.",
   },
   notifications: {
     pageTitle: "Benachrichtigungen | Learnix",
     pageDescription: "Echtzeit-Akademische Benachrichtigungen und Einstellungen.",
     sectionTitle: "Benachrichtigungshistorie",
-    sectionDescription: "Benachrichtigungen bleiben in Ihrem Verlauf, bis Sie sie explizit löschen.",
+    sectionDescription:
+      "Benachrichtigungen bleiben in Ihrem Verlauf, bis Sie sie explizit löschen.",
     emptyCaughtUp: "Sie sind auf dem neuesten Stand!",
     emptyNone: "Noch keine Benachrichtigungen",
     emptyDescription: "Neue Aufgaben, Quizze, Noten und Nachrichten erscheinen hier in Echtzeit.",
@@ -440,7 +448,8 @@ export const de: Dictionary = {
     filterAll: "Alle",
     filterUnread: "Ungelesen",
     preferencesTitle: "Benachrichtigungseinstellungen",
-    preferencesDescription: "Steuern Sie, welche akademischen Echtzeit-Benachrichtigungen Ihnen zugestellt werden.",
+    preferencesDescription:
+      "Steuern Sie, welche akademischen Echtzeit-Benachrichtigungen Ihnen zugestellt werden.",
     bellTitle: "Benachrichtigungen",
     bellMarkAllRead: "Alle als gelesen markieren",
     bellEmpty: "Noch keine Benachrichtigungen.",
@@ -459,15 +468,18 @@ export const de: Dictionary = {
     installButton: "Learnix installieren",
     installing: "Wird installiert…",
     installPromptTitle: "Learnix installieren",
-    installPromptDescription: "Fügen Sie Learnix zum Startbildschirm hinzu für schnellen Zugriff und eine native App-Erfahrung.",
-    installPromptDescriptionIOS: "Um Learnix zu installieren, tippen Sie auf die Teilen-Schaltfläche und wählen Sie \"Zum Home-Bildschirm hinzufügen\".",
+    installPromptDescription:
+      "Fügen Sie Learnix zum Startbildschirm hinzu für schnellen Zugriff und eine native App-Erfahrung.",
+    installPromptDescriptionIOS:
+      'Um Learnix zu installieren, tippen Sie auf die Teilen-Schaltfläche und wählen Sie "Zum Home-Bildschirm hinzufügen".',
     alreadyInstalled: "Learnix ist bereits installiert",
     installFailed: "Installation fehlgeschlagen. Bitte versuchen Sie es erneut.",
     installDismissed: "Installation abgebrochen",
     notSupported: "Installation wird in diesem Browser nicht unterstützt",
     installUnavailable: "Installieren wenn verfügbar",
     offlineTitle: "Sie sind offline",
-    offlineDescription: "Einige Funktionen sind möglicherweise nicht verfügbar. Ihr Fortschritt wird synchronisiert, sobald Sie wieder online sind.",
+    offlineDescription:
+      "Einige Funktionen sind möglicherweise nicht verfügbar. Ihr Fortschritt wird synchronisiert, sobald Sie wieder online sind.",
     updateAvailable: "Eine neue Version von Learnix ist verfügbar",
     updateButton: "Aktualisieren zum Aktualisieren",
   },

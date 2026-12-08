@@ -51,14 +51,14 @@
   --secondary: rgb(4 120 87 / 0.18);
   --secondary-foreground: #064e3b;
 
-  --muted: rgb(6 95 70 / 0.30);
+  --muted: rgb(6 95 70 / 0.3);
   --muted-foreground: #064e3b;
 
   --accent: rgb(4 120 87 / 0.24);
   --accent-foreground: #064e3b;
 
   --gold-foreground: #064e3b;
-  --gold-subtle: rgb(4 120 87 / 0.20);
+  --gold-subtle: rgb(4 120 87 / 0.2);
   --gold-border: rgb(6 95 70 / 0.38);
 
   --destructive: #b42318;
@@ -67,7 +67,7 @@
 
   --success: #065f46;
   --success-foreground: var(--brand-white);
-  --success-subtle: rgb(6 95 70 / 0.30);
+  --success-subtle: rgb(6 95 70 / 0.3);
 
   --warning: #92400e;
   --warning-foreground: var(--brand-white);
@@ -103,8 +103,7 @@
   --shadow-sm: 0 2px 6px -1px rgb(6 95 70 / 0.1), 0 1px 2px -1px rgb(6 95 70 / 0.06);
   --shadow-md: 0 8px 20px -6px rgb(6 95 70 / 0.14), 0 2px 6px -2px rgb(6 95 70 / 0.08);
   --shadow-lg: 0 16px 40px -12px rgb(6 95 70 / 0.2);
-  --shadow-gold:
-    inset 0 1px 0 rgb(255 255 255 / 0.3), 0 6px 16px -8px rgb(4 120 87 / 0.42);
+  --shadow-gold: inset 0 1px 0 rgb(255 255 255 / 0.3), 0 6px 16px -8px rgb(4 120 87 / 0.42);
   --shadow-gold-hover:
     inset 0 1px 0 rgb(255 255 255 / 0.38), 0 10px 22px -10px rgb(4 120 87 / 0.58);
 
@@ -132,7 +131,7 @@
   --foreground: #ecfdf5;
 
   /* Translucent #121a19 surface for cards */
-  --card: rgb(18 26 25 / 0.80);
+  --card: rgb(18 26 25 / 0.8);
   --card-foreground: #ecfdf5;
   --popover: rgb(18 26 25 / 0.96);
   --popover-foreground: #ecfdf5;
@@ -192,8 +191,7 @@
   --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.4), 0 1px 2px -1px rgb(0 0 0 / 0.32);
   --shadow-md: 0 6px 16px -6px rgb(0 0 0 / 0.5), 0 2px 4px -2px rgb(0 0 0 / 0.35);
   --shadow-lg: 0 16px 40px -12px rgb(0 0 0 / 0.65);
-  --shadow-gold:
-    inset 0 1px 0 rgb(255 255 255 / 0.2), 0 6px 18px -8px rgb(16 185 129 / 0.3);
+  --shadow-gold: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 6px 18px -8px rgb(16 185 129 / 0.3);
   --shadow-gold-hover:
     inset 0 1px 0 rgb(255 255 255 / 0.28), 0 10px 24px -10px rgb(16 185 129 / 0.4);
 

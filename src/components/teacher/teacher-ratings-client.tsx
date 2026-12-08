@@ -4,15 +4,7 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import {
   Award,
   ExternalLink,
@@ -28,13 +20,7 @@ import { EmptyState } from "@/components/feedback/empty-state";
 import { useLocale } from "@/components/i18n/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -69,27 +55,17 @@ export function TeacherRatingsClient({ data }: TeacherRatingsClientProps) {
   const [headline, setHeadline] = useState(
     data.publicProfile?.headline ?? "Academic Instructor at Learnix",
   );
-  const [biography, setBiography] = useState(
-    data.publicProfile?.biography ?? "",
-  );
+  const [biography, setBiography] = useState(data.publicProfile?.biography ?? "");
   const [experienceYears, setExperienceYears] = useState(
     data.publicProfile?.experience_years !== null &&
       data.publicProfile?.experience_years !== undefined
       ? String(data.publicProfile.experience_years)
       : "",
   );
-  const [education, setEducation] = useState(
-    data.publicProfile?.education ?? "",
-  );
-  const [certifications, setCertifications] = useState(
-    data.publicProfile?.certifications ?? "",
-  );
-  const [websiteUrl, setWebsiteUrl] = useState(
-    data.publicProfile?.website_url ?? "",
-  );
-  const [linkedinUrl, setLinkedinUrl] = useState(
-    data.publicProfile?.linkedin_url ?? "",
-  );
+  const [education, setEducation] = useState(data.publicProfile?.education ?? "");
+  const [certifications, setCertifications] = useState(data.publicProfile?.certifications ?? "");
+  const [websiteUrl, setWebsiteUrl] = useState(data.publicProfile?.website_url ?? "");
+  const [linkedinUrl, setLinkedinUrl] = useState(data.publicProfile?.linkedin_url ?? "");
   const [isPublicVisible, setIsPublicVisible] = useState(
     data.publicProfile?.is_public_visible ?? true,
   );
@@ -100,9 +76,7 @@ export function TeacherRatingsClient({ data }: TeacherRatingsClientProps) {
         displayName,
         headline,
         biography,
-        experienceYears: experienceYears.trim()
-          ? Number(experienceYears)
-          : null,
+        experienceYears: experienceYears.trim() ? Number(experienceYears) : null,
         education,
         certifications,
         websiteUrl,
@@ -152,12 +126,8 @@ export function TeacherRatingsClient({ data }: TeacherRatingsClientProps) {
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            {t.ratings.title}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t.ratings.subtitle}
-          </p>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">{t.ratings.title}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t.ratings.subtitle}</p>
         </div>
 
         <Button asChild variant="gold" size="sm">
@@ -184,19 +154,13 @@ export function TeacherRatingsClient({ data }: TeacherRatingsClientProps) {
             <Card
               key={item.label}
               className={
-                item.highlight
-                  ? "border-emerald-500/50 bg-emerald-500/5"
-                  : "border-border/80"
+                item.highlight ? "border-emerald-500/50 bg-emerald-500/5" : "border-border/80"
               }
             >
               <CardContent className="flex items-center justify-between p-4">
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground">
-                    {item.label}
-                  </p>
-                  <p className="mt-1 text-xl font-bold text-foreground">
-                    {item.value}
-                  </p>
+                  <p className="text-xs font-medium text-muted-foreground">{item.label}</p>
+                  <p className="mt-1 text-xl font-bold text-foreground">{item.value}</p>
                 </div>
                 <div className="rounded-lg bg-emerald-500/15 p-2 text-emerald-500">
                   <Icon className="size-4" />
@@ -344,26 +308,16 @@ export function TeacherRatingsClient({ data }: TeacherRatingsClientProps) {
       {activeTab === "history" && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">
-              {t.ratings.tabRatingHistory}
-            </CardTitle>
+            <CardTitle className="text-base">{t.ratings.tabRatingHistory}</CardTitle>
             <CardDescription>
               5-star distribution across course and teacher reviews.
             </CardDescription>
           </CardHeader>
           <CardContent>
             <div className="h-72 w-full">
-              <ResponsiveContainer
-                width="100%"
-                height="100%"
-                minWidth={0}
-                minHeight={260}
-              >
+              <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={260}>
                 <BarChart data={starDistribution}>
-                  <CartesianGrid
-                    strokeDasharray="3 3"
-                    stroke="rgba(115,115,115,0.2)"
-                  />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(115,115,115,0.2)" />
                   <XAxis dataKey="star" fontSize={12} />
                   <YAxis fontSize={12} allowDecimals={false} />
                   <Tooltip />
@@ -394,8 +348,8 @@ export function TeacherRatingsClient({ data }: TeacherRatingsClientProps) {
               <span>Public Instructor Profile</span>
             </CardTitle>
             <CardDescription>
-              Customize the bio, experience, and academic credentials shown on
-              your public instructor page (`/teachers/{data.teacherId}`).
+              Customize the bio, experience, and academic credentials shown on your public
+              instructor page (`/teachers/{data.teacherId}`).
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4 text-xs">
@@ -489,8 +443,7 @@ export function TeacherRatingsClient({ data }: TeacherRatingsClientProps) {
                 className="size-4 accent-emerald-500"
               />
               <span className="font-medium text-foreground">
-                Make my instructor profile publicly visible to students and
-                visitors
+                Make my instructor profile publicly visible to students and visitors
               </span>
             </label>
 

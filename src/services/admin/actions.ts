@@ -6,10 +6,7 @@ import { z } from "zod";
 import { serverStrongPasswordSchema } from "@/lib/auth/validation";
 import { validateNotPastDateTime } from "@/lib/date-validation";
 import { getPublicEnv } from "@/lib/env";
-import {
-  createSupabaseServerClient,
-  createSupabaseServiceRoleClient,
-} from "@/lib/supabase/server";
+import { createSupabaseServerClient, createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { requireRole } from "@/services/db/utils";
 import type { Json, ServiceResult, UserRole } from "@/types";
 
@@ -61,11 +58,7 @@ function getOptionalServiceRoleClient() {
   return createSupabaseServiceRoleClient();
 }
 
-async function withTimeout<T>(
-  promise: Promise<T>,
-  ms: number,
-  fallbackValue: T,
-): Promise<T> {
+async function withTimeout<T>(promise: Promise<T>, ms: number, fallbackValue: T): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeoutPromise = new Promise<T>((resolve) => {
     timer = setTimeout(() => resolve(fallbackValue), ms);
@@ -108,8 +101,7 @@ export async function adminCreateUserAccountAction(
   if (!serviceClient) {
     return {
       ok: false,
-      error:
-        "Server configuration incomplete: SUPABASE_SERVICE_ROLE_KEY is missing in .env.local.",
+      error: "Server configuration incomplete: SUPABASE_SERVICE_ROLE_KEY is missing in .env.local.",
     };
   }
 
@@ -228,16 +220,15 @@ export async function adminBulkImportUsersAction(
         const row = parsed.data;
         const tempPassword = `Lrx!${Math.random().toString(36).slice(2, 8)}A9#`;
 
-        const { data: created, error: authErr } =
-          await serviceClient.auth.admin.createUser({
-            email: row.email,
-            password: tempPassword,
-            email_confirm: true,
-            user_metadata: {
-              full_name: row.fullName,
-              phone: row.phone || "",
-            },
-          });
+        const { data: created, error: authErr } = await serviceClient.auth.admin.createUser({
+          email: row.email,
+          password: tempPassword,
+          email_confirm: true,
+          user_metadata: {
+            full_name: row.fullName,
+            phone: row.phone || "",
+          },
+        });
 
         if (authErr || !created.user) {
           failures.push({
@@ -349,10 +340,7 @@ export async function adminChangeUserStatusAction(params: {
   await Promise.all([
     logAdminAudit({
       actorId: adminCheck.data.userId,
-      action:
-        params.status === "suspended"
-          ? "admin.user_suspended"
-          : "admin.user_activated",
+      action: params.status === "suspended" ? "admin.user_suspended" : "admin.user_activated",
       entityType: "profiles",
       entityId: params.targetUserId,
       newValues: {
@@ -363,10 +351,7 @@ export async function adminChangeUserStatusAction(params: {
     logSecurityEvent({
       userId: params.targetUserId,
       email: targetProfile?.email ?? null,
-      eventType:
-        params.status === "suspended"
-          ? "account_suspended"
-          : "account_reactivated",
+      eventType: params.status === "suspended" ? "account_suspended" : "account_reactivated",
       severity: params.status === "suspended" ? "high" : "info",
       description:
         params.status === "suspended"
@@ -400,14 +385,8 @@ async function cleanupUserOwnedRecordsBeforeDelete(
       .from("conversation_participants")
       .delete()
       .in("conversation_id", conversationIds);
-    await serviceClient
-      .from("messages")
-      .delete()
-      .in("conversation_id", conversationIds);
-    await serviceClient
-      .from("conversations")
-      .delete()
-      .eq("created_by", targetUserId);
+    await serviceClient.from("messages").delete().in("conversation_id", conversationIds);
+    await serviceClient.from("conversations").delete().eq("created_by", targetUserId);
   }
 
   const { data: ownedCourses } = await serviceClient
@@ -439,10 +418,7 @@ async function cleanupUserOwnedRecordsBeforeDelete(
         .from("assignment_submissions")
         .delete()
         .in("assignment_id", assignmentIds);
-      await serviceClient
-        .from("assignment_materials")
-        .delete()
-        .in("assignment_id", assignmentIds);
+      await serviceClient.from("assignment_materials").delete().in("assignment_id", assignmentIds);
       await serviceClient.from("assignments").delete().in("id", assignmentIds);
     }
 
@@ -452,10 +428,7 @@ async function cleanupUserOwnedRecordsBeforeDelete(
       .in("course_id", courseIds);
     const attendanceIds = (courseAttendance ?? []).map((att) => att.id);
     if (attendanceIds.length > 0) {
-      await serviceClient
-        .from("attendance_records")
-        .delete()
-        .in("attendance_id", attendanceIds);
+      await serviceClient.from("attendance_records").delete().in("attendance_id", attendanceIds);
       await serviceClient.from("attendance").delete().in("id", attendanceIds);
     }
 
@@ -904,10 +877,7 @@ export async function adminDeleteCategoryAction(
     };
   }
 
-  const { error } = await supabase
-    .from("categories")
-    .delete()
-    .eq("id", categoryId);
+  const { error } = await supabase.from("categories").delete().eq("id", categoryId);
 
   if (error) return { ok: false, error: error.message };
 
@@ -937,8 +907,7 @@ export async function adminUpdateCourseStatusAction(params: {
     .from("courses")
     .update({
       status: params.status,
-      published_at:
-        params.status === "published" ? new Date().toISOString() : undefined,
+      published_at: params.status === "published" ? new Date().toISOString() : undefined,
     })
     .eq("id", params.courseId);
 
@@ -1291,16 +1260,7 @@ const dispatchNotificationSchema = z.object({
   ]),
   targetId: z.string().uuid().optional(),
   notificationType: z
-    .enum([
-      "system",
-      "course",
-      "exam",
-      "assignment",
-      "grade",
-      "message",
-      "review",
-      "security",
-    ])
+    .enum(["system", "course", "exam", "assignment", "grade", "message", "review", "security"])
     .default("system"),
   title: z.string().trim().min(2).max(160),
   body: z.string().trim().min(2).max(2000),
@@ -1337,11 +1297,7 @@ export async function adminDispatchNotificationAction(
   const supabase = await createSupabaseServerClient();
 
   let recipientIds: string[] = [];
-  let dbTargetScope:
-    | "all_students"
-    | "all_teachers"
-    | "all_users"
-    | "individual" = "all_users";
+  let dbTargetScope: "all_students" | "all_teachers" | "all_users" | "individual" = "all_users";
 
   if (
     parsed.data.targetScope === "individual" ||
@@ -1370,10 +1326,7 @@ export async function adminDispatchNotificationAction(
     recipientIds = (data ?? []).map((p) => p.id);
     dbTargetScope = "all_teachers";
   } else if (parsed.data.targetScope === "all_users") {
-    const { data } = await supabase
-      .from("profiles")
-      .select("id")
-      .eq("status", "active");
+    const { data } = await supabase.from("profiles").select("id").eq("status", "active");
     recipientIds = (data ?? []).map((p) => p.id);
     dbTargetScope = "all_users";
   }
@@ -1405,9 +1358,7 @@ export async function adminDispatchNotificationAction(
       notification_id: notification.id,
       recipient_id: id,
     }));
-    const { error: recErr } = await supabase
-      .from("notification_recipients")
-      .insert(recipientRows);
+    const { error: recErr } = await supabase.from("notification_recipients").insert(recipientRows);
     if (recErr) return { ok: false, error: recErr.message };
   }
 
@@ -1540,8 +1491,7 @@ export async function adminModerateReviewAction(
   await logAdminAudit({
     actorId: adminCheck.data.userId,
     action: `admin.review_${moderationStatus}`,
-    entityType:
-      parsed.data.reviewType === "course" ? "course_reviews" : "teacher_reviews",
+    entityType: parsed.data.reviewType === "course" ? "course_reviews" : "teacher_reviews",
     entityId: parsed.data.reviewId,
     newValues: {
       moderationStatus,
@@ -1736,11 +1686,7 @@ export async function adminGetStudentDeletionPreviewAction(params: {
       .from("attendance_records")
       .select("id", { head: true, count: "exact" })
       .eq("student_id", targetUserId),
-    supabase
-      .from("profiles")
-      .select("avatar_url")
-      .eq("id", targetUserId)
-      .maybeSingle(),
+    supabase.from("profiles").select("avatar_url").eq("id", targetUserId).maybeSingle(),
     supabase
       .from("assignment_submissions")
       .select("attachment_storage_path")
@@ -1749,9 +1695,7 @@ export async function adminGetStudentDeletionPreviewAction(params: {
   ]);
 
   const avatarUrl = avatarRes.data?.avatar_url ?? null;
-  const submissionPaths = (submissionPathsRes.data ?? []).filter(
-    (s) => s.attachment_storage_path,
-  );
+  const submissionPaths = (submissionPathsRes.data ?? []).filter((s) => s.attachment_storage_path);
   const messageAttachmentPaths: string[] = [];
   if ((messagesRes.count ?? 0) > 0) {
     const { data: studentMessages } = await supabase

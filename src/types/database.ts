@@ -72,9 +72,12 @@ export type Database = {
           content: string;
           course_id: string;
           created_at: string;
+          document_id: string | null;
           embedding: string | null;
           id: string;
           lesson_id: string | null;
+          metadata: Json;
+          source_key: string | null;
           source_title: string;
           source_type: string;
           tsv: unknown;
@@ -85,9 +88,12 @@ export type Database = {
           content: string;
           course_id: string;
           created_at?: string;
+          document_id?: string | null;
           embedding?: string | null;
           id?: string;
           lesson_id?: string | null;
+          metadata?: Json;
+          source_key?: string | null;
           source_title: string;
           source_type?: string;
           tsv?: unknown;
@@ -98,9 +104,12 @@ export type Database = {
           content?: string;
           course_id?: string;
           created_at?: string;
+          document_id?: string | null;
           embedding?: string | null;
           id?: string;
           lesson_id?: string | null;
+          metadata?: Json;
+          source_key?: string | null;
           source_title?: string;
           source_type?: string;
           tsv?: unknown;
@@ -115,6 +124,13 @@ export type Database = {
             referencedColumns: ["id"];
           },
           {
+            foreignKeyName: "ai_document_chunks_document_id_fkey";
+            columns: ["document_id"];
+            isOneToOne: false;
+            referencedRelation: "ai_indexed_documents";
+            referencedColumns: ["id"];
+          },
+          {
             foreignKeyName: "ai_document_chunks_lesson_id_fkey";
             columns: ["lesson_id"];
             isOneToOne: false;
@@ -123,6 +139,94 @@ export type Database = {
           },
           {
             foreignKeyName: "ai_document_chunks_uploaded_by_fkey";
+            columns: ["uploaded_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      ai_indexed_documents: {
+        Row: {
+          chunks_count: number;
+          content_hash: string;
+          course_id: string;
+          error_message: string | null;
+          extracted_chars: number;
+          id: string;
+          indexed_at: string;
+          indexing_status: string;
+          lesson_id: string | null;
+          metadata: Json;
+          mime_type: string | null;
+          source_id: string | null;
+          source_key: string;
+          source_title: string;
+          source_type: string;
+          storage_bucket: string | null;
+          storage_path: string | null;
+          updated_at: string;
+          uploaded_by: string | null;
+        };
+        Insert: {
+          chunks_count?: number;
+          content_hash: string;
+          course_id: string;
+          error_message?: string | null;
+          extracted_chars?: number;
+          id?: string;
+          indexed_at?: string;
+          indexing_status?: string;
+          lesson_id?: string | null;
+          metadata?: Json;
+          mime_type?: string | null;
+          source_id?: string | null;
+          source_key: string;
+          source_title: string;
+          source_type: string;
+          storage_bucket?: string | null;
+          storage_path?: string | null;
+          updated_at?: string;
+          uploaded_by?: string | null;
+        };
+        Update: {
+          chunks_count?: number;
+          content_hash?: string;
+          course_id?: string;
+          error_message?: string | null;
+          extracted_chars?: number;
+          id?: string;
+          indexed_at?: string;
+          indexing_status?: string;
+          lesson_id?: string | null;
+          metadata?: Json;
+          mime_type?: string | null;
+          source_id?: string | null;
+          source_key?: string;
+          source_title?: string;
+          source_type?: string;
+          storage_bucket?: string | null;
+          storage_path?: string | null;
+          updated_at?: string;
+          uploaded_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "ai_indexed_documents_course_id_fkey";
+            columns: ["course_id"];
+            isOneToOne: false;
+            referencedRelation: "courses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "ai_indexed_documents_lesson_id_fkey";
+            columns: ["lesson_id"];
+            isOneToOne: false;
+            referencedRelation: "lessons";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "ai_indexed_documents_uploaded_by_fkey";
             columns: ["uploaded_by"];
             isOneToOne: false;
             referencedRelation: "profiles";
@@ -1039,40 +1143,55 @@ export type Database = {
       };
       contact_messages: {
         Row: {
+          admin_notes: string | null;
+          admin_status: string;
           created_at: string;
           email: string;
           full_name: string;
           handled_at: string | null;
           handled_by: string | null;
           id: string;
+          ip_hash: string | null;
+          is_read: boolean;
           locale: string;
           message: string;
+          read_at: string | null;
           status: Database["public"]["Enums"]["request_status"];
           subject: string;
           user_id: string | null;
         };
         Insert: {
+          admin_notes?: string | null;
+          admin_status?: string;
           created_at?: string;
           email: string;
           full_name: string;
           handled_at?: string | null;
           handled_by?: string | null;
           id?: string;
+          ip_hash?: string | null;
+          is_read?: boolean;
           locale?: string;
           message: string;
+          read_at?: string | null;
           status?: Database["public"]["Enums"]["request_status"];
           subject: string;
           user_id?: string | null;
         };
         Update: {
+          admin_notes?: string | null;
+          admin_status?: string;
           created_at?: string;
           email?: string;
           full_name?: string;
           handled_at?: string | null;
           handled_by?: string | null;
           id?: string;
+          ip_hash?: string | null;
+          is_read?: boolean;
           locale?: string;
           message?: string;
+          read_at?: string | null;
           status?: Database["public"]["Enums"]["request_status"];
           subject?: string;
           user_id?: string | null;
@@ -1572,6 +1691,87 @@ export type Database = {
           },
         ];
       };
+      exam_attempt_audit_logs: {
+        Row: {
+          actor_id: string | null;
+          actor_role: string;
+          attempt_id: string;
+          course_id: string;
+          created_at: string;
+          event_type: string;
+          exam_id: string;
+          id: string;
+          metadata: Json;
+          reason: string | null;
+          remaining_seconds: number | null;
+          student_id: string;
+        };
+        Insert: {
+          actor_id?: string | null;
+          actor_role?: string;
+          attempt_id: string;
+          course_id: string;
+          created_at?: string;
+          event_type: string;
+          exam_id: string;
+          id?: string;
+          metadata?: Json;
+          reason?: string | null;
+          remaining_seconds?: number | null;
+          student_id: string;
+        };
+        Update: {
+          actor_id?: string | null;
+          actor_role?: string;
+          attempt_id?: string;
+          course_id?: string;
+          created_at?: string;
+          event_type?: string;
+          exam_id?: string;
+          id?: string;
+          metadata?: Json;
+          reason?: string | null;
+          remaining_seconds?: number | null;
+          student_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "exam_attempt_audit_logs_actor_id_fkey";
+            columns: ["actor_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "exam_attempt_audit_logs_attempt_id_fkey";
+            columns: ["attempt_id"];
+            isOneToOne: false;
+            referencedRelation: "exam_attempts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "exam_attempt_audit_logs_course_id_fkey";
+            columns: ["course_id"];
+            isOneToOne: false;
+            referencedRelation: "courses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "exam_attempt_audit_logs_exam_id_fkey";
+            columns: ["exam_id"];
+            isOneToOne: false;
+            referencedRelation: "exams";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "exam_attempt_audit_logs_student_id_fkey";
+            columns: ["student_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       exam_attempts: {
         Row: {
           assigned_question_ids: string[];
@@ -1586,13 +1786,16 @@ export type Database = {
           guardian_consent_confirmed: boolean;
           id: string;
           is_paused: boolean;
+          last_heartbeat_at: string | null;
           paused_at: string | null;
           paused_reason: string | null;
           remaining_seconds: number | null;
+          resume_count: number;
           resume_review_notes: string | null;
           resume_reviewed_at: string | null;
           resume_reviewed_by: string | null;
           resume_status: string;
+          resumed_at: string | null;
           started_at: string;
           status: Database["public"]["Enums"]["attempt_status"];
           student_id: string;
@@ -1613,13 +1816,16 @@ export type Database = {
           guardian_consent_confirmed?: boolean;
           id?: string;
           is_paused?: boolean;
+          last_heartbeat_at?: string | null;
           paused_at?: string | null;
           paused_reason?: string | null;
           remaining_seconds?: number | null;
+          resume_count?: number;
           resume_review_notes?: string | null;
           resume_reviewed_at?: string | null;
           resume_reviewed_by?: string | null;
           resume_status?: string;
+          resumed_at?: string | null;
           started_at?: string;
           status?: Database["public"]["Enums"]["attempt_status"];
           student_id: string;
@@ -1640,13 +1846,16 @@ export type Database = {
           guardian_consent_confirmed?: boolean;
           id?: string;
           is_paused?: boolean;
+          last_heartbeat_at?: string | null;
           paused_at?: string | null;
           paused_reason?: string | null;
           remaining_seconds?: number | null;
+          resume_count?: number;
           resume_review_notes?: string | null;
           resume_reviewed_at?: string | null;
           resume_reviewed_by?: string | null;
           resume_status?: string;
+          resumed_at?: string | null;
           started_at?: string;
           status?: Database["public"]["Enums"]["attempt_status"];
           student_id?: string;
@@ -3882,6 +4091,66 @@ export type Database = {
           deleted: boolean;
           email: string;
           full_name: string | null;
+        }[];
+      };
+      pause_exam_attempt: {
+        Args: {
+          p_attempt_id: string;
+          p_reason: string;
+          p_severity?: Database["public"]["Enums"]["violation_severity"];
+          p_client_remaining_seconds?: number | null;
+          p_details?: Json;
+          p_detection_confidence?: number | null;
+          p_detection_source?: string | null;
+        };
+        Returns: Json;
+      };
+      enforce_stale_exam_attempt_pauses: {
+        Args: {
+          p_student_id?: string | null;
+          p_exam_id?: string | null;
+          p_stale_seconds?: number;
+        };
+        Returns: number;
+      };
+      heartbeat_exam_attempt: {
+        Args: { p_attempt_id: string };
+        Returns: Json;
+      };
+      teacher_authorize_exam_resume: {
+        Args: {
+          p_attempt_id: string;
+          p_decision: string;
+          p_notes?: string | null;
+        };
+        Returns: Json;
+      };
+      student_confirm_exam_resumed: {
+        Args: { p_attempt_id: string };
+        Returns: Json;
+      };
+      match_teacher_document_chunks: {
+        Args: {
+          p_query_embedding?: string | null;
+          p_query_text?: string;
+          p_course_id?: string | null;
+          p_match_count?: number;
+        };
+        Returns: {
+          chunk_id: string;
+          course_id: string;
+          course_code: string;
+          course_title: string;
+          lesson_id: string | null;
+          source_title: string;
+          source_type: string;
+          source_key: string | null;
+          chunk_index: number;
+          content: string;
+          metadata: Json;
+          semantic_score: number;
+          lexical_score: number;
+          combined_score: number;
         }[];
       };
     };

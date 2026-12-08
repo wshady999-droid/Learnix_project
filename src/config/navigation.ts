@@ -36,11 +36,42 @@ const FOUNDATION_DEFS: NavSectionDef = {
   id: "foundation",
   titleKey: "foundation.title",
   items: [
-    { id: "overview", labelKey: "foundation.overview", href: "/", icon: Compass, mobilePrimary: true, exact: true },
-    { id: "tokens", labelKey: "foundation.tokens", href: "/#tokens", icon: Palette, mobilePrimary: true, badge: "Gold" },
-    { id: "components", labelKey: "foundation.components", href: "/#components", icon: Layers, mobilePrimary: true },
-    { id: "analytics", labelKey: "foundation.analytics", href: "/#analytics", icon: BarChart3, mobilePrimary: true },
-    { id: "architecture", labelKey: "foundation.architecture", href: "/#architecture", icon: LayoutGrid },
+    {
+      id: "overview",
+      labelKey: "foundation.overview",
+      href: "/",
+      icon: Compass,
+      mobilePrimary: true,
+      exact: true,
+    },
+    {
+      id: "tokens",
+      labelKey: "foundation.tokens",
+      href: "/#tokens",
+      icon: Palette,
+      mobilePrimary: true,
+      badge: "Gold",
+    },
+    {
+      id: "components",
+      labelKey: "foundation.components",
+      href: "/#components",
+      icon: Layers,
+      mobilePrimary: true,
+    },
+    {
+      id: "analytics",
+      labelKey: "foundation.analytics",
+      href: "/#analytics",
+      icon: BarChart3,
+      mobilePrimary: true,
+    },
+    {
+      id: "architecture",
+      labelKey: "foundation.architecture",
+      href: "/#architecture",
+      icon: LayoutGrid,
+    },
   ],
 };
 
@@ -49,27 +80,85 @@ const ROLE_DEFS: Record<UserRole, NavSectionDef> = {
     id: "student-main",
     titleKey: "student.title",
     items: [
-      { id: "student-home", labelKey: "student.dashboard", href: "/student", icon: GraduationCap, mobilePrimary: true, exact: true },
-      { id: "student-courses", labelKey: "student.courses", href: "/student/courses", icon: BookOpen, mobilePrimary: true },
-      { id: "student-ai", labelKey: "student.aiTutor", href: "/student/ai-tutor", icon: Sparkles, mobilePrimary: true, badge: "AI" },
+      {
+        id: "student-home",
+        labelKey: "student.dashboard",
+        href: "/student",
+        icon: GraduationCap,
+        mobilePrimary: true,
+        exact: true,
+      },
+      {
+        id: "student-courses",
+        labelKey: "student.courses",
+        href: "/student/courses",
+        icon: BookOpen,
+        mobilePrimary: true,
+      },
+      {
+        id: "student-ai",
+        labelKey: "student.aiTutor",
+        href: "/student/ai-tutor",
+        icon: Sparkles,
+        mobilePrimary: true,
+        badge: "AI",
+      },
     ],
   },
   teacher: {
     id: "teacher-main",
     titleKey: "teacher.title",
     items: [
-      { id: "teacher-home", labelKey: "teacher.overview", href: "/teacher", icon: LayoutGrid, mobilePrimary: true, exact: true },
-      { id: "teacher-courses", labelKey: "teacher.courses", href: "/teacher/courses", icon: BookOpen, mobilePrimary: true },
-      { id: "teacher-analytics", labelKey: "teacher.analytics", href: "/teacher/analytics", icon: BarChart3, mobilePrimary: true },
+      {
+        id: "teacher-home",
+        labelKey: "teacher.overview",
+        href: "/teacher",
+        icon: LayoutGrid,
+        mobilePrimary: true,
+        exact: true,
+      },
+      {
+        id: "teacher-courses",
+        labelKey: "teacher.courses",
+        href: "/teacher/courses",
+        icon: BookOpen,
+        mobilePrimary: true,
+      },
+      {
+        id: "teacher-analytics",
+        labelKey: "teacher.analytics",
+        href: "/teacher/analytics",
+        icon: BarChart3,
+        mobilePrimary: true,
+      },
     ],
   },
   admin: {
     id: "admin-main",
     titleKey: "admin.title",
     items: [
-      { id: "admin-home", labelKey: "admin.controlCenter", href: "/admin", icon: ShieldCheck, mobilePrimary: true, exact: true },
-      { id: "admin-analytics", labelKey: "admin.platformMetrics", href: "/admin/analytics", icon: BarChart3, mobilePrimary: true },
-      { id: "admin-settings", labelKey: "admin.settings", href: "/admin/settings", icon: Settings, mobilePrimary: true },
+      {
+        id: "admin-home",
+        labelKey: "admin.controlCenter",
+        href: "/admin",
+        icon: ShieldCheck,
+        mobilePrimary: true,
+        exact: true,
+      },
+      {
+        id: "admin-analytics",
+        labelKey: "admin.platformMetrics",
+        href: "/admin/analytics",
+        icon: BarChart3,
+        mobilePrimary: true,
+      },
+      {
+        id: "admin-settings",
+        labelKey: "admin.settings",
+        href: "/admin/settings",
+        icon: Settings,
+        mobilePrimary: true,
+      },
     ],
   },
 };
@@ -222,7 +311,9 @@ export function getFoundationNavSections(locale: Locale): readonly NavSection[] 
 /**
  * Role-scoped navigation blueprints, translated by locale.
  */
-export function getRoleNavBlueprints(locale: Locale): Readonly<Record<UserRole, readonly NavSection[]>> {
+export function getRoleNavBlueprints(
+  locale: Locale,
+): Readonly<Record<UserRole, readonly NavSection[]>> {
   return {
     student: [buildSection(locale, ROLE_DEFS.student)],
     teacher: [buildSection(locale, ROLE_DEFS.teacher)],

@@ -76,8 +76,7 @@ export async function getStudentAnalyticsSummary(): Promise<
     examsCompletedCount > 0
       ? Number(
           (
-            results.reduce((acc, r) => acc + Number(r.score_percent ?? 0), 0) /
-            examsCompletedCount
+            results.reduce((acc, r) => acc + Number(r.score_percent ?? 0), 0) / examsCompletedCount
           ).toFixed(2),
         )
       : 0;
@@ -135,10 +134,7 @@ export async function getAdminPlatformAnalytics(): Promise<
   const supabase = await createSupabaseServerClient();
 
   const [coursesCountRes, enrollmentsCountRes, examsCountRes, certsCountRes] = await Promise.all([
-    supabase
-      .from("courses")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "published"),
+    supabase.from("courses").select("id", { count: "exact", head: true }).eq("status", "published"),
     supabase
       .from("course_enrollments")
       .select("id", { count: "exact", head: true })

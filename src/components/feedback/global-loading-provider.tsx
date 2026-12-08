@@ -73,17 +73,11 @@ interface GlobalLoadingContextValue {
   ) => Promise<T | null>;
 }
 
-const GlobalLoadingContext = createContext<GlobalLoadingContextValue | null>(
-  null,
-);
+const GlobalLoadingContext = createContext<GlobalLoadingContextValue | null>(null);
 
 const SUCCESS_DURATION = 1400;
 
-export function GlobalLoadingProvider({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export function GlobalLoadingProvider({ children }: { children: React.ReactNode }) {
   const { t } = useLocale();
   const [tracker, setTracker] = useState<{
     count: number;
@@ -113,26 +107,29 @@ export function GlobalLoadingProvider({
 
   useEffect(() => clearAutoClose, [clearAutoClose]);
 
-  const showLoading = useCallback((arg?: GlobalLoadingArg) => {
-    clearAutoClose();
-    setTracker((prev) => ({
-      ...prev,
-      count: prev.count + 1,
-      phase: "loading",
-      outcome: null as "success" | "error" | null,
-    }));
-    setMessage(t.common.loading);
+  const showLoading = useCallback(
+    (arg?: GlobalLoadingArg) => {
+      clearAutoClose();
+      setTracker((prev) => ({
+        ...prev,
+        count: prev.count + 1,
+        phase: "loading",
+        outcome: null as "success" | "error" | null,
+      }));
+      setMessage(t.common.loading);
 
-    if (typeof arg === "string") {
-      setMessage(arg);
-      setTracker((prev) => ({ ...prev, operation: "", progress: null }));
-      return;
-    }
+      if (typeof arg === "string") {
+        setMessage(arg);
+        setTracker((prev) => ({ ...prev, operation: "", progress: null }));
+        return;
+      }
 
-    if (arg?.operation) setTracker((prev) => ({ ...prev, operation: arg?.operation ?? "" }));
-    if (arg?.message) setMessage(arg.message);
-    setTracker((prev) => ({ ...prev, progress: arg?.progress ?? null }));
-  }, [clearAutoClose, t.common.loading]);
+      if (arg?.operation) setTracker((prev) => ({ ...prev, operation: arg?.operation ?? "" }));
+      if (arg?.message) setMessage(arg.message);
+      setTracker((prev) => ({ ...prev, progress: arg?.progress ?? null }));
+    },
+    [clearAutoClose, t.common.loading],
+  );
 
   const setLoadingMessage = useCallback((next: string) => {
     setMessage(next);
@@ -176,19 +173,22 @@ export function GlobalLoadingProvider({
     [clearAutoClose],
   );
 
-  const showError = useCallback((opts: GlobalLoadingTerminalOpts) => {
-    clearAutoClose();
-    setTracker((prev) => ({
-      ...prev,
-      phase: "error",
-      progress: null,
-      count: 0,
-    }));
-    setOutcome("error");
-    setTitle(opts.title);
-    setConfirmMessage(opts.message ?? "");
-    setOnRetry(opts.retry ?? null);
-  }, [clearAutoClose]);
+  const showError = useCallback(
+    (opts: GlobalLoadingTerminalOpts) => {
+      clearAutoClose();
+      setTracker((prev) => ({
+        ...prev,
+        phase: "error",
+        progress: null,
+        count: 0,
+      }));
+      setOutcome("error");
+      setTitle(opts.title);
+      setConfirmMessage(opts.message ?? "");
+      setOnRetry(opts.retry ?? null);
+    },
+    [clearAutoClose],
+  );
 
   const run = useCallback(
     async (
@@ -214,8 +214,7 @@ export function GlobalLoadingProvider({
         });
         return result;
       } catch (err) {
-        const message =
-          err instanceof Error ? err.message : String(err ?? "Operation failed.");
+        const message = err instanceof Error ? err.message : String(err ?? "Operation failed.");
         showError({
           title: opts.errorTitle ?? "Operation failed",
           message: opts.errorMessage ?? message,
@@ -269,22 +268,22 @@ export function GlobalLoadingProvider({
   );
 
   const overlay =
-    typeof document !== "undefined" ? (
-      createPortal(
-        <GlobalLoadingDialog
-          state={state}
-          outcome={outcome}
-          operation={operation}
-          message={message}
-          progress={progress}
-          title={title}
-          confirmMessage={confirmMessage}
-          retryLabel={t.common.retry}
-          onRetry={onRetry}
-        />,
-        document.body,
-      )
-    ) : null;
+    typeof document !== "undefined"
+      ? createPortal(
+          <GlobalLoadingDialog
+            state={state}
+            outcome={outcome}
+            operation={operation}
+            message={message}
+            progress={progress}
+            title={title}
+            confirmMessage={confirmMessage}
+            retryLabel={t.common.retry}
+            onRetry={onRetry}
+          />,
+          document.body,
+        )
+      : null;
 
   return (
     <GlobalLoadingContext.Provider value={value}>
@@ -297,9 +296,7 @@ export function GlobalLoadingProvider({
 export function useGlobalLoading(): GlobalLoadingContextValue {
   const context = useContext(GlobalLoadingContext);
   if (!context) {
-    throw new Error(
-      "useGlobalLoading must be used within <GlobalLoadingProvider>.",
-    );
+    throw new Error("useGlobalLoading must be used within <GlobalLoadingProvider>.");
   }
   return context;
 }
@@ -339,11 +336,11 @@ function GlobalLoadingDialog({
       role="status"
       aria-live="polite"
       aria-busy={true}
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-overlay backdrop-blur-sm p-4"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-overlay p-4 backdrop-blur-sm"
     >
       <div
         className={cn(
-          "flex w-full max-w-[280px] h-[260px] shrink-0 flex-col items-center justify-center gap-3 rounded-[24px] border border-border bg-popover/96 backdrop-blur-md p-6 text-center shadow-lg text-popover-foreground animate-lrx-fade-in",
+          "flex h-[260px] w-full max-w-[280px] shrink-0 animate-lrx-fade-in flex-col items-center justify-center gap-3 rounded-[24px] border border-border bg-popover/96 p-6 text-center text-popover-foreground shadow-lg backdrop-blur-md",
         )}
       >
         {/* Icon */}
@@ -393,12 +390,12 @@ function GlobalLoadingDialog({
 
         {/* Progress bar (determinate only when a real percentage is available) */}
         {state === "loading" && progress !== null ? (
-          <div className="w-full flex flex-col gap-1.5 pt-1">
-            <div className="flex justify-between text-[10px] font-mono text-muted-foreground">
+          <div className="flex w-full flex-col gap-1.5 pt-1">
+            <div className="flex justify-between font-mono text-[10px] text-muted-foreground">
               <span>0%</span>
               <span>{Math.round(progress)}%</span>
             </div>
-            <div className="w-full h-1.5 shrink-0 rounded-full border border-border bg-muted/40">
+            <div className="h-1.5 w-full shrink-0 rounded-full border border-border bg-muted/40">
               <div
                 className="h-1.5 rounded-full bg-success shadow-[0_0_12px_rgba(16,185,129,0.45)]"
                 style={{ width: `${Math.max(0, Math.min(100, progress))}%` }}
@@ -406,8 +403,8 @@ function GlobalLoadingDialog({
             </div>
           </div>
         ) : state === "loading" ? (
-          <div className="w-full flex flex-col gap-1.5 pt-1">
-            <div className="w-full h-1.5 shrink-0 rounded-full border border-border bg-muted/40 overflow-hidden">
+          <div className="flex w-full flex-col gap-1.5 pt-1">
+            <div className="h-1.5 w-full shrink-0 overflow-hidden rounded-full border border-border bg-muted/40">
               <div className="h-full w-full lrx-pulse-bar bg-success" />
             </div>
           </div>

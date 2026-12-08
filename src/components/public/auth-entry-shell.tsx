@@ -55,7 +55,12 @@ export function AuthEntryShell({ mode }: AuthEntryShellProps) {
 
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-12 sm:px-6">
         <div className="mb-6">
-          <Button asChild variant="ghost" size="sm" className="text-[#B8CECA] hover:text-white hover:bg-[#12352D]">
+          <Button
+            asChild
+            variant="ghost"
+            size="sm"
+            className="text-[#B8CECA] hover:bg-[#12352D] hover:text-white"
+          >
             <Link href="/">
               <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden="true" />
               <span>{t.authEntries.backToLanding}</span>
@@ -91,7 +96,9 @@ export function AuthEntryShell({ mode }: AuthEntryShellProps) {
             <form onSubmit={handlePart4Pending} className="space-y-4">
               {mode === "signup" ? (
                 <div className="grid gap-2">
-                  <Label htmlFor="auth-full-name" className="text-white">{t.authEntries.signup.fullNameLabel}</Label>
+                  <Label htmlFor="auth-full-name" className="text-white">
+                    {t.authEntries.signup.fullNameLabel}
+                  </Label>
                   <Input
                     id="auth-full-name"
                     name="fullName"
@@ -149,7 +156,10 @@ export function AuthEntryShell({ mode }: AuthEntryShellProps) {
                 </div>
               ) : null}
 
-              <Button type="submit" className="w-full bg-[#00E5C0] text-[#09251F] hover:bg-[#8FFFD2]">
+              <Button
+                type="submit"
+                className="w-full bg-[#00E5C0] text-[#09251F] hover:bg-[#8FFFD2]"
+              >
                 {mode === "login" && (
                   <>
                     <LogIn className="size-4" aria-hidden="true" />

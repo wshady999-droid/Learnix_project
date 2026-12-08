@@ -226,9 +226,7 @@ function formatCleanFileLabel(storagePathOrName: string): string {
 }
 
 function getFileExtensionBadge(fileName: string, fallback: string): string {
-  const ext = fileName.includes(".")
-    ? (fileName.split(".").pop() ?? "").toUpperCase()
-    : "";
+  const ext = fileName.includes(".") ? (fileName.split(".").pop() ?? "").toUpperCase() : "";
   if (["PDF", "DOCX", "PPTX", "TXT", "MD", "CSV", "XLSX"].includes(ext)) {
     return ext;
   }
@@ -278,9 +276,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
   const [genDifficulty, setGenDifficulty] = useState<"balanced" | "easy" | "medium" | "hard">(
     "balanced",
   );
-  const [genLanguage, setGenLanguage] = useState<"auto" | "en" | "ar" | "fr" | "de" | "it">(
-    "auto",
-  );
+  const [genLanguage, setGenLanguage] = useState<"auto" | "en" | "ar" | "fr" | "de" | "it">("auto");
   const [genTypes, setGenTypes] = useState<
     Array<"single_choice" | "multiple_choice" | "true_false" | "short_answer" | "essay">
   >(["single_choice", "true_false"]);
@@ -427,7 +423,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
 
   const reviewRequiredAttempts = useMemo(() => {
     return data.examAttemptsSummary.filter(
-      (a) => a.isPaused && a.status === "in_progress",
+      (a) => a.isPaused && a.status === "in_progress" && a.resumeStatus !== "approved",
     );
   }, [data.examAttemptsSummary]);
 
@@ -438,9 +434,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
     setReviewStudentName(student?.fullName ?? "Student");
     setReviewExamTitle(exam?.title ?? "Examination");
     setReviewViolationReason(att.pausedReason ?? "Proctoring event");
-    setReviewViolationTime(
-      att.submittedAt ? new Date(att.submittedAt).toLocaleString() : "",
-    );
+    setReviewViolationTime(att.submittedAt ? new Date(att.submittedAt).toLocaleString() : "");
     setReviewDialogOpen(true);
   }
 
@@ -545,7 +539,9 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
     }
 
     const existingNames = new Set(
-      items.flatMap((it) => [it.title.toLowerCase(), (it.subtitle ?? "").toLowerCase()]).filter(Boolean),
+      items
+        .flatMap((it) => [it.title.toLowerCase(), (it.subtitle ?? "").toLowerCase()])
+        .filter(Boolean),
     );
     for (const doc of data.ingestedDocuments ?? []) {
       if (doc.courseId !== genCourseId) continue;
@@ -708,9 +704,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
   function recordLiveStage(stage: ExamLoadingStageId, _label: string, detail?: string) {
     setActiveLoadingStage((prevStage) => {
       if (prevStage && prevStage !== stage) {
-        setCompletedStages((done) =>
-          done.includes(prevStage) ? done : [...done, prevStage],
-        );
+        setCompletedStages((done) => (done.includes(prevStage) ? done : [...done, prevStage]));
       }
       return stage;
     });
@@ -1059,7 +1053,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
 
     const untilIso = dateTimeLocalToIso(examAvailableUntil);
     const willPublish = examStatus === "published";
-    
+
     // التحقق من التاريخ (إجباري في كل الحالات)
     if (!untilIso) {
       errors.deadline = "Deadline is required.";
@@ -1535,7 +1529,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
             </CardHeader>
             <CardContent className="space-y-4 text-xs">
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  <div className="space-y-1.5 sm:col-span-2">
+                <div className="space-y-1.5 sm:col-span-2">
                   <Label>Course *</Label>
                   <select
                     className={cn(fieldBase, "h-9 w-full")}
@@ -1617,9 +1611,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                     className={cn(fieldBase, "h-9 w-full")}
                     value={genLanguage}
                     onChange={(e) =>
-                      setGenLanguage(
-                        e.target.value as "auto" | "en" | "ar" | "fr" | "de" | "it",
-                      )
+                      setGenLanguage(e.target.value as "auto" | "en" | "ar" | "fr" | "de" | "it")
                     }
                   >
                     <option value="auto">Auto (Match Selected File)</option>
@@ -1717,7 +1709,9 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                     ) : (
                       <Upload className="size-3.5 text-emerald-500" />
                     )}
-                    <span>{uploadingSourceFile ? "Uploading..." : "Upload File (PDF/DOCX/PPTX/TXT)"}</span>
+                    <span>
+                      {uploadingSourceFile ? "Uploading..." : "Upload File (PDF/DOCX/PPTX/TXT)"}
+                    </span>
                     <input
                       type="file"
                       accept=".pdf,.docx,.pptx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain,text/markdown"
@@ -1735,7 +1729,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                       <label
                         key={item.id}
                         className={cn(
-                          "flex items-center justify-between gap-2 rounded-md p-2 select-none transition",
+                          "flex items-center justify-between gap-2 rounded-md p-2 transition select-none",
                           item.supported
                             ? "cursor-pointer hover:bg-emerald-500/10"
                             : "cursor-not-allowed opacity-60",
@@ -1973,7 +1967,8 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                           className={cn(fieldBase, "h-7 w-40 text-xs")}
                           value={dq.questionType}
                           onChange={(e) => {
-                            const nextType = e.target.value as GeneratedDraftQuestion["questionType"];
+                            const nextType = e.target
+                              .value as GeneratedDraftQuestion["questionType"];
                             setDraftQuestions((prev) =>
                               prev.map((q, i) => {
                                 if (i !== idx) return q;
@@ -1983,10 +1978,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                                     { optionText: "True", isCorrect: true },
                                     { optionText: "False", isCorrect: false },
                                   ];
-                                } else if (
-                                  nextType === "short_answer" ||
-                                  nextType === "essay"
-                                ) {
+                                } else if (nextType === "short_answer" || nextType === "essay") {
                                   nextOpts = [];
                                 } else if (q.options.length < 2) {
                                   nextOpts = [
@@ -2083,7 +2075,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                           <span>Source: {dq.sourceReference}</span>
                         </p>
                         {dq.sourceExcerpt && (
-                          <p className="mt-1 line-clamp-2 italic text-muted-foreground">
+                          <p className="mt-1 line-clamp-2 text-muted-foreground italic">
                             &ldquo;{dq.sourceExcerpt}&rdquo;
                           </p>
                         )}
@@ -2123,7 +2115,10 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                                           ...q,
                                           options: [
                                             ...q.options,
-                                            { optionText: `Option ${q.options.length + 1}`, isCorrect: false },
+                                            {
+                                              optionText: `Option ${q.options.length + 1}`,
+                                              isCorrect: false,
+                                            },
                                           ],
                                         }
                                       : q,
@@ -2420,16 +2415,17 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
         </Card>
       )}
 
-      {activeTab === "roster" && reviewRequiredAttempts.length > 0 && (
+      {reviewRequiredAttempts.length > 0 && (
         <Card className="border-destructive/50 bg-destructive/10">
           <CardHeader className="flex flex-row items-center justify-between gap-3">
             <div>
               <CardTitle className="flex items-center gap-2 text-sm">
                 <AlertTriangle className="size-4 text-destructive" />
-                <span>Students Requiring Exam Review</span>
+                <span>Students Requiring Exam Resume Authorization</span>
               </CardTitle>
               <CardDescription>
-                The following attempts are paused and awaiting your review.
+                The following attempts were paused due to a proctoring or session-exit event and
+                require your explicit authorization before resuming.
               </CardDescription>
             </div>
             <Badge variant="destructive">{reviewRequiredAttempts.length}</Badge>
@@ -2441,13 +2437,13 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
               return (
                 <div
                   key={att.attemptId}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3"
+                  className="flex flex-col justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 sm:flex-row sm:items-center"
                 >
                   <div className="flex flex-col gap-1">
-                    <p className="font-semibold text-foreground truncate">
+                    <p className="truncate font-semibold text-foreground">
                       {student?.fullName ?? "Student"}
                     </p>
-                    <p className="text-[11px] text-muted-foreground truncate">
+                    <p className="truncate text-[11px] text-muted-foreground">
                       {exam?.title ?? "Examination"} • {att.pausedReason ?? "Proctoring event"}
                     </p>
                     <p className="text-[11px] text-muted-foreground">
@@ -3144,8 +3140,8 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
           <DialogHeader>
             <DialogTitle>Cancel Exam – Assign Zero</DialogTitle>
             <DialogDescription>
-              Confirm cancelling the attempt for {cancelAttemptId ? "this student" : ""}. A score
-              of 0 will be assigned and the attempt cannot be resumed.
+              Confirm cancelling the attempt for {cancelAttemptId ? "this student" : ""}. A score of
+              0 will be assigned and the attempt cannot be resumed.
             </DialogDescription>
           </DialogHeader>
           <Textarea
@@ -3172,11 +3168,9 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
       {/* GLOBAL LOADING DIALOG */}
       <Dialog
         open={loadingState.isOpen}
-        onOpenChange={(open) =>
-          !open && setLoadingState((prev) => ({ ...prev, isOpen: false }))
-        }
+        onOpenChange={(open) => !open && setLoadingState((prev) => ({ ...prev, isOpen: false }))}
       >
-        <DialogContent className="sm:max-w-md border-border/50 bg-background/95 backdrop-blur-sm">
+        <DialogContent className="border-border/50 bg-background/95 backdrop-blur-sm sm:max-w-md">
           <UploadProgress
             progress={loadingState.progress}
             isCompleted={loadingState.isCompleted}

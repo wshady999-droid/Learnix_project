@@ -9,7 +9,8 @@ import { getStudentExamRunnerData } from "@/services/student/queries";
 
 export const metadata: Metadata = {
   title: "Examination Session | Learnix Student",
-  description: "Secure online examination runner with countdown timer, auto-save, dynamic watermark, camera consent, and instant grading.",
+  description:
+    "Secure online examination runner with countdown timer, auto-save, dynamic watermark, camera consent, and instant grading.",
 };
 
 async function StudentExamRunnerLoader({
@@ -26,11 +27,7 @@ async function StudentExamRunnerLoader({
   return <StudentExamRunnerClient data={res.data} />;
 }
 
-export default function StudentExamRunnerPage({
-  params,
-}: {
-  params: Promise<{ examId: string }>;
-}) {
+export default function StudentExamRunnerPage({ params }: { params: Promise<{ examId: string }> }) {
   return (
     <Suspense fallback={<LoadingState />}>
       <StudentExamRunnerLoader paramsPromise={params} />

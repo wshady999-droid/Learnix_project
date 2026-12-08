@@ -57,11 +57,7 @@ export async function createLesson(
   const supabase = await createSupabaseServerClient();
   const payload: TableInsert<"lessons"> = parsed.data;
 
-  const { data, error } = await supabase
-    .from("lessons")
-    .insert(payload)
-    .select("*")
-    .single();
+  const { data, error } = await supabase.from("lessons").insert(payload).select("*").single();
 
   if (error) return { ok: false, error: error.message };
   return { ok: true, data };
@@ -157,10 +153,7 @@ export async function toggleFavorite(params: {
   if (findError) return { ok: false, error: findError.message };
 
   if (existing) {
-    const { error: deleteError } = await supabase
-      .from("favorites")
-      .delete()
-      .eq("id", existing.id);
+    const { error: deleteError } = await supabase.from("favorites").delete().eq("id", existing.id);
     if (deleteError) return { ok: false, error: deleteError.message };
     return { ok: true, data: { favorited: false } };
   }

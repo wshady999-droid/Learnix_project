@@ -48,36 +48,22 @@ export async function getMyNotificationsData(): Promise<
       .eq("recipient_id", userId)
       .order("created_at", { ascending: false })
       .limit(250),
-    supabase
-      .from("profiles")
-      .select("notification_preferences")
-      .eq("id", userId)
-      .maybeSingle(),
+    supabase.from("profiles").select("notification_preferences").eq("id", userId).maybeSingle(),
   ]);
 
   if (recipientsRes.error) {
     return { ok: false, error: recipientsRes.error.message };
   }
 
-  const rawPrefs = (profileRes.data?.notification_preferences ??
-    {}) as Record<string, unknown>;
+  const rawPrefs = (profileRes.data?.notification_preferences ?? {}) as Record<string, unknown>;
   const preferences: NotificationPreferencesMap = {
-    email_updates:
-      typeof rawPrefs.email_updates === "boolean" ? rawPrefs.email_updates : true,
-    course_alerts:
-      typeof rawPrefs.course_alerts === "boolean" ? rawPrefs.course_alerts : true,
-    exam_reminders:
-      typeof rawPrefs.exam_reminders === "boolean"
-        ? rawPrefs.exam_reminders
-        : true,
+    email_updates: typeof rawPrefs.email_updates === "boolean" ? rawPrefs.email_updates : true,
+    course_alerts: typeof rawPrefs.course_alerts === "boolean" ? rawPrefs.course_alerts : true,
+    exam_reminders: typeof rawPrefs.exam_reminders === "boolean" ? rawPrefs.exam_reminders : true,
     grade_notifications:
-      typeof rawPrefs.grade_notifications === "boolean"
-        ? rawPrefs.grade_notifications
-        : true,
+      typeof rawPrefs.grade_notifications === "boolean" ? rawPrefs.grade_notifications : true,
     security_alerts:
-      typeof rawPrefs.security_alerts === "boolean"
-        ? rawPrefs.security_alerts
-        : true,
+      typeof rawPrefs.security_alerts === "boolean" ? rawPrefs.security_alerts : true,
   };
 
   const items: SharedNotificationItem[] = (recipientsRes.data ?? [])
@@ -137,22 +123,11 @@ export async function getSmartCalendarData(): Promise<
   const userId = auth.data.userId;
   const role = auth.data.role;
 
-  const DAY_NAMES = [
-    "Sunday",
-    "Monday",
-    "Tuesday",
-    "Wednesday",
-    "Thursday",
-    "Friday",
-    "Saturday",
-  ];
+  const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
   let courseIds: string[] = [];
   if (role === "admin") {
-    const { data } = await supabase
-      .from("courses")
-      .select("id")
-      .is("deleted_at", null);
+    const { data } = await supabase.from("courses").select("id").is("deleted_at", null);
     courseIds = (data ?? []).map((c) => c.id);
   } else if (role === "teacher") {
     const { data } = await supabase
@@ -176,18 +151,10 @@ export async function getSmartCalendarData(): Promise<
           data: [] as Array<{ id: string; title: string }>,
         }),
     courseIds.length > 0
-      ? supabase
-          .from("exams")
-          .select("*")
-          .in("course_id", courseIds)
-          .eq("status", "published")
+      ? supabase.from("exams").select("*").in("course_id", courseIds).eq("status", "published")
       : Promise.resolve({ data: [] as Array<TableRow<"exams">> }),
     courseIds.length > 0
-      ? supabase
-          .from("assignments")
-          .select("*")
-          .in("course_id", courseIds)
-          .eq("is_published", true)
+      ? supabase.from("assignments").select("*").in("course_id", courseIds).eq("is_published", true)
       : Promise.resolve({ data: [] as Array<TableRow<"assignments">> }),
     supabase
       .from("study_sessions")
@@ -197,9 +164,7 @@ export async function getSmartCalendarData(): Promise<
       .limit(12),
   ]);
 
-  const courseMap = new Map(
-    (coursesRes.data ?? []).map((c) => [c.id, c.title]),
-  );
+  const courseMap = new Map((coursesRes.data ?? []).map((c) => [c.id, c.title]));
 
   const events: SmartCalendarEvent[] = [
     ...(examsRes.data ?? []).map((e) => ({
@@ -229,9 +194,7 @@ export async function getSmartCalendarData(): Promise<
       subtitle: `${Math.max(1, Math.round((st.duration_seconds ?? 0) / 60))} min logged`,
       dateLabel: st.started_at.slice(0, 10),
       timeLabel: st.started_at.slice(11, 16),
-      courseTitle: st.course_id
-        ? courseMap.get(st.course_id) || "Course"
-        : "Self Study",
+      courseTitle: st.course_id ? courseMap.get(st.course_id) || "Course" : "Self Study",
     })),
   ];
 
@@ -306,9 +269,7 @@ export interface MessagingContactsData {
   }>;
 }
 
-export async function getMessagingData(): Promise<
-  ServiceResult<MessagingContactsData>
-> {
+export async function getMessagingData(): Promise<ServiceResult<MessagingContactsData>> {
   const auth = await requireRole(["student", "teacher", "admin"]);
   if (!auth.ok) return auth;
 
@@ -422,10 +383,7 @@ export async function getMessagingData(): Promise<
           .order("last_message_at", { ascending: false })
       : Promise.resolve({ data: [] as Array<TableRow<"conversations">> }),
     convIds.length > 0
-      ? supabase
-          .from("conversation_participants")
-          .select("*")
-          .in("conversation_id", convIds)
+      ? supabase.from("conversation_participants").select("*").in("conversation_id", convIds)
       : Promise.resolve({
           data: [] as Array<TableRow<"conversation_participants">>,
         }),
@@ -460,13 +418,9 @@ export async function getMessagingData(): Promise<
     .from("message_hidden_for")
     .select("message_id")
     .eq("user_id", userId);
-  const hiddenMessageIds = new Set(
-    (hiddenRows ?? []).map((r) => r.message_id),
-  );
+  const hiddenMessageIds = new Set((hiddenRows ?? []).map((r) => r.message_id));
 
-  const messages = (msgsRes.data ?? []).filter(
-    (m) => !hiddenMessageIds.has(m.id),
-  );
+  const messages = (msgsRes.data ?? []).filter((m) => !hiddenMessageIds.has(m.id));
   const msgIds = messages.map((m) => m.id);
 
   const [profilesRes, extraCoursesRes, attachmentsRes] = await Promise.all([
@@ -485,16 +439,10 @@ export async function getMessagingData(): Promise<
           }>,
         }),
     missingCourseIds.length > 0
-      ? supabase
-          .from("courses")
-          .select("id, title")
-          .in("id", missingCourseIds)
+      ? supabase.from("courses").select("id, title").in("id", missingCourseIds)
       : Promise.resolve({ data: [] as Array<{ id: string; title: string }> }),
     msgIds.length > 0
-      ? supabase
-          .from("message_attachments")
-          .select("*")
-          .in("message_id", msgIds)
+      ? supabase.from("message_attachments").select("*").in("message_id", msgIds)
       : Promise.resolve({ data: [] as Array<TableRow<"message_attachments">> }),
   ]);
 
@@ -508,9 +456,7 @@ export async function getMessagingData(): Promise<
   const rawAttachments = attachmentsRes.data ?? [];
   const signedUrlMap = new Map<string, string>();
   if (rawAttachments.length > 0) {
-    const paths = Array.from(
-      new Set(rawAttachments.map((a) => a.storage_path).filter(Boolean)),
-    );
+    const paths = Array.from(new Set(rawAttachments.map((a) => a.storage_path).filter(Boolean)));
     if (paths.length > 0) {
       const { data: signedList } = await supabase.storage
         .from("message-attachments")
@@ -544,99 +490,83 @@ export async function getMessagingData(): Promise<
   }
   authorizedContacts.sort((a, b) => a.fullName.localeCompare(b.fullName));
 
-  const conversations: MessagingConversationItem[] = (convsRes.data ?? []).map(
-    (conv) => {
-      const parts = (allPartsRes.data ?? []).filter(
-        (p) => p.conversation_id === conv.id,
-      );
-      const otherPart = parts.find((p) => p.user_id !== userId) ?? parts[0];
-      const peerProf = otherPart ? profileMap.get(otherPart.user_id) : undefined;
-      const peerLastReadAt = otherPart?.last_read_at ?? null;
-      const myLastReadAt = myLastReadMap.get(conv.id) ?? null;
+  const conversations: MessagingConversationItem[] = (convsRes.data ?? []).map((conv) => {
+    const parts = (allPartsRes.data ?? []).filter((p) => p.conversation_id === conv.id);
+    const otherPart = parts.find((p) => p.user_id !== userId) ?? parts[0];
+    const peerProf = otherPart ? profileMap.get(otherPart.user_id) : undefined;
+    const peerLastReadAt = otherPart?.last_read_at ?? null;
+    const myLastReadAt = myLastReadMap.get(conv.id) ?? null;
 
-      const participantNames = parts.map((p) => {
-        const prof = profileMap.get(p.user_id);
-        return prof?.full_name?.trim() || prof?.email || "User";
+    const participantNames = parts.map((p) => {
+      const prof = profileMap.get(p.user_id);
+      return prof?.full_name?.trim() || prof?.email || "User";
+    });
+
+    const convMsgs = messages
+      .filter((m) => m.conversation_id === conv.id)
+      .map((m) => {
+        const sender = profileMap.get(m.sender_id);
+        const atts: MessagingAttachmentView[] = rawAttachments
+          .filter((a) => a.message_id === m.id)
+          .map((a) => ({
+            id: a.id,
+            fileName: a.file_name,
+            mimeType: a.mime_type,
+            storagePath: a.storage_path,
+            signedUrl: signedUrlMap.get(a.storage_path) ?? null,
+          }));
+
+        const isReadByPeer = Boolean(
+          peerLastReadAt && new Date(peerLastReadAt).getTime() >= new Date(m.created_at).getTime(),
+        );
+
+        return {
+          id: m.id,
+          senderId: m.sender_id,
+          senderName: sender?.full_name?.trim() || sender?.email || "User",
+          body: m.body,
+          messageType: (m.message_type as MessagingMessageView["messageType"]) || "text",
+          voiceDurationSeconds: m.voice_duration_seconds ?? null,
+          createdAt: m.created_at,
+          isReadByPeer,
+          attachments: atts,
+        };
       });
 
-      const convMsgs = messages
-        .filter((m) => m.conversation_id === conv.id)
-        .map((m) => {
-          const sender = profileMap.get(m.sender_id);
-          const atts: MessagingAttachmentView[] = rawAttachments
-            .filter((a) => a.message_id === m.id)
-            .map((a) => ({
-              id: a.id,
-              fileName: a.file_name,
-              mimeType: a.mime_type,
-              storagePath: a.storage_path,
-              signedUrl: signedUrlMap.get(a.storage_path) ?? null,
-            }));
+    const unreadCount = convMsgs.filter(
+      (m) =>
+        m.senderId !== userId &&
+        (!myLastReadAt || new Date(m.createdAt).getTime() > new Date(myLastReadAt).getTime()),
+    ).length;
 
-          const isReadByPeer = Boolean(
-            peerLastReadAt &&
-              new Date(peerLastReadAt).getTime() >=
-                new Date(m.created_at).getTime(),
-          );
+    const lastMsg = convMsgs[convMsgs.length - 1];
+    const isGroup = Boolean(conv.is_group);
 
-          return {
-            id: m.id,
-            senderId: m.sender_id,
-            senderName: sender?.full_name?.trim() || sender?.email || "User",
-            body: m.body,
-            messageType:
-              (m.message_type as MessagingMessageView["messageType"]) || "text",
-            voiceDurationSeconds: m.voice_duration_seconds ?? null,
-            createdAt: m.created_at,
-            isReadByPeer,
-            attachments: atts,
-          };
-        });
+    return {
+      id: conv.id,
+      isGroup,
+      subject: conv.subject || (isGroup ? "Course Group Chat" : "Direct Conversation"),
+      courseId: conv.course_id,
+      courseTitle: conv.course_id ? (courseTitleById.get(conv.course_id) ?? null) : null,
+      lastMessageAt: conv.last_message_at,
+      lastMessagePreview:
+        lastMsg?.messageType === "voice"
+          ? "🎤 Voice message"
+          : lastMsg?.body || conv.subject || "No messages yet",
+      unreadCount,
+      peerUserId: isGroup ? null : (peerProf?.id ?? null),
+      peerName: isGroup
+        ? conv.subject || "Course Group Chat"
+        : peerProf?.full_name?.trim() || peerProf?.email || conv.subject || "Conversation",
+      peerAvatarUrl: isGroup ? null : (peerProf?.avatar_url ?? null),
+      peerRole: isGroup ? `Group (${parts.length} members)` : (peerProf?.role ?? "user"),
+      peerLastReadAt,
+      participantNames,
+      messages: convMsgs,
+    };
+  });
 
-      const unreadCount = convMsgs.filter(
-        (m) =>
-          m.senderId !== userId &&
-          (!myLastReadAt ||
-            new Date(m.createdAt).getTime() > new Date(myLastReadAt).getTime()),
-      ).length;
-
-      const lastMsg = convMsgs[convMsgs.length - 1];
-      const isGroup = Boolean(conv.is_group);
-
-      return {
-        id: conv.id,
-        isGroup,
-        subject:
-          conv.subject || (isGroup ? "Course Group Chat" : "Direct Conversation"),
-        courseId: conv.course_id,
-        courseTitle: conv.course_id
-          ? courseTitleById.get(conv.course_id) ?? null
-          : null,
-        lastMessageAt: conv.last_message_at,
-        lastMessagePreview:
-          lastMsg?.messageType === "voice"
-            ? "🎤 Voice message"
-            : lastMsg?.body || conv.subject || "No messages yet",
-        unreadCount,
-        peerUserId: isGroup ? null : peerProf?.id ?? null,
-        peerName: isGroup
-          ? conv.subject || "Course Group Chat"
-          : peerProf?.full_name?.trim() ||
-            peerProf?.email ||
-            conv.subject ||
-            "Conversation",
-        peerAvatarUrl: isGroup ? null : peerProf?.avatar_url ?? null,
-        peerRole: isGroup ? `Group (${parts.length} members)` : peerProf?.role ?? "user",
-        peerLastReadAt,
-        participantNames,
-        messages: convMsgs,
-      };
-    },
-  );
-
-  const announcements: MessagingAnnouncementItem[] = (
-    announcementsRes.data ?? []
-  )
+  const announcements: MessagingAnnouncementItem[] = (announcementsRes.data ?? [])
     .map((nr) => {
       const rawNotif = nr.notifications;
       const n = Array.isArray(rawNotif) ? rawNotif[0] : rawNotif;
@@ -710,9 +640,7 @@ export async function getStudentAttendanceViewData(): Promise<
       : { data: [] as Array<TableRow<"attendance">> };
 
   const sessionMap = new Map((sessions ?? []).map((s) => [s.id, s]));
-  const courseIds = Array.from(
-    new Set((sessions ?? []).map((s) => s.course_id)),
-  );
+  const courseIds = Array.from(new Set((sessions ?? []).map((s) => s.course_id)));
   const { data: courses } =
     courseIds.length > 0
       ? await supabase.from("courses").select("id, title").in("id", courseIds)
@@ -724,8 +652,7 @@ export async function getStudentAttendanceViewData(): Promise<
   const excusedCount = rows.filter((r) => r.status === "excused").length;
   const absentCount = rows.filter((r) => r.status === "absent").length;
   const attended = presentCount + lateCount + excusedCount;
-  const rate =
-    rows.length > 0 ? Number(((attended / rows.length) * 100).toFixed(1)) : 100;
+  const rate = rows.length > 0 ? Number(((attended / rows.length) * 100).toFixed(1)) : 100;
 
   return {
     ok: true,
@@ -740,9 +667,7 @@ export async function getStudentAttendanceViewData(): Promise<
         const sess = sessionMap.get(r.attendance_id);
         return {
           id: r.id,
-          courseTitle: sess
-            ? courseMap.get(sess.course_id) || "Course"
-            : "Course",
+          courseTitle: sess ? courseMap.get(sess.course_id) || "Course" : "Course",
           topic: sess?.topic || "Class Session",
           sessionDate: sess?.session_date || r.recorded_at.slice(0, 10),
           status: r.status,
@@ -798,36 +723,31 @@ export async function getPublicTeacherProfileData(
 ): Promise<ServiceResult<PublicTeacherProfileView>> {
   const supabase = await createSupabaseServerClient();
 
-  const [profileRes, publicProfRes, coursesRes, teacherRevsRes] =
-    await Promise.all([
-      supabase
-        .from("profiles")
-        .select("id, full_name, email, avatar_url, bio, role, status")
-        .eq("id", teacherId)
-        .eq("role", "teacher")
-        .maybeSingle(),
-      supabase
-        .from("teacher_public_profiles")
-        .select("*")
-        .eq("teacher_id", teacherId)
-        .maybeSingle(),
-      supabase
-        .from("courses")
-        .select(
-          "id, title, category, subtitle, description, thumbnail_url, estimated_hours, duration_unit",
-        )
-        .eq("teacher_id", teacherId)
-        .eq("status", "published")
-        .is("deleted_at", null)
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("teacher_reviews")
-        .select("id, course_id, student_id, rating, comment, created_at")
-        .eq("teacher_id", teacherId)
-        .eq("moderation_status", "approved")
-        .order("created_at", { ascending: false })
-        .limit(50),
-    ]);
+  const [profileRes, publicProfRes, coursesRes, teacherRevsRes] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("id, full_name, email, avatar_url, bio, role, status")
+      .eq("id", teacherId)
+      .eq("role", "teacher")
+      .maybeSingle(),
+    supabase.from("teacher_public_profiles").select("*").eq("teacher_id", teacherId).maybeSingle(),
+    supabase
+      .from("courses")
+      .select(
+        "id, title, category, subtitle, description, thumbnail_url, estimated_hours, duration_unit",
+      )
+      .eq("teacher_id", teacherId)
+      .eq("status", "published")
+      .is("deleted_at", null)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("teacher_reviews")
+      .select("id, course_id, student_id, rating, comment, created_at")
+      .eq("teacher_id", teacherId)
+      .eq("moderation_status", "approved")
+      .order("created_at", { ascending: false })
+      .limit(50),
+  ]);
 
   const prof = profileRes.data;
   const pubProf = publicProfRes.data;
@@ -871,44 +791,33 @@ export async function getPublicTeacherProfileData(
   const teacherRevs = teacherRevsRes.data ?? [];
 
   const reviewerIds = Array.from(
-    new Set([
-      ...courseRevs.map((r) => r.student_id),
-      ...teacherRevs.map((r) => r.student_id),
-    ]),
+    new Set([...courseRevs.map((r) => r.student_id), ...teacherRevs.map((r) => r.student_id)]),
   );
 
   const reviewerProfilesRes =
     reviewerIds.length > 0
-      ? await supabase
-          .from("profiles")
-          .select("id, full_name")
-          .in("id", reviewerIds)
+      ? await supabase.from("profiles").select("id, full_name").in("id", reviewerIds)
       : { data: [] as Array<{ id: string; full_name: string | null }> };
 
   const reviewerMap = new Map(
-    (reviewerProfilesRes.data ?? []).map((p) => [
-      p.id,
-      p.full_name?.trim() || "Verified Student",
-    ]),
+    (reviewerProfilesRes.data ?? []).map((p) => [p.id, p.full_name?.trim() || "Verified Student"]),
   );
 
   const averageTeacherRating =
     teacherRevs.length > 0
       ? Number(
-          (
-            teacherRevs.reduce((s, r) => s + Number(r.rating ?? 0), 0) /
-            teacherRevs.length
-          ).toFixed(2),
+          (teacherRevs.reduce((s, r) => s + Number(r.rating ?? 0), 0) / teacherRevs.length).toFixed(
+            2,
+          ),
         )
       : 0;
 
   const averageCourseRating =
     courseRevs.length > 0
       ? Number(
-          (
-            courseRevs.reduce((s, r) => s + Number(r.rating ?? 0), 0) /
-            courseRevs.length
-          ).toFixed(2),
+          (courseRevs.reduce((s, r) => s + Number(r.rating ?? 0), 0) / courseRevs.length).toFixed(
+            2,
+          ),
         )
       : 0;
 
@@ -916,12 +825,7 @@ export async function getPublicTeacherProfileData(
     const cRevs = courseRevs.filter((r) => r.course_id === c.id);
     const rAvg =
       cRevs.length > 0
-        ? Number(
-            (
-              cRevs.reduce((s, r) => s + Number(r.rating ?? 0), 0) /
-              cRevs.length
-            ).toFixed(1),
-          )
+        ? Number((cRevs.reduce((s, r) => s + Number(r.rating ?? 0), 0) / cRevs.length).toFixed(1))
         : 0;
     return {
       id: c.id,
@@ -958,15 +862,9 @@ export async function getPublicTeacherProfileData(
       comment: r.comment,
       createdAt: r.created_at,
     })),
-  ].sort(
-    (a, b) =>
-      new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-  );
+  ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
-  const fullName =
-    pubProf?.display_name?.trim() ||
-    prof?.full_name?.trim() ||
-    "Learnix Instructor";
+  const fullName = pubProf?.display_name?.trim() || prof?.full_name?.trim() || "Learnix Instructor";
 
   return {
     ok: true,
@@ -974,8 +872,7 @@ export async function getPublicTeacherProfileData(
       teacherId,
       fullName,
       avatarUrl: prof?.avatar_url ?? null,
-      headline:
-        pubProf?.headline?.trim() || "Academic Instructor at Learnix LMS",
+      headline: pubProf?.headline?.trim() || "Academic Instructor at Learnix LMS",
       biography:
         pubProf?.biography?.trim() ||
         prof?.bio?.trim() ||

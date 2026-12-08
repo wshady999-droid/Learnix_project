@@ -1,38 +1,114 @@
+import { getCountries, getCountryCallingCode, type CountryCode } from "libphonenumber-js/max";
+
+export type { CountryCode };
+
 export interface CountryCallingCode {
-  iso2: string;
+  iso2: CountryCode;
   name: string;
   dialCode: string;
   flag: string;
 }
 
-export const COUNTRY_CALLING_CODES: readonly CountryCallingCode[] = [
-  { iso2: "US", name: "United States", dialCode: "+1", flag: "🇺🇸" },
-  { iso2: "GB", name: "United Kingdom", dialCode: "+44", flag: "🇬🇧" },
-  { iso2: "EG", name: "Egypt", dialCode: "+20", flag: "🇪🇬" },
-  { iso2: "SA", name: "Saudi Arabia", dialCode: "+966", flag: "🇸🇦" },
-  { iso2: "AE", name: "United Arab Emirates", dialCode: "+971", flag: "🇦🇪" },
-  { iso2: "DE", name: "Germany", dialCode: "+49", flag: "🇩🇪" },
-  { iso2: "AT", name: "Austria", dialCode: "+43", flag: "🇦🇹" },
-  { iso2: "CH", name: "Switzerland", dialCode: "+41", flag: "🇨🇭" },
-  { iso2: "IT", name: "Italy", dialCode: "+39", flag: "🇮🇹" },
-  { iso2: "FR", name: "France", dialCode: "+33", flag: "🇫🇷" },
-  { iso2: "CA", name: "Canada", dialCode: "+1", flag: "🇨🇦" },
-  { iso2: "QA", name: "Qatar", dialCode: "+974", flag: "🇶🇦" },
-  { iso2: "KW", name: "Kuwait", dialCode: "+965", flag: "🇰🇼" },
-  { iso2: "JO", name: "Jordan", dialCode: "+962", flag: "🇯🇴" },
-  { iso2: "MA", name: "Morocco", dialCode: "+212", flag: "🇲🇦" },
-  { iso2: "TN", name: "Tunisia", dialCode: "+216", flag: "🇹🇳" },
-  { iso2: "ES", name: "Spain", dialCode: "+34", flag: "🇪🇸" },
-  { iso2: "NL", name: "Netherlands", dialCode: "+31", flag: "🇳🇱" },
-  { iso2: "SE", name: "Sweden", dialCode: "+46", flag: "🇸🇪" },
-  { iso2: "IN", name: "India", dialCode: "+91", flag: "🇮🇳" },
-] as const;
+const PRIORITY_ISO2_ORDER: readonly CountryCode[] = [
+  "EG",
+  "US",
+  "GB",
+  "SA",
+  "AE",
+  "DE",
+  "FR",
+  "IT",
+  "CA",
+  "QA",
+  "KW",
+  "JO",
+  "MA",
+  "TN",
+  "AT",
+  "CH",
+  "ES",
+  "NL",
+  "SE",
+  "IN",
+];
 
-export const DEFAULT_COUNTRY_ISO2 = "US";
+function iso2ToFlagEmoji(iso2: string): string {
+  const upper = iso2.toUpperCase();
+  if (!/^[A-Z]{2}$/.test(upper)) return "🌐";
+  return String.fromCodePoint(
+    0x1f1e6 + upper.charCodeAt(0) - 65,
+    0x1f1e6 + upper.charCodeAt(1) - 65,
+  );
+}
+
+const FALLBACK_REGION_NAMES: Readonly<Record<string, string>> = {
+  EG: "Egypt",
+  US: "United States",
+  GB: "United Kingdom",
+  SA: "Saudi Arabia",
+  AE: "United Arab Emirates",
+  DE: "Germany",
+  FR: "France",
+  IT: "Italy",
+  CA: "Canada",
+  QA: "Qatar",
+  KW: "Kuwait",
+  JO: "Jordan",
+  MA: "Morocco",
+  TN: "Tunisia",
+  AC: "Ascension Island",
+  TA: "Tristan da Cunha",
+  XK: "Kosovo",
+};
+
+function buildAllCountryCallingCodes(): readonly CountryCallingCode[] {
+  const displayNames =
+    typeof Intl !== "undefined" && typeof Intl.DisplayNames === "function"
+      ? new Intl.DisplayNames(["en"], { type: "region" })
+      : null;
+
+  const allCountries = getCountries();
+  const priorityRank = new Map<string, number>(PRIORITY_ISO2_ORDER.map((code, idx) => [code, idx]));
+
+  const mapped: CountryCallingCode[] = allCountries.map((iso2) => {
+    let resolvedName = FALLBACK_REGION_NAMES[iso2] ?? iso2;
+    if (displayNames) {
+      try {
+        resolvedName = displayNames.of(iso2) || resolvedName;
+      } catch {
+        // Fallback to static code/name
+      }
+    }
+    return {
+      iso2,
+      name: resolvedName,
+      dialCode: `+${getCountryCallingCode(iso2)}`,
+      flag: iso2ToFlagEmoji(iso2),
+    };
+  });
+
+  mapped.sort((a, b) => {
+    const rankA = priorityRank.get(a.iso2);
+    const rankB = priorityRank.get(b.iso2);
+    if (rankA !== undefined && rankB !== undefined) return rankA - rankB;
+    if (rankA !== undefined) return -1;
+    if (rankB !== undefined) return 1;
+    return a.name.localeCompare(b.name, "en");
+  });
+
+  return mapped;
+}
+
+export const COUNTRY_CALLING_CODES: readonly CountryCallingCode[] = buildAllCountryCallingCodes();
+
+export const DEFAULT_COUNTRY_ISO2: CountryCode = "EG";
+
+export function isSupportedCountryIso2(iso2: string): iso2 is CountryCode {
+  const normalized = iso2.trim().toUpperCase();
+  return COUNTRY_CALLING_CODES.some((c) => c.iso2 === normalized);
+}
 
 export function findCountryByIso2(iso2: string): CountryCallingCode {
-  return (
-    COUNTRY_CALLING_CODES.find((c) => c.iso2 === iso2) ??
-    COUNTRY_CALLING_CODES[0]!
-  );
+  const normalized = iso2.trim().toUpperCase();
+  return COUNTRY_CALLING_CODES.find((c) => c.iso2 === normalized) ?? COUNTRY_CALLING_CODES[0]!;
 }

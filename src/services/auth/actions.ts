@@ -5,17 +5,19 @@ import { cookies, headers } from "next/headers";
 import { after } from "next/server";
 import { z } from "zod";
 
-import { findCountryByIso2 } from "@/lib/auth/countries";
+import { getAuthDictionary } from "@/i18n/auth-dictionaries";
+import { isSupportedCountryIso2 } from "@/lib/auth/countries";
 import {
   getDashboardPathForRole,
-  serverPhoneDigitsSchema,
+  serverSignupFullNameSchema,
+  serverSignupLowercaseEmailSchema,
   serverStrongPasswordSchema,
+  validateInternationalPhone,
+  validateSignupEmail,
+  validateSignupFullName,
 } from "@/lib/auth/validation";
 import { getPublicEnv } from "@/lib/env";
-import {
-  createSupabaseServerClient,
-  createSupabaseServiceRoleClient,
-} from "@/lib/supabase/server";
+import { createSupabaseServerClient, createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import type { Json, ServiceResult, UserRole } from "@/types";
 
 const REMEMBER_COOKIE_NAME = "learnix-remember-session";
@@ -35,10 +37,16 @@ const loginPasswordSchema = z.object({
 const studentSignupServerSchema = z
   .object({
     accountType: z.literal("student"),
-    fullName: z.string().trim().min(2).max(80),
-    email: normalizedEmailSchema,
-    countryIso2: z.string().trim().length(2),
-    phone: serverPhoneDigitsSchema,
+    fullName: serverSignupFullNameSchema,
+    email: serverSignupLowercaseEmailSchema,
+    countryIso2: z
+      .string()
+      .trim()
+      .transform((v) => v.toUpperCase())
+      .refine((v) => isSupportedCountryIso2(v), {
+        message: "Unsupported country code.",
+      }),
+    phone: z.string().trim().min(1, "Phone number is required."),
     password: serverStrongPasswordSchema,
     confirmPassword: z.string(),
     locale: z.enum(["en", "ar", "de", "it", "fr"]).default("en"),
@@ -51,10 +59,16 @@ const studentSignupServerSchema = z
 const teacherSignupServerSchema = z
   .object({
     accountType: z.literal("teacher"),
-    fullName: z.string().trim().min(2).max(80),
-    email: normalizedEmailSchema,
-    countryIso2: z.string().trim().length(2),
-    phone: serverPhoneDigitsSchema,
+    fullName: serverSignupFullNameSchema,
+    email: serverSignupLowercaseEmailSchema,
+    countryIso2: z
+      .string()
+      .trim()
+      .transform((v) => v.toUpperCase())
+      .refine((v) => isSupportedCountryIso2(v), {
+        message: "Unsupported country code.",
+      }),
+    phone: z.string().trim().min(1, "Phone number is required."),
     password: serverStrongPasswordSchema,
     confirmPassword: z.string(),
     specialization: z.string().trim().min(3).max(120),
@@ -140,8 +154,7 @@ async function recordLoginActivity(params: {
                   : params.action.includes("signup")
                     ? "signup"
                     : params.action;
-        const severity =
-          params.action === "auth.login_blocked_suspended" ? "high" : "info";
+        const severity = params.action === "auth.login_blocked_suspended" ? "high" : "info";
 
         await Promise.all([
           supabase.from("audit_logs").insert({
@@ -182,9 +195,7 @@ async function recordLoginActivity(params: {
   }
 }
 
-export async function signInWithPasswordAction(
-  input: z.infer<typeof loginPasswordSchema>,
-): Promise<
+export async function signInWithPasswordAction(input: z.infer<typeof loginPasswordSchema>): Promise<
   ServiceResult<{
     redirectTo: string;
     role: UserRole;
@@ -196,11 +207,10 @@ export async function signInWithPasswordAction(
   }
 
   const supabase = await createSupabaseServerClient();
-  const { data: initialAuthData, error: authError } =
-    await supabase.auth.signInWithPassword({
-      email: parsed.data.email,
-      password: parsed.data.password,
-    });
+  const { data: initialAuthData, error: authError } = await supabase.auth.signInWithPassword({
+    email: parsed.data.email,
+    password: parsed.data.password,
+  });
 
   let authenticatedUser = initialAuthData.user;
 
@@ -220,11 +230,10 @@ export async function signInWithPasswordAction(
           await adminClient.auth.admin.updateUserById(targetUser.id, {
             email_confirm: true,
           });
-          const { data: retryData, error: retryError } =
-            await supabase.auth.signInWithPassword({
-              email: parsed.data.email,
-              password: parsed.data.password,
-            });
+          const { data: retryData, error: retryError } = await supabase.auth.signInWithPassword({
+            email: parsed.data.email,
+            password: parsed.data.password,
+          });
           if (!retryError && retryData.user) {
             authenticatedUser = retryData.user;
           } else {
@@ -302,7 +311,9 @@ export async function signInWithPasswordAction(
   };
 }
 
-function isDuplicateEmailError(error: { message?: string; code?: string; status?: number } | null): boolean {
+function isDuplicateEmailError(
+  error: { message?: string; code?: string; status?: number } | null,
+): boolean {
   if (!error) return false;
   const code = (error.code ?? "").toLowerCase();
   const msg = (error.message ?? "").toLowerCase();
@@ -316,9 +327,7 @@ function isDuplicateEmailError(error: { message?: string; code?: string; status?
   );
 }
 
-export async function registerAccountAction(
-  input: z.infer<typeof signupUnionSchema>,
-): Promise<
+export async function registerAccountAction(input: z.infer<typeof signupUnionSchema>): Promise<
   ServiceResult<{
     email: string;
     accountType: "student" | "teacher";
@@ -326,11 +335,56 @@ export async function registerAccountAction(
     redirectTo: string;
   }>
 > {
+  const candidateLocale =
+    input &&
+    typeof input === "object" &&
+    "locale" in input &&
+    typeof input.locale === "string" &&
+    ["en", "ar", "de", "it", "fr"].includes(input.locale)
+      ? (input.locale as "en" | "ar" | "de" | "it" | "fr")
+      : "en";
+  const validationDict = getAuthDictionary(candidateLocale).signup.validation;
+
+  // Enforce strict localized server-side validation before schema transform so direct API callers cannot bypass rules
+  if (input && typeof input === "object") {
+    const rawFullName = typeof input.fullName === "string" ? input.fullName : "";
+    const nameCheck = validateSignupFullName(rawFullName, validationDict);
+    if (!nameCheck.ok) {
+      return { ok: false, error: nameCheck.message };
+    }
+
+    const rawEmail = typeof input.email === "string" ? input.email : "";
+    const emailCheck = validateSignupEmail(rawEmail, validationDict);
+    if (!emailCheck.ok) {
+      return { ok: false, error: emailCheck.message };
+    }
+
+    const rawCountry = typeof input.countryIso2 === "string" ? input.countryIso2 : "";
+    const rawPhone = typeof input.phone === "string" ? input.phone : "";
+    const phoneCheck = validateInternationalPhone(rawPhone, rawCountry, validationDict);
+    if (!phoneCheck.ok) {
+      return { ok: false, error: phoneCheck.message };
+    }
+  }
+
   const parsed = signupUnionSchema.safeParse(input);
   if (!parsed.success) {
     return {
       ok: false,
       error: parsed.error.issues[0]?.message ?? "Invalid registration details.",
+    };
+  }
+
+  const data = parsed.data;
+  const phoneValidation = validateInternationalPhone(
+    data.phone,
+    data.countryIso2,
+    getAuthDictionary(data.locale).signup.validation,
+  );
+  if (!phoneValidation.ok) {
+    return {
+      ok: false,
+      error: phoneValidation.message,
     };
   }
 
@@ -343,15 +397,13 @@ export async function registerAccountAction(
     };
   }
 
-  const data = parsed.data;
   const normalizedEmail = data.email;
-  const country = findCountryByIso2(data.countryIso2);
-  const formattedPhone = `${country.dialCode}${data.phone}`;
+  const formattedPhone = phoneValidation.e164;
 
   const metadata: Record<string, string> = {
     full_name: data.fullName,
     phone: formattedPhone,
-    country_code: country.iso2,
+    country_code: phoneValidation.countryIso2,
     preferred_locale: data.locale,
     requested_account_type: data.accountType,
   };
@@ -422,6 +474,17 @@ export async function registerAccountAction(
     return { ok: false, error: "Unable to create account. Please try again." };
   }
 
+  // Ensure profile stores the canonical trimmed name and E.164 phone number
+  await adminClient
+    .from("profiles")
+    .update({
+      full_name: data.fullName,
+      phone: formattedPhone,
+      country_code: phoneValidation.countryIso2,
+      preferred_locale: data.locale,
+    })
+    .eq("id", createdUserId);
+
   // Immediately establish an authenticated session cookie on the server client AND verify the
   // authoritative profile role created by the database trigger in parallel.
   const supabase = await createSupabaseServerClient();
@@ -430,11 +493,7 @@ export async function registerAccountAction(
       email: normalizedEmail,
       password: data.password,
     }),
-    adminClient
-      .from("profiles")
-      .select("id, role")
-      .eq("id", createdUserId)
-      .maybeSingle(),
+    adminClient.from("profiles").select("id, role").eq("id", createdUserId).maybeSingle(),
   ]);
 
   const { error: signInError } = signInResult;
@@ -457,8 +516,7 @@ export async function registerAccountAction(
   }
 
   const effectiveRole: UserRole =
-    profileResult.data?.role ??
-    (data.accountType === "teacher" ? "teacher" : "student");
+    profileResult.data?.role ?? (data.accountType === "teacher" ? "teacher" : "student");
 
   await recordLoginActivity({
     userId: createdUserId,
@@ -569,13 +627,15 @@ export async function signOutAction(): Promise<ServiceResult<{ signedOut: true }
 }
 
 const updatePersonalProfileSchema = z.object({
-  fullName: z.string().trim().min(2).max(80),
-  countryIso2: z.string().trim().length(2),
-  phone: z
+  fullName: serverSignupFullNameSchema,
+  countryIso2: z
     .string()
     .trim()
-    .optional()
-    .transform((v) => (v ? v.replace(/[\s()-]/g, "") : "")),
+    .transform((v) => v.toUpperCase())
+    .refine((v) => isSupportedCountryIso2(v), {
+      message: "Unsupported country code.",
+    }),
+  phone: z.string().trim().optional(),
   bio: z.string().trim().max(500).optional(),
   specialization: z.string().trim().max(140).optional(),
   avatarUrl: z.string().url().nullable().optional(),
@@ -589,8 +649,30 @@ export async function updatePersonalProfileAction(
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid profile data." };
   }
 
-  if (parsed.data.phone && !/^\d{6,15}$/.test(parsed.data.phone)) {
-    return { ok: false, error: "Phone number must contain 6 to 15 digits." };
+  let formattedPhone: string | null = null;
+  if (parsed.data.phone && parsed.data.phone.length > 0) {
+    // Accept either existing E.164 matching selected country or a valid national number
+    if (parsed.data.phone.startsWith("+")) {
+      const stripped = parsed.data.phone;
+      const nationalTry = validateInternationalPhone(
+        stripped.replace(/^\+\d{1,3}/, ""),
+        parsed.data.countryIso2,
+      );
+      if (nationalTry.ok && nationalTry.e164 === stripped.replace(/[\s()-]/g, "")) {
+        formattedPhone = nationalTry.e164;
+      } else {
+        return {
+          ok: false,
+          error: "Please enter a valid national phone number for the selected country.",
+        };
+      }
+    } else {
+      const phoneCheck = validateInternationalPhone(parsed.data.phone, parsed.data.countryIso2);
+      if (!phoneCheck.ok) {
+        return { ok: false, error: phoneCheck.message };
+      }
+      formattedPhone = phoneCheck.e164;
+    }
   }
 
   const supabase = await createSupabaseServerClient();
@@ -599,9 +681,6 @@ export async function updatePersonalProfileAction(
   if (claimsError || !claimsData?.claims?.sub) {
     return { ok: false, error: "Authentication required." };
   }
-
-  const country = findCountryByIso2(parsed.data.countryIso2);
-  const formattedPhone = parsed.data.phone ? `${country.dialCode}${parsed.data.phone}` : null;
 
   const updatePayload: {
     full_name: string;
@@ -612,7 +691,7 @@ export async function updatePersonalProfileAction(
     avatar_url?: string | null;
   } = {
     full_name: parsed.data.fullName,
-    country_code: country.iso2,
+    country_code: parsed.data.countryIso2,
     phone: formattedPhone,
     bio: parsed.data.bio || null,
   };

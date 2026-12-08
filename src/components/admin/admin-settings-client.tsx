@@ -7,12 +7,7 @@ import { Globe, Save, ShieldCheck } from "lucide-react";
 
 import { useLocale } from "@/components/i18n/locale-provider";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, fieldBase } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LOCALE_METADATA, SUPPORTED_LOCALES, type Locale } from "@/i18n";
@@ -44,20 +39,14 @@ export function AdminSettingsClient({ settings }: AdminSettingsClientProps) {
     typeof identityVal.tagline === "string" ? identityVal.tagline : "Learnix",
   );
   const [defaultLocale, setDefaultLocale] = useState<Locale>(
-    typeof identityVal.default_locale === "string"
-      ? (identityVal.default_locale as Locale)
-      : "en",
+    typeof identityVal.default_locale === "string" ? (identityVal.default_locale as Locale) : "en",
   );
   const [defaultTheme, setDefaultTheme] = useState<Theme>(
-    typeof identityVal.default_theme === "string"
-      ? (identityVal.default_theme as Theme)
-      : "system",
+    typeof identityVal.default_theme === "string" ? (identityVal.default_theme as Theme) : "system",
   );
 
   const [maxExamViolations, setMaxExamViolations] = useState(
-    typeof policyVal.max_exam_violations === "number"
-      ? policyVal.max_exam_violations
-      : 3,
+    typeof policyVal.max_exam_violations === "number" ? policyVal.max_exam_violations : 3,
   );
   const [requireTeacherApproval, setRequireTeacherApproval] = useState(
     typeof policyVal.require_teacher_approval === "boolean"
@@ -70,9 +59,7 @@ export function AdminSettingsClient({ settings }: AdminSettingsClientProps) {
       : true,
   );
   const [maintenanceMode, setMaintenanceMode] = useState(
-    typeof policyVal.maintenance_mode === "boolean"
-      ? policyVal.maintenance_mode
-      : false,
+    typeof policyVal.maintenance_mode === "boolean" ? policyVal.maintenance_mode : false,
   );
 
   const [saving, setSaving] = useState(false);
@@ -104,12 +91,8 @@ export function AdminSettingsClient({ settings }: AdminSettingsClientProps) {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-          {adminT.settings.title}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {adminT.settings.subtitle}
-        </p>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{adminT.settings.title}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">{adminT.settings.subtitle}</p>
       </div>
 
       <form onSubmit={handleSave} className="space-y-6">
@@ -122,9 +105,7 @@ export function AdminSettingsClient({ settings }: AdminSettingsClientProps) {
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
-              <Label htmlFor="set-name">
-                {adminT.settings.platformNameLabel}
-              </Label>
+              <Label htmlFor="set-name">{adminT.settings.platformNameLabel}</Label>
               <Input
                 id="set-name"
                 value={platformName}
@@ -134,9 +115,7 @@ export function AdminSettingsClient({ settings }: AdminSettingsClientProps) {
             </div>
 
             <div className="grid gap-1.5">
-              <Label htmlFor="set-tagline">
-                {adminT.settings.taglineLabel}
-              </Label>
+              <Label htmlFor="set-tagline">{adminT.settings.taglineLabel}</Label>
               <Input
                 id="set-tagline"
                 value={tagline}
@@ -146,9 +125,7 @@ export function AdminSettingsClient({ settings }: AdminSettingsClientProps) {
             </div>
 
             <div className="grid gap-1.5">
-              <Label htmlFor="set-locale">
-                {adminT.settings.defaultLocaleLabel}
-              </Label>
+              <Label htmlFor="set-locale">{adminT.settings.defaultLocaleLabel}</Label>
               <select
                 id="set-locale"
                 value={defaultLocale}
@@ -157,17 +134,14 @@ export function AdminSettingsClient({ settings }: AdminSettingsClientProps) {
               >
                 {SUPPORTED_LOCALES.map((code) => (
                   <option key={code} value={code}>
-                    {LOCALE_METADATA[code].nativeName} (
-                    {LOCALE_METADATA[code].shortLabel})
+                    {LOCALE_METADATA[code].nativeName} ({LOCALE_METADATA[code].shortLabel})
                   </option>
                 ))}
               </select>
             </div>
 
             <div className="grid gap-1.5">
-              <Label htmlFor="set-theme">
-                {adminT.settings.defaultThemeLabel}
-              </Label>
+              <Label htmlFor="set-theme">{adminT.settings.defaultThemeLabel}</Label>
               <select
                 id="set-theme"
                 value={defaultTheme}
@@ -185,27 +159,20 @@ export function AdminSettingsClient({ settings }: AdminSettingsClientProps) {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
-              <ShieldCheck
-                className="size-4 text-gold-foreground"
-                aria-hidden="true"
-              />
+              <ShieldCheck className="size-4 text-gold-foreground" aria-hidden="true" />
               <span>{adminT.settings.securityPolicyTitle}</span>
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid max-w-xs gap-1.5">
-              <Label htmlFor="set-violations">
-                {adminT.settings.maxExamViolationsLabel}
-              </Label>
+              <Label htmlFor="set-violations">{adminT.settings.maxExamViolationsLabel}</Label>
               <Input
                 id="set-violations"
                 type="number"
                 min={0}
                 max={20}
                 value={maxExamViolations}
-                onChange={(e) =>
-                  setMaxExamViolations(Number(e.target.value) || 0)
-                }
+                onChange={(e) => setMaxExamViolations(Number(e.target.value) || 0)}
                 required
               />
             </div>
@@ -226,9 +193,7 @@ export function AdminSettingsClient({ settings }: AdminSettingsClientProps) {
                 <input
                   type="checkbox"
                   checked={allowStudentSelfEnrollment}
-                  onChange={(e) =>
-                    setAllowStudentSelfEnrollment(e.target.checked)
-                  }
+                  onChange={(e) => setAllowStudentSelfEnrollment(e.target.checked)}
                   className="size-4 rounded border-input accent-brand-gold"
                 />
               </label>

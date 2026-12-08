@@ -17,12 +17,7 @@ async function AdminAnalyticsLoader() {
   await connection();
   const result = await getAdminAnalyticsReportData();
   if (!result.ok) {
-    return (
-      <ErrorState
-        title="Unable to load Analytics & Reports"
-        description={result.error}
-      />
-    );
+    return <ErrorState title="Unable to load Analytics & Reports" description={result.error} />;
   }
 
   return <AdminAnalyticsClient data={result.data} />;

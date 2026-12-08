@@ -81,12 +81,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { getRoleNavBlueprints } from "@/config/navigation";
 import { useLocale } from "@/components/i18n/locale-provider";
 import type { UserRole } from "@/types/navigation";
@@ -324,8 +319,8 @@ export function FoundationShowcase() {
               </h2>
             </div>
             <p className="text-sm text-muted-foreground">
-              Exact official brand hex values mapped to semantic CSS custom properties for Light
-              and Dark Mode.
+              Exact official brand hex values mapped to semantic CSS custom properties for Light and
+              Dark Mode.
             </p>
           </div>
 

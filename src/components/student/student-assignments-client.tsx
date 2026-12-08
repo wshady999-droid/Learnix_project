@@ -22,13 +22,7 @@ import {
 import { EmptyState } from "@/components/feedback/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -57,9 +51,7 @@ const DARK_GLASS_CARD =
 
 const DARK_GLASS_SUBBOX = "border-border bg-muted/60 backdrop-blur-md";
 
-export function StudentAssignmentsClient({
-  data,
-}: StudentAssignmentsClientProps) {
+export function StudentAssignmentsClient({ data }: StudentAssignmentsClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
@@ -89,10 +81,7 @@ export function StudentAssignmentsClient({
   }, [data.assignments, courseFilter, statusFilter]);
 
   const activeAssignment: StudentAssignmentItem | null = useMemo(
-    () =>
-      filteredAssignments.find((a) => a.id === selectedId) ??
-      filteredAssignments[0] ??
-      null,
+    () => filteredAssignments.find((a) => a.id === selectedId) ?? filteredAssignments[0] ?? null,
     [filteredAssignments, selectedId],
   );
 
@@ -109,9 +98,7 @@ export function StudentAssignmentsClient({
       ? {
           path: activeAssignment.submission.attachmentPath,
           fileName: activeAssignment.submission.attachmentFileName || "File",
-          mimeType:
-            activeAssignment.submission.attachmentMimeType ||
-            "application/octet-stream",
+          mimeType: activeAssignment.submission.attachmentMimeType || "application/octet-stream",
         }
       : null,
   );
@@ -125,8 +112,7 @@ export function StudentAssignmentsClient({
         ? {
             path: asg.submission.attachmentPath,
             fileName: asg.submission.attachmentFileName || "File",
-            mimeType:
-              asg.submission.attachmentMimeType || "application/octet-stream",
+            mimeType: asg.submission.attachmentMimeType || "application/octet-stream",
           }
         : null,
     );
@@ -167,9 +153,7 @@ export function StudentAssignmentsClient({
           mimeType: file.type || "application/octet-stream",
           sizeBytes: file.size,
         });
-        toast.success(
-          "Solution file uploaded (previous version preserved if replacing).",
-        );
+        toast.success("Solution file uploaded (previous version preserved if replacing).");
       },
     );
 
@@ -236,21 +220,16 @@ export function StudentAssignmentsClient({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Course Assignments
-          </h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Course Assignments</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Preview and download assignment materials, submit your solution, and
-            view instructor-approved grades.
+            Preview and download assignment materials, submit your solution, and view
+            instructor-approved grades.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <select
-            className={cn(
-              fieldBase,
-              "h-9 w-52 border-border bg-card text-xs backdrop-blur-md",
-            )}
+            className={cn(fieldBase, "h-9 w-52 border-border bg-card text-xs backdrop-blur-md")}
             value={courseFilter}
             onChange={(e) => setCourseFilter(e.target.value)}
           >
@@ -263,10 +242,7 @@ export function StudentAssignmentsClient({
           </select>
 
           <select
-            className={cn(
-              fieldBase,
-              "h-9 w-40 border-border bg-card text-xs backdrop-blur-md",
-            )}
+            className={cn(fieldBase, "h-9 w-40 border-border bg-card text-xs backdrop-blur-md")}
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
           >
@@ -296,9 +272,7 @@ export function StudentAssignmentsClient({
           {/* Assignment List */}
           <Card className={cn(DARK_GLASS_CARD, "lg:col-span-4")}>
             <CardHeader className="border-b border-border pb-3">
-              <CardTitle className="text-sm">
-                Assignments ({filteredAssignments.length})
-              </CardTitle>
+              <CardTitle className="text-sm">Assignments ({filteredAssignments.length})</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2 pt-4 text-xs">
               {filteredAssignments.map((asg) => {
@@ -321,9 +295,7 @@ export function StudentAssignmentsClient({
                       </span>
                       {renderStatusBadge(asg)}
                     </div>
-                    <p className="mt-1 truncate font-semibold text-foreground">
-                      {asg.title}
-                    </p>
+                    <p className="mt-1 truncate font-semibold text-foreground">{asg.title}</p>
                     <p className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">
                       <Clock className="size-3" />
                       <span>
@@ -357,10 +329,7 @@ export function StudentAssignmentsClient({
                   <CardHeader className="border-b border-border">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                        <Badge
-                          variant="outline"
-                          className="border-border bg-muted/60 text-xs"
-                        >
+                        <Badge variant="outline" className="border-border bg-muted/60 text-xs">
                           {activeAssignment.courseTitle}
                         </Badge>
                         <Link
@@ -373,25 +342,18 @@ export function StudentAssignmentsClient({
                       </div>
                       {renderStatusBadge(activeAssignment)}
                     </div>
-                    <CardTitle className="pt-1 text-xl">
-                      {activeAssignment.title}
-                    </CardTitle>
+                    <CardTitle className="pt-1 text-xl">{activeAssignment.title}</CardTitle>
                     <CardDescription className="flex flex-wrap items-center gap-3 text-xs">
                       <span>Maximum Marks: {activeAssignment.maxPoints}</span>
                       <span>•</span>
                       <span>
                         Deadline:{" "}
                         {activeAssignment.dueAt
-                          ? activeAssignment.dueAt
-                              .slice(0, 16)
-                              .replace("T", " ")
+                          ? activeAssignment.dueAt.slice(0, 16).replace("T", " ")
                           : "No strict deadline"}
                       </span>
                       {!activeAssignment.allowLateSubmissions && (
-                        <Badge
-                          variant="outline"
-                          className="border-border bg-muted/60 text-[10px]"
-                        >
+                        <Badge variant="outline" className="border-border bg-muted/60 text-[10px]">
                           Strict Deadline
                         </Badge>
                       )}
@@ -410,9 +372,7 @@ export function StudentAssignmentsClient({
 
                     {activeAssignment.instructions && (
                       <div className="space-y-1">
-                        <p className="font-semibold text-foreground">
-                          Detailed Instructions
-                        </p>
+                        <p className="font-semibold text-foreground">Detailed Instructions</p>
                         <div
                           className={cn(
                             "rounded-xl border p-3.5 leading-relaxed whitespace-pre-wrap text-muted-foreground",
@@ -429,10 +389,7 @@ export function StudentAssignmentsClient({
                       <div className="space-y-2">
                         <p className="flex items-center gap-1.5 font-semibold text-foreground">
                           <Paperclip className="size-3.5 text-[#C99A22]" />
-                          <span>
-                            Assignment Materials (
-                            {activeAssignment.materials.length})
-                          </span>
+                          <span>Assignment Materials ({activeAssignment.materials.length})</span>
                         </p>
                         <div className="grid gap-2 sm:grid-cols-2">
                           {activeAssignment.materials.map((mat) => (
@@ -466,12 +423,7 @@ export function StudentAssignmentsClient({
                                   <span>Preview</span>
                                 </Button>
                                 {mat.signedUrl && (
-                                  <Button
-                                    asChild
-                                    variant="ghost"
-                                    size="sm"
-                                    className="h-7 px-2"
-                                  >
+                                  <Button asChild variant="ghost" size="sm" className="h-7 px-2">
                                     <a
                                       href={mat.signedUrl}
                                       target="_blank"
@@ -507,9 +459,7 @@ export function StudentAssignmentsClient({
                       </CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-2 text-xs">
-                      <p className="font-semibold text-foreground">
-                        Instructor Feedback:
-                      </p>
+                      <p className="font-semibold text-foreground">Instructor Feedback:</p>
                       <p
                         className={cn(
                           "rounded-lg border p-3 leading-relaxed whitespace-pre-wrap text-foreground",
@@ -530,15 +480,14 @@ export function StudentAssignmentsClient({
                         <div>
                           <p className="font-semibold text-foreground">
                             Submission Received (
-                            {activeAssignment.submission.status ===
-                            "under_review"
+                            {activeAssignment.submission.status === "under_review"
                               ? "Under Instructor Review"
                               : "Submitted"}
                             )
                           </p>
                           <p className="text-muted-foreground">
-                            Your grade and feedback will appear here once your
-                            instructor reviews and approves them.
+                            Your grade and feedback will appear here once your instructor reviews
+                            and approves them.
                           </p>
                         </div>
                       </CardContent>
@@ -562,9 +511,7 @@ export function StudentAssignmentsClient({
                         <Label>Written Solution</Label>
                         <Textarea
                           rows={6}
-                          disabled={Boolean(
-                            activeAssignment.submission?.isGradePublished,
-                          )}
+                          disabled={Boolean(activeAssignment.submission?.isGradePublished)}
                           value={answerText}
                           onChange={(e) => setAnswerText(e.target.value)}
                           placeholder="Write your structured assignment solution here..."
@@ -630,13 +577,9 @@ export function StudentAssignmentsClient({
                                 <Eye className="mr-1 size-3" />
                                 Preview
                               </Button>
-                              {activeAssignment.submission
-                                ?.attachmentSignedUrl && (
+                              {activeAssignment.submission?.attachmentSignedUrl && (
                                 <a
-                                  href={
-                                    activeAssignment.submission
-                                      .attachmentSignedUrl
-                                  }
+                                  href={activeAssignment.submission.attachmentSignedUrl}
                                   target="_blank"
                                   rel="noreferrer"
                                   className="text-[#C99A22] underline"
@@ -647,13 +590,11 @@ export function StudentAssignmentsClient({
                             </div>
                           )}
 
-                          {(activeAssignment.submission?.versionCount ?? 0) >
-                            1 && (
+                          {(activeAssignment.submission?.versionCount ?? 0) > 1 && (
                             <Badge variant="outline" className="gap-1 text-xs">
                               <History className="size-3" />
                               <span>
-                                v{activeAssignment.submission?.versionCount}{" "}
-                                (history preserved)
+                                v{activeAssignment.submission?.versionCount} (history preserved)
                               </span>
                             </Badge>
                           )}

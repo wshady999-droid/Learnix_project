@@ -64,11 +64,7 @@ export const viewport: Viewport = {
   ],
 };
 
-export default async function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Read locale from cookie for SSR hydration match
   const cookieStore = await cookies();
   const cookieLocale = cookieStore.get("learnix-locale")?.value;
@@ -84,7 +80,7 @@ export default async function RootLayout({
       dir={dir}
       data-sidebar-state="expanded"
       suppressHydrationWarning
-      className={`${GeistSans.variable} ${GeistMono.variable} h-full antialiased dark`}
+      className={`${GeistSans.variable} ${GeistMono.variable} dark h-full antialiased`}
     >
       <head>
         <PreferencesScript />
@@ -94,9 +90,7 @@ export default async function RootLayout({
           <LocaleProvider initialLocale={locale}>
             <GlobalLoadingProvider>
               <SWRegistration />
-              <PWAInstallProvider>
-                {children}
-              </PWAInstallProvider>
+              <PWAInstallProvider>{children}</PWAInstallProvider>
               <Toaster />
             </GlobalLoadingProvider>
           </LocaleProvider>

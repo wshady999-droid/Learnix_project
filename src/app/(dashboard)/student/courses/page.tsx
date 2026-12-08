@@ -9,7 +9,8 @@ import { getStudentCoursesData } from "@/services/student/queries";
 
 export const metadata: Metadata = {
   title: "My Courses & Lessons | Learnix Student",
-  description: "Explore your enrolled courses, chapters, lessons, video resume positions, and favorite lessons.",
+  description:
+    "Explore your enrolled courses, chapters, lessons, video resume positions, and favorite lessons.",
 };
 
 async function StudentCoursesLoader() {
@@ -28,5 +29,3 @@ export default function StudentCoursesPage() {
     </Suspense>
   );
 }
-
-

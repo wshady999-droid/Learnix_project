@@ -4,15 +4,7 @@ import { useMemo, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import {
   Award,
   Bell,
@@ -113,16 +105,12 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
   }
 
   return (
-    <div className="w-full min-w-0 max-w-full space-y-6 overflow-x-hidden sm:space-y-8">
+    <div className="w-full max-w-full min-w-0 space-y-6 overflow-x-hidden sm:space-y-8">
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            {t.nav.overview}
-          </h1>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            {t.overview.heroDescription}
-          </p>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">{t.nav.overview}</h1>
+          <p className="mt-0.5 text-sm text-muted-foreground">{t.overview.heroDescription}</p>
         </div>
 
         <Button asChild variant="gold" size="sm" className="w-full sm:w-auto">
@@ -138,17 +126,12 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
         {kpiCards.map((item) => {
           const Icon = item.icon;
           return (
-            <Link
-              key={item.label}
-              href={item.href}
-              className="block min-w-0"
-            >
+            <Link key={item.label} href={item.href} className="block min-w-0">
               <Card
                 className={cn(
                   "group relative h-full overflow-hidden",
                   KPI_HOVER_CARD,
-                  item.highlight &&
-                    "border-emerald-400/35 shadow-[0_0_24px_rgba(16,185,129,0.12)]",
+                  item.highlight && "border-emerald-400/35 shadow-[0_0_24px_rgba(16,185,129,0.12)]",
                 )}
               >
                 <CardContent className="flex items-center justify-between gap-2 p-3 md:p-4">
@@ -174,12 +157,8 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
       <Card className={DARK_GLASS_CARD}>
         <CardHeader className="flex flex-col items-start justify-between gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:p-6">
           <div className="min-w-0">
-            <CardTitle className="text-base">
-              {t.overview.enrolledCoursesSectionTitle}
-            </CardTitle>
-            <CardDescription>
-              {t.overview.enrolledCoursesSectionDescription}
-            </CardDescription>
+            <CardTitle className="text-base">{t.overview.enrolledCoursesSectionTitle}</CardTitle>
+            <CardDescription>{t.overview.enrolledCoursesSectionDescription}</CardDescription>
           </div>
           <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto">
             <Button
@@ -190,12 +169,7 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
             >
               <Link href="/student/my-learning">{t.nav.courses}</Link>
             </Button>
-            <Button
-              asChild
-              variant="gold"
-              size="sm"
-              className="w-full sm:w-auto"
-            >
+            <Button asChild variant="gold" size="sm" className="w-full sm:w-auto">
               <Link href="/student/courses">{t.nav.exploreCourses}</Link>
             </Button>
           </div>
@@ -215,15 +189,12 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
           ) : (
             <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               {data.enrolledCourses.slice(0, 6).map((course) => (
-                <Card
-                  key={course.id}
-                  className={cn(DARK_GLASS_INNER, "text-foreground")}
-                >
+                <Card key={course.id} className={cn(DARK_GLASS_INNER, "text-foreground")}>
                   <CardHeader className="pb-2">
                     <div className="flex items-center justify-between gap-2">
                       <Badge
                         variant="outline"
-                        className="min-w-0 max-w-[65%] truncate border-border bg-muted/60 text-xs"
+                        className="max-w-[65%] min-w-0 truncate border-border bg-muted/60 text-xs"
                       >
                         {course.category || "Course"}
                       </Badge>
@@ -238,9 +209,7 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
                         {course.progressPercent}%
                       </Badge>
                     </div>
-                    <CardTitle className="mt-2 break-words text-sm">
-                      {course.title}
-                    </CardTitle>
+                    <CardTitle className="mt-2 text-sm break-words">{course.title}</CardTitle>
                     <CardDescription className="text-xs">
                       <Link
                         href={`/teachers/${course.teacher_id}`}
@@ -283,12 +252,8 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
       <div className="grid min-w-0 grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12">
         <Card className={cn(DARK_GLASS_CARD, "lg:col-span-8")}>
           <CardHeader className="border-b border-border p-4 sm:p-6">
-            <CardTitle className="text-base">
-              {t.overview.studyChartTitle}
-            </CardTitle>
-            <CardDescription>
-              {t.overview.studyChartDescription}
-            </CardDescription>
+            <CardTitle className="text-base">{t.overview.studyChartTitle}</CardTitle>
+            <CardDescription>{t.overview.studyChartDescription}</CardDescription>
           </CardHeader>
           <CardContent className="min-w-0 p-4 pt-5 sm:p-6 sm:pt-5">
             {chartData.length === 0 ? (
@@ -300,22 +265,14 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
             ) : (
               <div className="h-64 w-full min-w-0 sm:h-72">
                 <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                  <BarChart
-                    data={chartData}
-                    margin={{ top: 8, right: 8, left: -16, bottom: 0 }}
-                  >
-                    <CartesianGrid
-                      strokeDasharray="3 3"
-                      stroke="rgba(255,255,255,0.12)"
-                    />
+                  <BarChart data={chartData} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.12)" />
                     <XAxis
                       dataKey="name"
                       fontSize={11}
                       tickMargin={6}
                       interval="preserveStartEnd"
-                      tickFormatter={(v: string) =>
-                        v.length > 8 ? `${v.slice(0, 8)}…` : v
-                      }
+                      tickFormatter={(v: string) => (v.length > 8 ? `${v.slice(0, 8)}…` : v)}
                     />
                     <YAxis fontSize={11} width={40} domain={[0, 100]} />
                     <Tooltip cursor={{ fill: "rgba(16, 185, 129, 0.12)" }} />
@@ -433,9 +390,7 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
                     )}
                   >
                     <div className="min-w-0">
-                      <p className="truncate font-semibold text-foreground">
-                        {exam.title}
-                      </p>
+                      <p className="truncate font-semibold text-foreground">{exam.title}</p>
                       <p className="truncate text-muted-foreground">
                         {exam.courseTitle} • {exam.duration_minutes}m
                       </p>
@@ -481,18 +436,13 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
                     )}
                   >
                     <div className="min-w-0">
-                      <p className="truncate font-semibold text-foreground">
-                        {asg.title}
-                      </p>
+                      <p className="truncate font-semibold text-foreground">{asg.title}</p>
                       <p className="truncate text-muted-foreground">
                         {asg.courseTitle}
                         {asg.due_at ? ` • Due ${asg.due_at.slice(0, 10)}` : ""}
                       </p>
                     </div>
-                    <Badge
-                      variant="outline"
-                      className="shrink-0 border-border bg-muted/60"
-                    >
+                    <Badge variant="outline" className="shrink-0 border-border bg-muted/60">
                       {Number(asg.max_points)} pts
                     </Badge>
                   </Link>
@@ -532,12 +482,9 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
                     )}
                   >
                     <div className="min-w-0">
-                      <p className="truncate font-semibold text-foreground">
-                        {grade.title}
-                      </p>
+                      <p className="truncate font-semibold text-foreground">{grade.title}</p>
                       <p className="truncate text-muted-foreground">
-                        {grade.courseTitle} •{" "}
-                        <span className="capitalize">{grade.kind}</span>
+                        {grade.courseTitle} • <span className="capitalize">{grade.kind}</span>
                       </p>
                     </div>
                     <Badge

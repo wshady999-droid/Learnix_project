@@ -9,7 +9,8 @@ import { getTeacherExamBuilderData } from "@/services/teacher/queries";
 
 export const metadata: Metadata = {
   title: "Smart Examination Builder | Learnix Teacher",
-  description: "Author multi-version examinations with MCQ, True/False, and Essay items, diagrams, and random bank selection.",
+  description:
+    "Author multi-version examinations with MCQ, True/False, and Essay items, diagrams, and random bank selection.",
 };
 
 async function TeacherExamsLoader() {

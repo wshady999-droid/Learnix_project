@@ -33,9 +33,7 @@ const DAILY_LIMIT = 150;
 /**
  * Checks per-user request throttling & daily quota using public.ai_usage_logs.
  */
-export async function checkAiRateLimit(
-  userId: string,
-): Promise<AiRateLimitResult> {
+export async function checkAiRateLimit(userId: string): Promise<AiRateLimitResult> {
   const supabase = await createSupabaseServerClient();
   const now = Date.now();
   const oneMinuteAgo = new Date(now - 60 * 1000).toISOString();
@@ -179,6 +177,7 @@ export async function checkStudentActiveExamRestriction(params: {
 export function chunkDocumentText(
   rawText: string,
   maxChunkChars = 900,
+  overlapChars = 0,
 ): string[] {
   const cleaned = rawText
     .replace(/\r\n/g, "\n")
@@ -190,6 +189,7 @@ export function chunkDocumentText(
   const paragraphs = cleaned.split(/\n{2,}/);
   const chunks: string[] = [];
   let buffer = "";
+  const effectiveOverlap = Math.min(overlapChars, Math.floor(maxChunkChars * 0.3));
 
   for (const para of paragraphs) {
     const trimmed = para.trim();
@@ -201,8 +201,10 @@ export function chunkDocumentText(
       if (trimmed.length <= maxChunkChars) {
         buffer = trimmed;
       } else {
-        for (let i = 0; i < trimmed.length; i += maxChunkChars) {
-          chunks.push(trimmed.slice(i, i + maxChunkChars));
+        for (let i = 0; i < trimmed.length; i += maxChunkChars - effectiveOverlap) {
+          const end = Math.min(i + maxChunkChars, trimmed.length);
+          chunks.push(trimmed.slice(i, end));
+          if (end === trimmed.length) break;
         }
         buffer = "";
       }
@@ -223,19 +225,14 @@ function decodeXmlEntities(input: string): string {
     .replace(/&quot;/g, '"')
     .replace(/&apos;/g, "'")
     .replace(/&#(\d+);/g, (_, dec) => String.fromCharCode(Number(dec)))
-    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) =>
-      String.fromCharCode(parseInt(hex, 16)),
-    );
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
 }
 
 /**
  * Extracts XML text entries from a ZIP archive buffer (DOCX, PPTX, XLSX) using Node's built-in `zlib.inflateRawSync`.
  * Requires zero external packages.
  */
-function extractTextFromOfficeZip(
-  buffer: Buffer,
-  kind: "docx" | "pptx" | "xlsx",
-): string {
+function extractTextFromOfficeZip(buffer: Buffer, kind: "docx" | "pptx" | "xlsx"): string {
   const entries: Array<{ name: string; content: string }> = [];
   let offset = 0;
 
@@ -265,9 +262,7 @@ function extractTextFromOfficeZip(
       const commentLen = buffer.readUInt16LE(ptr + 32);
       const localHeaderOffset = buffer.readUInt32LE(ptr + 42);
 
-      const entryName = buffer
-        .subarray(ptr + 46, ptr + 46 + fileNameLen)
-        .toString("utf8");
+      const entryName = buffer.subarray(ptr + 46, ptr + 46 + fileNameLen).toString("utf8");
 
       ptr += 46 + fileNameLen + extraLen + commentLen;
 
@@ -282,8 +277,7 @@ function extractTextFromOfficeZip(
           entryName.endsWith(".xml")) ||
         (kind === "xlsx" &&
           (entryName === "xl/sharedStrings.xml" ||
-            (entryName.startsWith("xl/worksheets/sheet") &&
-              entryName.endsWith(".xml"))));
+            (entryName.startsWith("xl/worksheets/sheet") && entryName.endsWith(".xml"))));
 
       if (!isTargetXml) continue;
       if (localHeaderOffset + 30 > buffer.length) continue;
@@ -320,9 +314,7 @@ function extractTextFromOfficeZip(
       const compressedSize = buffer.readUInt32LE(offset + 18);
       const fileNameLen = buffer.readUInt16LE(offset + 26);
       const extraLen = buffer.readUInt16LE(offset + 28);
-      const entryName = buffer
-        .subarray(offset + 30, offset + 30 + fileNameLen)
-        .toString("utf8");
+      const entryName = buffer.subarray(offset + 30, offset + 30 + fileNameLen).toString("utf8");
       const dataStart = offset + 30 + fileNameLen + extraLen;
       if ((flags & 0x08) !== 0 || compressedSize === 0) break;
       const dataEnd = dataStart + compressedSize;
@@ -354,9 +346,7 @@ function extractTextFromOfficeZip(
 
   if (entries.length === 0) return "";
 
-  entries.sort((a, b) =>
-    a.name.localeCompare(b.name, undefined, { numeric: true }),
-  );
+  entries.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 
   const extractedSections: string[] = [];
   for (const entry of entries) {
@@ -368,9 +358,7 @@ function extractTextFromOfficeZip(
       .replace(/<w:tab\/>/g, "\t")
       .replace(/<w:br[^/>]*\/>/g, "\n");
 
-    const stripped = decodeXmlEntities(
-      withLineBreaks.replace(/<[^>]+>/g, " "),
-    )
+    const stripped = decodeXmlEntities(withLineBreaks.replace(/<[^>]+>/g, " "))
       .replace(/[ \t]+/g, " ")
       .replace(/\n\s*\n+/g, "\n")
       .trim();
@@ -407,12 +395,12 @@ function extractTextFromPdf(buffer: Buffer): string {
         .replace(/[^\x20-\x7E\u0600-\u06FF\n]/g, " ")
         .replace(/\s+/g, " ")
         .trim();
-      
+
       // ✅ تجاهل أي روابط أو أكواد
       if (
-        candidate && 
+        candidate &&
         /[a-zA-Z\u0600-\u06FF]{2,}/.test(candidate) &&
-        !candidate.includes("http") && 
+        !candidate.includes("http") &&
         !candidate.includes("www.") &&
         !candidate.includes(".com") &&
         !candidate.includes("github")
@@ -431,12 +419,15 @@ function extractTextFromPdf(buffer: Buffer): string {
         for (let i = 0; i < hex.length; i += 4) {
           decoded += String.fromCharCode(parseInt(hex.slice(i, i + 4), 16));
         }
-        const clean = decoded.replace(/[^\x20-\x7E\u0600-\u06FF\n]/g, " ").replace(/\s+/g, " ").trim();
+        const clean = decoded
+          .replace(/[^\x20-\x7E\u0600-\u06FF\n]/g, " ")
+          .replace(/\s+/g, " ")
+          .trim();
         // ✅ تجاهل الروابط هنا كمان
         if (
-          clean && 
+          clean &&
           /[a-zA-Z\u0600-\u06FF]{2,}/.test(clean) &&
-          !clean.includes("http") && 
+          !clean.includes("http") &&
           !clean.includes("www.") &&
           !clean.includes(".com")
         ) {
@@ -446,7 +437,6 @@ function extractTextFromPdf(buffer: Buffer): string {
       h = hexRegex.exec(text);
     }
   };
-
 
   // 1) Inflate FlateDecode streams and read their text operators.
   const streamRegex = /stream\r?\n/g;
@@ -489,16 +479,9 @@ function extractTextFromPdf(buffer: Buffer): string {
 /**
  * Extracts readable text from a PDF, DOCX, PPTX, XLSX, or plain-text buffer without external native dependencies.
  */
-export function extractReadableTextFromUpload(
-  fileName: string,
-  buffer: Buffer,
-): string {
+export function extractReadableTextFromUpload(fileName: string, buffer: Buffer): string {
   const lower = fileName.toLowerCase();
-  if (
-    lower.endsWith(".txt") ||
-    lower.endsWith(".md") ||
-    lower.endsWith(".csv")
-  ) {
+  if (lower.endsWith(".txt") || lower.endsWith(".md") || lower.endsWith(".csv")) {
     return buffer.toString("utf8").trim();
   }
 
@@ -551,10 +534,7 @@ export interface VerifiedCourseDurationInfo {
   courseTitle: string;
   courseCategory: string;
   source:
-    | "course_estimated_hours"
-    | "summed_lessons"
-    | "incomplete_lesson_durations"
-    | "unavailable";
+    "course_estimated_hours" | "summed_lessons" | "incomplete_lesson_durations" | "unavailable";
   recordedEstimatedHours: number | null;
   totalPublishedLessons: number;
   lessonsWithValidDuration: number;
@@ -1085,9 +1065,7 @@ export function expandSemanticQueryTerms(query: string): {
 
   for (const cluster of SEMANTIC_CONCEPT_CLUSTERS) {
     const triggered = cluster.triggers.some(
-      (trig) =>
-        lowerQuery.includes(trig) ||
-        directTerms.includes(trig),
+      (trig) => lowerQuery.includes(trig) || directTerms.includes(trig),
     );
     if (triggered) {
       matchedConceptIds.push(cluster.conceptId);
@@ -1184,8 +1162,7 @@ export function computeVerifiedCourseDuration(params: {
   const lessonsWithValidDuration = validCourseLessons.filter(
     (l) => Number.isFinite(l.durationSeconds) && l.durationSeconds > 0,
   ).length;
-  const missingDurationLessons =
-    totalPublishedLessons - lessonsWithValidDuration;
+  const missingDurationLessons = totalPublishedLessons - lessonsWithValidDuration;
   const summedLessonSeconds = validCourseLessons.reduce(
     (sum, l) => sum + (l.durationSeconds > 0 ? l.durationSeconds : 0),
     0,
@@ -1353,10 +1330,7 @@ export async function retrieveGroundedCourseContext(params: {
 }> {
   const targetCourseIds = Array.from(
     new Set(
-      [
-        ...(params.courseId ? [params.courseId] : []),
-        ...(params.courseIds ?? []),
-      ].filter(Boolean),
+      [...(params.courseId ? [params.courseId] : []), ...(params.courseIds ?? [])].filter(Boolean),
     ),
   );
 
@@ -1379,12 +1353,9 @@ export async function retrieveGroundedCourseContext(params: {
   // Reuse preloaded courses when provided by the caller (e.g., from getAuthenticatedStudentAcademicSnapshot)
   // to avoid duplicate `courses` queries; otherwise fetch strictly for `targetCourseIds`.
   const targetSet = new Set(targetCourseIds);
-  const preloadedFiltered = (params.preloadedCourses ?? []).filter((c) =>
-    targetSet.has(c.id),
-  );
+  const preloadedFiltered = (params.preloadedCourses ?? []).filter((c) => targetSet.has(c.id));
   const canReusePreloadedCourses =
-    preloadedFiltered.length === targetCourseIds.length &&
-    preloadedFiltered.length > 0;
+    preloadedFiltered.length === targetCourseIds.length && preloadedFiltered.length > 0;
 
   const startWithLightweightStructured =
     durationAsked && !params.allowBroadCourseFallback && !params.lessonId;
@@ -1411,78 +1382,72 @@ export async function retrieveGroundedCourseContext(params: {
     lesson_id: string | null;
   };
 
-  const [coursesRes, chaptersRes, stage1LessonsRes, stage1ChunksRes] =
-    await Promise.all([
-      canReusePreloadedCourses
-        ? Promise.resolve({ data: preloadedFiltered, error: null })
-        : supabase
-            .from("courses")
-            .select(
-              "id, code, title, subtitle, description, category, completion_requirements, estimated_hours",
-            )
-            .in("id", targetCourseIds),
-      supabase
-        .from("chapters")
-        .select("id, course_id, title, description, position")
-        .in("course_id", targetCourseIds)
-        .eq("is_published", true)
-        .order("position", { ascending: true })
-        .limit(100),
-      startWithLightweightStructured
+  const [coursesRes, chaptersRes, stage1LessonsRes, stage1ChunksRes] = await Promise.all([
+    canReusePreloadedCourses
+      ? Promise.resolve({ data: preloadedFiltered, error: null })
+      : supabase
+          .from("courses")
+          .select(
+            "id, code, title, subtitle, description, category, completion_requirements, estimated_hours",
+          )
+          .in("id", targetCourseIds),
+    supabase
+      .from("chapters")
+      .select("id, course_id, title, description, position")
+      .in("course_id", targetCourseIds)
+      .eq("is_published", true)
+      .order("position", { ascending: true })
+      .limit(100),
+    startWithLightweightStructured
+      ? supabase
+          .from("lessons")
+          .select(
+            "id, course_id, chapter_id, title, summary, content_type, duration_seconds, is_published, position",
+          )
+          .in("course_id", targetCourseIds)
+          .eq("is_published", true)
+          .order("position", { ascending: true })
+          .limit(200)
+      : params.lessonId
         ? supabase
             .from("lessons")
             .select(
-              "id, course_id, chapter_id, title, summary, content_type, duration_seconds, is_published, position",
+              "id, course_id, chapter_id, title, summary, content_markdown, content_type, duration_seconds, is_published, position",
+            )
+            .in("course_id", targetCourseIds)
+            .eq("id", params.lessonId)
+        : supabase
+            .from("lessons")
+            .select(
+              "id, course_id, chapter_id, title, summary, content_markdown, content_type, duration_seconds, is_published, position",
             )
             .in("course_id", targetCourseIds)
             .eq("is_published", true)
             .order("position", { ascending: true })
-            .limit(200)
-        : params.lessonId
-          ? supabase
-              .from("lessons")
-              .select(
-                "id, course_id, chapter_id, title, summary, content_markdown, content_type, duration_seconds, is_published, position",
-              )
-              .in("course_id", targetCourseIds)
-              .eq("id", params.lessonId)
-          : supabase
-              .from("lessons")
-              .select(
-                "id, course_id, chapter_id, title, summary, content_markdown, content_type, duration_seconds, is_published, position",
-              )
-              .in("course_id", targetCourseIds)
-              .eq("is_published", true)
-              .order("position", { ascending: true })
-              .limit(200),
-      startWithLightweightStructured
-        ? Promise.resolve({ data: [] as ChunkRetrievalRow[], error: null })
-        : supabase
-            .from("ai_document_chunks")
-            .select("id, course_id, source_title, source_type, content, lesson_id")
-            .in("course_id", targetCourseIds)
-            .order("created_at", { ascending: false })
-            .limit(60),
-    ]);
+            .limit(200),
+    startWithLightweightStructured
+      ? Promise.resolve({ data: [] as ChunkRetrievalRow[], error: null })
+      : supabase
+          .from("ai_document_chunks")
+          .select("id, course_id, source_title, source_type, content, lesson_id")
+          .in("course_id", targetCourseIds)
+          .order("created_at", { ascending: false })
+          .limit(60),
+  ]);
 
   const courses = coursesRes.data ?? [];
   const chapters = chaptersRes.data ?? [];
-  let lessons: LessonRetrievalRow[] = (stage1LessonsRes.data ?? []).map(
-    (l) => ({
-      ...l,
-      content_markdown:
-        "content_markdown" in l && typeof l.content_markdown === "string"
-          ? l.content_markdown
-          : null,
-    }),
-  );
+  let lessons: LessonRetrievalRow[] = (stage1LessonsRes.data ?? []).map((l) => ({
+    ...l,
+    content_markdown:
+      "content_markdown" in l && typeof l.content_markdown === "string" ? l.content_markdown : null,
+  }));
   let chunks: ChunkRetrievalRow[] = stage1ChunksRes.data ?? [];
   let usedLightweightStructuredOnly = startWithLightweightStructured;
 
   const courseMap = new Map(courses.map((c) => [c.id, c]));
   const primaryCourse =
-    (params.courseId ? courseMap.get(params.courseId) : courses[0]) ??
-    courses[0];
+    (params.courseId ? courseMap.get(params.courseId) : courses[0]) ?? courses[0];
 
   const { directTerms, semanticTerms } = expandSemanticQueryTerms(params.query);
 
@@ -1541,8 +1506,7 @@ export async function retrieveGroundedCourseContext(params: {
         .toLowerCase();
       const titleMatch = countMatchesInText(titleAndCategoryHay);
       if (titleMatch.directMatches > 0 || titleMatch.semanticMatches > 0) {
-        courseScore +=
-          titleMatch.directMatches * 10 + titleMatch.semanticMatches * 6;
+        courseScore += titleMatch.directMatches * 10 + titleMatch.semanticMatches * 6;
         matchReasons.push(
           `Course title/category (${c.category}): matched [${titleMatch.matchedTerms.slice(0, 4).join(", ")}]`,
         );
@@ -1554,8 +1518,7 @@ export async function retrieveGroundedCourseContext(params: {
         .toLowerCase();
       const descMatch = countMatchesInText(descHay);
       if (descMatch.directMatches > 0 || descMatch.semanticMatches > 0) {
-        courseScore +=
-          descMatch.directMatches * 7 + descMatch.semanticMatches * 4;
+        courseScore += descMatch.directMatches * 7 + descMatch.semanticMatches * 4;
         matchReasons.push(
           `Course description/objectives: matched [${descMatch.matchedTerms.slice(0, 4).join(", ")}]`,
         );
@@ -1568,22 +1531,16 @@ export async function retrieveGroundedCourseContext(params: {
       const chMatch = countMatchesInText(chaptersHay);
       if (chMatch.directMatches > 0 || chMatch.semanticMatches > 0) {
         courseScore += chMatch.directMatches * 5 + chMatch.semanticMatches * 3;
-        matchReasons.push(
-          `Chapters: matched [${chMatch.matchedTerms.slice(0, 4).join(", ")}]`,
-        );
+        matchReasons.push(`Chapters: matched [${chMatch.matchedTerms.slice(0, 4).join(", ")}]`);
       }
 
       const lessonsHay = courseLessons
-        .map(
-          (l) =>
-            `${l.title} ${l.summary ?? ""} ${(l.content_markdown ?? "").slice(0, 600)}`,
-        )
+        .map((l) => `${l.title} ${l.summary ?? ""} ${(l.content_markdown ?? "").slice(0, 600)}`)
         .join(" ")
         .toLowerCase();
       const lessonMatch = countMatchesInText(lessonsHay);
       if (lessonMatch.directMatches > 0 || lessonMatch.semanticMatches > 0) {
-        courseScore +=
-          lessonMatch.directMatches * 6 + lessonMatch.semanticMatches * 4;
+        courseScore += lessonMatch.directMatches * 6 + lessonMatch.semanticMatches * 4;
         matchReasons.push(
           `Lesson content: matched [${lessonMatch.matchedTerms.slice(0, 4).join(", ")}]`,
         );
@@ -1595,15 +1552,13 @@ export async function retrieveGroundedCourseContext(params: {
         .toLowerCase();
       const chunkMatch = countMatchesInText(chunksHay);
       if (chunkMatch.directMatches > 0 || chunkMatch.semanticMatches > 0) {
-        courseScore +=
-          chunkMatch.directMatches * 5 + chunkMatch.semanticMatches * 3;
+        courseScore += chunkMatch.directMatches * 5 + chunkMatch.semanticMatches * 3;
         matchReasons.push(
           `Course documents: matched [${chunkMatch.matchedTerms.slice(0, 4).join(", ")}]`,
         );
       }
 
-      const hasNoTopicFilter =
-        directTerms.length === 0 && semanticTerms.length === 0;
+      const hasNoTopicFilter = directTerms.length === 0 && semanticTerms.length === 0;
       if (
         courseScore > 0 ||
         params.allowBroadCourseFallback ||
@@ -1616,9 +1571,7 @@ export async function retrieveGroundedCourseContext(params: {
           courseCategory: c.category,
           matchScore: courseScore || 1,
           matchReasons:
-            matchReasons.length > 0
-              ? matchReasons
-              : ["Enrolled course in active scope"],
+            matchReasons.length > 0 ? matchReasons : ["Enrolled course in active scope"],
           durationInfo,
         });
       }
@@ -1650,9 +1603,7 @@ export async function retrieveGroundedCourseContext(params: {
         .limit(60),
     ]);
 
-    const markdownMap = new Map(
-      (deepLessonsRes.data ?? []).map((l) => [l.id, l.content_markdown]),
-    );
+    const markdownMap = new Map((deepLessonsRes.data ?? []).map((l) => [l.id, l.content_markdown]));
     lessons = lessons.map((l) => ({
       ...l,
       content_markdown: markdownMap.get(l.id) ?? null,
@@ -1718,16 +1669,11 @@ export async function retrieveGroundedCourseContext(params: {
   for (const lesson of lessons) {
     const parentCourse = courseMap.get(lesson.course_id);
     const coursePrefix = parentCourse ? `${parentCourse.code}: ` : "";
-    const body = [lesson.summary, lesson.content_markdown]
-      .filter(Boolean)
-      .join("\n")
-      .trim();
+    const body = [lesson.summary, lesson.content_markdown].filter(Boolean).join("\n").trim();
 
     const hay = `${lesson.title} ${body}`.toLowerCase();
     const match = countMatchesInText(hay);
-    const isExplicitLesson = Boolean(
-      params.lessonId && lesson.id === params.lessonId,
-    );
+    const isExplicitLesson = Boolean(params.lessonId && lesson.id === params.lessonId);
     const parentMatched = matchedCourseIdsSet.has(lesson.course_id);
 
     const score =
@@ -1871,10 +1817,8 @@ export function getVerifiedPlatformHelpContext(): {
   };
 }
 
-const GROQ_CHAT_COMPLETIONS_URL =
-  "https://api.groq.com/openai/v1/chat/completions";
-const GROQ_AUDIO_TRANSCRIPTIONS_URL =
-  "https://api.groq.com/openai/v1/audio/transcriptions";
+const GROQ_CHAT_COMPLETIONS_URL = "https://api.groq.com/openai/v1/chat/completions";
+const GROQ_AUDIO_TRANSCRIPTIONS_URL = "https://api.groq.com/openai/v1/audio/transcriptions";
 const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
 
 interface GroqToolCallPayload {
@@ -1908,13 +1852,8 @@ function supportsGroqJsonObjectMode(model: string): boolean {
   );
 }
 
-function stripThinkingAndJsonFences(
-  rawText: string,
-  jsonMode: boolean,
-): string {
-  const withoutThink = rawText
-    .replace(/^<think>[\s\S]*?<\/think>\s*/i, "")
-    .trim();
+function stripThinkingAndJsonFences(rawText: string, jsonMode: boolean): string {
+  const withoutThink = rawText.replace(/^<think>[\s\S]*?<\/think>\s*/i, "").trim();
   if (jsonMode && withoutThink.startsWith("```")) {
     return withoutThink
       .replace(/^```(?:json)?\s*/i, "")
@@ -1924,9 +1863,7 @@ function stripThinkingAndJsonFences(
   return withoutThink;
 }
 
-function normalizeToolSchemaForGroq(
-  schema: unknown,
-): Record<string, unknown> {
+function normalizeToolSchemaForGroq(schema: unknown): Record<string, unknown> {
   if (!schema || typeof schema !== "object" || Array.isArray(schema)) {
     return { type: "object", properties: {} };
   }
@@ -1943,9 +1880,7 @@ function normalizeToolSchemaForGroq(
       !Array.isArray(value)
     ) {
       const props: Record<string, unknown> = {};
-      for (const [propName, propVal] of Object.entries(
-        value as Record<string, unknown>,
-      )) {
+      for (const [propName, propVal] of Object.entries(value as Record<string, unknown>)) {
         props[propName] = normalizeToolSchemaForGroq(propVal);
       }
       normalized.properties = props;
@@ -1976,13 +1911,10 @@ function formatFunctionDeclarationsForGroq(
   }));
 }
 
-function parseRecoveredXmlToolCalls(
-  failedGeneration: string | undefined,
-): GroqToolCallPayload[] {
+function parseRecoveredXmlToolCalls(failedGeneration: string | undefined): GroqToolCallPayload[] {
   if (!failedGeneration) return [];
   const recovered: GroqToolCallPayload[] = [];
-  const regex =
-    /<function=([a-zA-Z0-9_]+)(?:>|\s+)(\{[\s\S]*?\})?\s*<\/function>/g;
+  const regex = /<function=([a-zA-Z0-9_]+)(?:>|\s+)(\{[\s\S]*?\})?\s*<\/function>/g;
   let match: RegExpExecArray | null = regex.exec(failedGeneration);
   let idx = 0;
 
@@ -2014,9 +1946,7 @@ function parseRecoveredXmlToolCalls(
  * Invokes the centralized Supabase Edge Function (`learnix-ai`) which reads
  * `AI_PROVIDER`, `GROQ_API_KEY`, and `GROQ_MODEL` securely from Supabase Edge Function Secrets.
  */
-async function invokeLearnixAiEdgeFunction(
-  payload: Record<string, unknown>,
-): Promise<{
+async function invokeLearnixAiEdgeFunction(payload: Record<string, unknown>): Promise<{
   ok: boolean;
   text?: string;
   message?: {
@@ -2070,9 +2000,7 @@ async function invokeLearnixAiEdgeFunction(
       return {
         ok: false,
         errorCode:
-          status === 429
-            ? bodyCode || "GROQ_RATE_LIMITED"
-            : bodyCode || "EDGE_INVOKE_ERROR",
+          status === 429 ? bodyCode || "GROQ_RATE_LIMITED" : bodyCode || "EDGE_INVOKE_ERROR",
         status,
         retryAfterSeconds,
       };
@@ -2136,9 +2064,7 @@ async function callServerGroqCompletion(params: {
   const modelToUse = params.model.trim() || DEFAULT_GROQ_MODEL;
   const hasTools = Boolean(params.tools && params.tools.length > 0);
   const useJsonMode =
-    Boolean(params.jsonMode) &&
-    !hasTools &&
-    supportsGroqJsonObjectMode(modelToUse);
+    Boolean(params.jsonMode) && !hasTools && supportsGroqJsonObjectMode(modelToUse);
 
   const MAX_RETRY_ATTEMPTS = 3;
   const BASE_BACKOFF_MS = 1000;
@@ -2162,27 +2088,20 @@ async function callServerGroqCompletion(params: {
                 tool_choice: "auto",
               }
             : {}),
-          ...(useJsonMode
-            ? { response_format: { type: "json_object" } }
-            : {}),
+          ...(useJsonMode ? { response_format: { type: "json_object" } } : {}),
         }),
         signal: AbortSignal.timeout(30000),
       });
 
       if (res.status === 429 && !isLastAttempt) {
-        const retryAfterSec = Number.parseFloat(
-          res.headers.get("retry-after") || "4",
-        );
+        const retryAfterSec = Number.parseFloat(res.headers.get("retry-after") || "4");
         const baseWait = Math.min(Math.max(retryAfterSec * 1000, 1500), 10000);
         const jitter = Math.floor(Math.random() * 1000);
         await new Promise((r) => setTimeout(r, baseWait + jitter));
         continue;
       }
 
-      if (
-        (res.status === 502 || res.status === 503 || res.status === 504) &&
-        !isLastAttempt
-      ) {
+      if ((res.status === 502 || res.status === 503 || res.status === 504) && !isLastAttempt) {
         const backoffMs = BASE_BACKOFF_MS * Math.pow(2, attempt);
         const jitter = Math.floor(Math.random() * 1000);
         await new Promise((r) => setTimeout(r, backoffMs + jitter));
@@ -2229,11 +2148,7 @@ async function callServerGroqCompletion(params: {
             failed_generation?: string;
           };
         };
-        errCode = (
-          errBody.error?.code ||
-          errBody.error?.type ||
-          ""
-        ).toLowerCase();
+        errCode = (errBody.error?.code || errBody.error?.type || "").toLowerCase();
         errMessage = (errBody.error?.message || "").toLowerCase();
         failedGeneration = errBody.error?.failed_generation;
       } catch {
@@ -2282,12 +2197,8 @@ async function callServerGroqCompletion(params: {
       };
     } catch (err) {
       if (isLastAttempt) {
-        const errName =
-          err instanceof Error && err.name
-            ? err.name.toUpperCase()
-            : "NETWORK_ERROR";
-        const isTimeout =
-          errName.includes("TIMEOUT") || errName.includes("ABORT");
+        const errName = err instanceof Error && err.name ? err.name.toUpperCase() : "NETWORK_ERROR";
+        const isTimeout = errName.includes("TIMEOUT") || errName.includes("ABORT");
         return {
           ok: false,
           status: isTimeout ? 504 : 502,
@@ -2296,10 +2207,7 @@ async function callServerGroqCompletion(params: {
         };
       }
 
-      const errName =
-        err instanceof Error && err.name
-          ? err.name.toUpperCase()
-          : "NETWORK_ERROR";
+      const errName = err instanceof Error && err.name ? err.name.toUpperCase() : "NETWORK_ERROR";
       const isTransient =
         errName.includes("TIMEOUT") ||
         errName.includes("ABORT") ||
@@ -2356,10 +2264,7 @@ export async function callServerAiProvider(params: {
   });
 
   if (edgeRes.ok && edgeRes.text?.trim()) {
-    const candidateText = stripThinkingAndJsonFences(
-      edgeRes.text,
-      Boolean(params.jsonMode),
-    );
+    const candidateText = stripThinkingAndJsonFences(edgeRes.text, Boolean(params.jsonMode));
 
     if (params.jsonMode) {
       try {
@@ -2389,11 +2294,7 @@ export async function callServerAiProvider(params: {
       ? { status: edgeRes.status, code: edgeRes.errorCode }
       : null;
 
-  if (
-    aiProvider === "groq" &&
-    groqKey &&
-    !groqKey.toLowerCase().includes("your_groq_api_key")
-  ) {
+  if (aiProvider === "groq" && groqKey && !groqKey.toLowerCase().includes("your_groq_api_key")) {
     const transcribedAudioSegments: string[] = [];
     const audioParts = mediaParts.filter((m) => m.kind === "audio");
 
@@ -2428,19 +2329,12 @@ export async function callServerAiProvider(params: {
       .filter((m) => m.kind !== "audio")
       .map((m) => `[Attached File Metadata: ${m.fileName} (${m.mimeType})]`);
 
-    const combinedUserPrompt = [
-      params.userPrompt,
-      ...transcribedAudioSegments,
-      ...attachmentNotes,
-    ]
+    const combinedUserPrompt = [params.userPrompt, ...transcribedAudioSegments, ...attachmentNotes]
       .filter(Boolean)
       .join("\n\n");
 
     let systemContent = params.systemInstruction.trim();
-    if (
-      params.jsonMode &&
-      !/\bjson\b/i.test(`${systemContent} ${combinedUserPrompt}`)
-    ) {
+    if (params.jsonMode && !/\bjson\b/i.test(`${systemContent} ${combinedUserPrompt}`)) {
       systemContent = `${systemContent}\nRespond strictly with a valid JSON object.`;
     }
 
@@ -2456,10 +2350,7 @@ export async function callServerAiProvider(params: {
     });
 
     if (groqRes.ok && groqRes.message?.content?.trim()) {
-      const cleaned = stripThinkingAndJsonFences(
-        groqRes.message.content,
-        Boolean(params.jsonMode),
-      );
+      const cleaned = stripThinkingAndJsonFences(groqRes.message.content, Boolean(params.jsonMode));
 
       if (params.jsonMode) {
         try {
@@ -2468,9 +2359,7 @@ export async function callServerAiProvider(params: {
             text: cleaned,
             provider: `groq:${groqRes.modelUsed}`,
             transcribedAudioText:
-              transcribedAudioSegments.length > 0
-                ? transcribedAudioSegments.join("\n")
-                : undefined,
+              transcribedAudioSegments.length > 0 ? transcribedAudioSegments.join("\n") : undefined,
           };
         } catch {
           lastFailure = { status: 502, code: "GROQ_MALFORMED_JSON" };
@@ -2480,9 +2369,7 @@ export async function callServerAiProvider(params: {
           text: cleaned,
           provider: `groq:${groqRes.modelUsed}`,
           transcribedAudioText:
-            transcribedAudioSegments.length > 0
-              ? transcribedAudioSegments.join("\n")
-              : undefined,
+            transcribedAudioSegments.length > 0 ? transcribedAudioSegments.join("\n") : undefined,
         };
       }
     } else {
@@ -2560,9 +2447,7 @@ export async function runStudentAiAgentLoop(params: {
   errorCode?: string;
 }> {
   const groqKey = (process.env.GROQ_API_KEY ?? "").trim();
-  const configuredModel = (
-    process.env.GROQ_MODEL || DEFAULT_GROQ_MODEL
-  ).trim();
+  const configuredModel = (process.env.GROQ_MODEL || DEFAULT_GROQ_MODEL).trim();
   const maxIterations = Math.min(Math.max(params.maxIterations ?? 4, 1), 6);
 
   const calledTools: Array<{
@@ -2574,8 +2459,7 @@ export async function runStudentAiAgentLoop(params: {
   const collectedCitations: AiCitation[] = [];
   const executedCallCache = new Map<string, AiAgentToolExecutionOutcome>();
 
-  const hasLocalGroqKey =
-    Boolean(groqKey) && !groqKey.toLowerCase().includes("your_groq_api_key");
+  const hasLocalGroqKey = Boolean(groqKey) && !groqKey.toLowerCase().includes("your_groq_api_key");
 
   const normalizedTools = formatFunctionDeclarationsForGroq(params.tools);
 
@@ -2622,8 +2506,7 @@ export async function runStudentAiAgentLoop(params: {
 
         if (edgeTurn.ok && edgeTurn.message) {
           assistantMsg = edgeTurn.message;
-          resolvedProvider =
-            edgeTurn.provider ?? `edge:groq:${DEFAULT_GROQ_MODEL}`;
+          resolvedProvider = edgeTurn.provider ?? `edge:groq:${DEFAULT_GROQ_MODEL}`;
         } else if (!edgeTurn.secretMissing && !hasLocalGroqKey) {
           return {
             text: "",
@@ -2655,10 +2538,7 @@ export async function runStudentAiAgentLoop(params: {
         const serverRes = await callServerGroqCompletion({
           apiKey: groqKey || "test-groq-key",
           model: configuredModel,
-          messages: [
-            { role: "system", content: params.systemInstruction },
-            ...messages,
-          ],
+          messages: [{ role: "system", content: params.systemInstruction }, ...messages],
           tools: normalizedTools,
           temperature: 0.2,
           fetchFn: params.customFetch,
@@ -2681,15 +2561,10 @@ export async function runStudentAiAgentLoop(params: {
         resolvedProvider = `groq:${serverRes.modelUsed}`;
       }
 
-      const rawToolCalls = Array.isArray(assistantMsg.tool_calls)
-        ? assistantMsg.tool_calls
-        : [];
+      const rawToolCalls = Array.isArray(assistantMsg.tool_calls) ? assistantMsg.tool_calls : [];
 
       if (rawToolCalls.length === 0) {
-        const finalText = stripThinkingAndJsonFences(
-          assistantMsg.content ?? "",
-          false,
-        );
+        const finalText = stripThinkingAndJsonFences(assistantMsg.content ?? "", false);
         if (finalText) {
           return {
             text: finalText,
@@ -2750,8 +2625,7 @@ export async function runStudentAiAgentLoop(params: {
             if (
               !collectedCitations.some(
                 (existing) =>
-                  existing.sourceTitle === cit.sourceTitle &&
-                  existing.excerpt === cit.excerpt,
+                  existing.sourceTitle === cit.sourceTitle && existing.excerpt === cit.excerpt,
               )
             ) {
               collectedCitations.push(cit);
@@ -2770,10 +2644,8 @@ export async function runStudentAiAgentLoop(params: {
         });
       }
     } catch (err) {
-      const rawName =
-        err instanceof Error && err.name ? err.name.toUpperCase() : "NETWORK_ERROR";
-      const isTimeout =
-        rawName.includes("TIMEOUT") || rawName.includes("ABORT");
+      const rawName = err instanceof Error && err.name ? err.name.toUpperCase() : "NETWORK_ERROR";
+      const isTimeout = rawName.includes("TIMEOUT") || rawName.includes("ABORT");
       return {
         text: "",
         provider: "provider-error-fallback",

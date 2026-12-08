@@ -17,8 +17,10 @@ export function MeetingForm({ courseId }: { courseId: string }) {
 
   const validate = () => {
     if (!title.trim()) return t.meetings.titleLabel + " is required";
-    if (!start || !end) return t.meetings.startLabel + " and " + t.meetings.endLabel + " are required";
-    if (new Date(start) >= new Date(end)) return t.meetings.endLabel + " must be after " + t.meetings.startLabel;
+    if (!start || !end)
+      return t.meetings.startLabel + " and " + t.meetings.endLabel + " are required";
+    if (new Date(start) >= new Date(end))
+      return t.meetings.endLabel + " must be after " + t.meetings.startLabel;
     return null;
   };
 
@@ -44,21 +46,38 @@ export function MeetingForm({ courseId }: { courseId: string }) {
       </div>
       <div className="space-y-2">
         <Label htmlFor="description">{t.meetings.descriptionLabel}</Label>
-        <textarea id="description" className="w-full rounded-md border bg-background px-3 py-2 text-sm" value={description} onChange={(e) => setDescription(e.target.value)} />
+        <textarea
+          id="description"
+          className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+        />
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="start">{t.meetings.startLabel}</Label>
-          <Input id="start" type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />
+          <Input
+            id="start"
+            type="datetime-local"
+            value={start}
+            onChange={(e) => setStart(e.target.value)}
+          />
         </div>
         <div className="space-y-2">
           <Label htmlFor="end">{t.meetings.endLabel}</Label>
-          <Input id="end" type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />
+          <Input
+            id="end"
+            type="datetime-local"
+            value={end}
+            onChange={(e) => setEnd(e.target.value)}
+          />
         </div>
       </div>
       <input type="hidden" name="courseId" value={courseId} />
       {status === "loading" && <p className="text-sm text-muted-foreground">{t.common.loading}</p>}
-      {status === "success" && <p className="text-sm text-green-600">{t.meetings.persistencePending}</p>}
+      {status === "success" && (
+        <p className="text-sm text-green-600">{t.meetings.persistencePending}</p>
+      )}
       {status === "error" && error && <p className="text-sm text-destructive">{error}</p>}
       <Button type="button" disabled={status === "loading"} onClick={handleSubmit}>
         {t.meetings.saveDraft}

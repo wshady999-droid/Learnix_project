@@ -42,7 +42,8 @@ export function loadAdminIdentitiesFromServerEnv(): ServiceResult<AdminProvision
       if (!validated.success) {
         return {
           ok: false,
-          error: validated.error.issues[0]?.message ?? "Invalid LEARNIX_ADMIN_ACCOUNTS_JSON format.",
+          error:
+            validated.error.issues[0]?.message ?? "Invalid LEARNIX_ADMIN_ACCOUNTS_JSON format.",
         };
       }
       return { ok: true, data: validated.data };
@@ -151,15 +152,14 @@ export async function provisionPredefinedAdmins(options?: {
       }
     } else {
       operation = "created";
-      const { data: createdAuth, error: createAuthErr } =
-        await adminClient.auth.admin.createUser({
-          email: identity.email,
-          password: identity.password,
-          email_confirm: true,
-          user_metadata: {
-            full_name: identity.fullName,
-          },
-        });
+      const { data: createdAuth, error: createAuthErr } = await adminClient.auth.admin.createUser({
+        email: identity.email,
+        password: identity.password,
+        email_confirm: true,
+        user_metadata: {
+          full_name: identity.fullName,
+        },
+      });
 
       if (createAuthErr || !createdAuth.user) {
         return {

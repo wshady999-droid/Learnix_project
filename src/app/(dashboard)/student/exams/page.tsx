@@ -9,7 +9,8 @@ import { getStudentExamsCenterData } from "@/services/student/queries";
 
 export const metadata: Metadata = {
   title: "Online Examinations | Learnix Student",
-  description: "Take assigned online examinations with proctoring, auto-save protection, and instant results.",
+  description:
+    "Take assigned online examinations with proctoring, auto-save protection, and instant results.",
 };
 
 async function StudentExamsLoader() {

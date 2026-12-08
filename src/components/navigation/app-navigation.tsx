@@ -123,7 +123,7 @@ export function AppSidebar({ sections, activeItemId, onSelectItem, footerSlot }:
         )}
       >
         <div className="flex h-16 items-center justify-between px-4 compact:justify-center compact:px-2">
-            <Link
+          <Link
             href={`/${currentRole}`}
             aria-label="Go to dashboard"
             className="rounded-md focus-visible:outline-2 focus-visible:outline-ring"
@@ -234,11 +234,7 @@ export function MobileNavDrawer({ sections, activeItemId, onSelectItem }: Mobile
       >
         <SheetHeader className="border-b border-border px-4 py-3.5 text-start">
           <SheetTitle asChild>
-            <Link
-              href={`/${currentRole}`}
-              aria-label="Go to dashboard"
-              className="inline-block"
-            >
+            <Link href={`/${currentRole}`} aria-label="Go to dashboard" className="inline-block">
               <BrandLogo />
             </Link>
           </SheetTitle>
@@ -308,7 +304,7 @@ export function MobileBottomNav({ sections, activeItemId, onSelectItem }: Mobile
                 onClick={() => onSelectItem?.(item)}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex w-full min-h-[44px] flex-col items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-medium transition-colors",
+                  "flex min-h-[44px] w-full flex-col items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-medium transition-colors",
                   active ? "text-gold-foreground" : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -366,9 +362,7 @@ export function AppTopbar({
             </p>
           </div>
           {subtitle ? (
-            <p className="hidden sm:block text-sm text-muted-foreground break-words">
-              {subtitle}
-            </p>
+            <p className="hidden text-sm break-words text-muted-foreground sm:block">{subtitle}</p>
           ) : null}
         </div>
         {mobileActions}

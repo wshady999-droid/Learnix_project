@@ -16,11 +16,7 @@ import {
 import { EmptyState } from "@/components/feedback/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -90,14 +86,7 @@ export function AdminReviewsClient({ data }: AdminReviewsClientProps) {
         item.teacherName.toLowerCase().includes(q)
       );
     });
-  }, [
-    data.reviews,
-    search,
-    courseFilter,
-    teacherFilter,
-    ratingFilter,
-    statusFilter,
-  ]);
+  }, [data.reviews, search, courseFilter, teacherFilter, ratingFilter, statusFilter]);
 
   async function handleConfirmModerate() {
     if (!moderatingItem) return;
@@ -155,7 +144,8 @@ export function AdminReviewsClient({ data }: AdminReviewsClientProps) {
           Reviews & Ratings Moderation
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Inspect student course and teacher reviews, filter by course, teacher, or star rating, and hide or remove inappropriate comments with an audited reason.
+          Inspect student course and teacher reviews, filter by course, teacher, or star rating, and
+          hide or remove inappropriate comments with an audited reason.
         </p>
       </div>
 
@@ -163,7 +153,9 @@ export function AdminReviewsClient({ data }: AdminReviewsClientProps) {
         <CardContent className="flex items-center gap-3 py-3 text-xs">
           <Lock className="size-4 shrink-0 text-emerald-500" />
           <p className="text-foreground">
-            <strong>Academic Rating Integrity:</strong> Student star rating values are strictly immutable in the database and cannot be altered—administrators can only moderate inappropriate written comments with a recorded reason.
+            <strong>Academic Rating Integrity:</strong> Student star rating values are strictly
+            immutable in the database and cannot be altered—administrators can only moderate
+            inappropriate written comments with a recorded reason.
           </p>
         </CardContent>
       </Card>
@@ -267,7 +259,7 @@ export function AdminReviewsClient({ data }: AdminReviewsClientProps) {
                         <Badge variant="outline" className="uppercase">
                           {item.reviewType}
                         </Badge>
-                        <span className="font-semibold text-foreground text-xs">
+                        <span className="text-xs font-semibold text-foreground">
                           {item.courseTitle}
                         </span>
                       </div>
@@ -276,9 +268,7 @@ export function AdminReviewsClient({ data }: AdminReviewsClientProps) {
                       </p>
                     </TableCell>
                     <TableCell>
-                      <div className="text-xs font-medium text-foreground">
-                        {item.studentName}
-                      </div>
+                      <div className="text-xs font-medium text-foreground">{item.studentName}</div>
                       <div className="font-mono text-[11px] text-muted-foreground">
                         {item.studentEmail}
                       </div>
@@ -290,19 +280,15 @@ export function AdminReviewsClient({ data }: AdminReviewsClientProps) {
                       </span>
                     </TableCell>
                     <TableCell className="max-w-md text-xs">
-                      <p className="whitespace-pre-wrap text-foreground">
-                        {item.comment || "—"}
-                      </p>
+                      <p className="whitespace-pre-wrap text-foreground">{item.comment || "—"}</p>
                       {item.improvementSuggestions && (
                         <p className="mt-1 text-[11px] text-muted-foreground">
-                          <strong>Suggestion:</strong>{" "}
-                          {item.improvementSuggestions}
+                          <strong>Suggestion:</strong> {item.improvementSuggestions}
                         </p>
                       )}
                       {item.moderationReason && (
                         <p className="mt-1 text-[11px] text-destructive">
-                          <strong>Moderation Reason:</strong>{" "}
-                          {item.moderationReason}
+                          <strong>Moderation Reason:</strong> {item.moderationReason}
                         </p>
                       )}
                     </TableCell>
@@ -390,7 +376,8 @@ export function AdminReviewsClient({ data }: AdminReviewsClientProps) {
                 : "Hide Review Comment"}
             </DialogTitle>
             <DialogDescription>
-              Provide a mandatory moderation reason. This action is logged in the security audit trail without altering historical rating integrity.
+              Provide a mandatory moderation reason. This action is logged in the security audit
+              trail without altering historical rating integrity.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2 py-2">
@@ -403,10 +390,7 @@ export function AdminReviewsClient({ data }: AdminReviewsClientProps) {
             />
           </div>
           <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setModeratingItem(null)}
-            >
+            <Button variant="outline" onClick={() => setModeratingItem(null)}>
               Cancel
             </Button>
             <Button

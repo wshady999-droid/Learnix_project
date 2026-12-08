@@ -1,19 +1,27 @@
-'use client';
+"use client";
 
-import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import './OrbitImages.css';
+import React, {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import "./OrbitImages.css";
 
 type OrbitShape =
-  | 'ellipse'
-  | 'circle'
-  | 'square'
-  | 'rectangle'
-  | 'triangle'
-  | 'star'
-  | 'heart'
-  | 'infinity'
-  | 'wave'
-  | 'custom';
+  | "ellipse"
+  | "circle"
+  | "square"
+  | "rectangle"
+  | "triangle"
+  | "star"
+  | "heart"
+  | "infinity"
+  | "wave"
+  | "custom";
 
 export type OrbitImage = string | { src: string; alt?: string };
 
@@ -31,7 +39,7 @@ export interface OrbitImagesProps {
   rotation?: number;
   duration?: number;
   itemSize?: number;
-  direction?: 'normal' | 'reverse';
+  direction?: "normal" | "reverse";
   fill?: boolean;
   width?: number | string;
   height?: number | string;
@@ -40,7 +48,7 @@ export interface OrbitImagesProps {
   pathColor?: string;
   pathWidth?: number;
   pathDash?: number;
-  easing?: 'linear' | 'easeIn' | 'easeOut' | 'easeInOut';
+  easing?: "linear" | "easeIn" | "easeOut" | "easeInOut";
   paused?: boolean;
   depth?: number;
   itemRadius?: number | string;
@@ -61,7 +69,7 @@ interface OrbitConfig {
   rotation: number;
   duration: number;
   itemSize: number;
-  direction: 'normal' | 'reverse';
+  direction: "normal" | "reverse";
   fill: boolean;
   pathWidth: number;
   pathDash: number;
@@ -134,7 +142,7 @@ interface EngineState {
   destroyed: boolean;
 }
 
-const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
+const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 const SAMPLES = 720;
 const FRONT_GROW = 0.3;
@@ -169,9 +177,15 @@ function generateTrianglePath(cx: number, cy: number, size: number): string {
   return `M ${cx} ${cy - height / 1.5} L ${cx + hs} ${cy + height / 3} L ${cx - hs} ${cy + height / 3} Z`;
 }
 
-function generateStarPath(cx: number, cy: number, outerR: number, innerR: number, points: number): string {
+function generateStarPath(
+  cx: number,
+  cy: number,
+  outerR: number,
+  innerR: number,
+  points: number,
+): string {
   const step = Math.PI / points;
-  let path = '';
+  let path = "";
   for (let i = 0; i < 2 * points; i++) {
     const r = i % 2 === 0 ? outerR : innerR;
     const angle = i * step - Math.PI / 2;
@@ -179,7 +193,7 @@ function generateStarPath(cx: number, cy: number, outerR: number, innerR: number
     const y = cy + r * Math.sin(angle);
     path += i === 0 ? `M ${x} ${y}` : ` L ${x} ${y}`;
   }
-  return path + ' Z';
+  return path + " Z";
 }
 
 function generateHeartPath(cx: number, cy: number, size: number): string {
@@ -193,7 +207,13 @@ function generateInfinityPath(cx: number, cy: number, w: number, h: number): str
   return `M ${cx} ${cy} C ${cx + hw * 0.5} ${cy - hh}, ${cx + hw} ${cy - hh}, ${cx + hw} ${cy} C ${cx + hw} ${cy + hh}, ${cx + hw * 0.5} ${cy + hh}, ${cx} ${cy} C ${cx - hw * 0.5} ${cy + hh}, ${cx - hw} ${cy + hh}, ${cx - hw} ${cy} C ${cx - hw} ${cy - hh}, ${cx - hw * 0.5} ${cy - hh}, ${cx} ${cy}`;
 }
 
-function generateWavePath(cx: number, cy: number, w: number, amplitude: number, waves: number): string {
+function generateWavePath(
+  cx: number,
+  cy: number,
+  w: number,
+  amplitude: number,
+  waves: number,
+): string {
   const pts: string[] = [];
   const segs = waves * 20;
   const hw = w / 2;
@@ -207,12 +227,13 @@ function generateWavePath(cx: number, cy: number, w: number, amplitude: number, 
     const y = cy - Math.sin((i / segs) * waves * 2 * Math.PI) * amplitude;
     pts.push(`L ${x} ${y}`);
   }
-  return pts.join(' ') + ' Z';
+  return pts.join(" ") + " Z";
 }
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
-const toCssLength = (value: number | string | undefined) => (typeof value === 'number' ? `${value}px` : value);
+const toCssLength = (value: number | string | undefined) =>
+  typeof value === "number" ? `${value}px` : value;
 
 const wrapSigned = (value: number) => value - Math.round(value);
 
@@ -237,7 +258,7 @@ const EASINGS: Record<string, (t: number) => number> = {
   linear: (t: number) => t,
   easeIn: cubicBezier(0.42, 0, 1, 1),
   easeOut: cubicBezier(0, 0, 0.58, 1),
-  easeInOut: cubicBezier(0.42, 0, 0.58, 1)
+  easeInOut: cubicBezier(0.42, 0, 0.58, 1),
 };
 
 const easeOutQuint = (t: number) => 1 - Math.pow(1 - t, 5);
@@ -247,7 +268,7 @@ const estimateAspect = ({
   radiusX,
   radiusY,
   radius,
-  itemSize
+  itemSize,
 }: {
   shape: string;
   radiusX: number;
@@ -255,7 +276,8 @@ const estimateAspect = ({
   radius: number;
   itemSize: number;
 }) => {
-  const wide = shape === 'ellipse' || shape === 'rectangle' || shape === 'infinity' || shape === 'wave';
+  const wide =
+    shape === "ellipse" || shape === "rectangle" || shape === "infinity" || shape === "wave";
   const w = (wide ? radiusX : radius) * 2 + itemSize * 1.6;
   const h = (wide ? radiusY : radius) * 2 + itemSize * 1.6;
   return w > 0 && h > 0 ? w / h : 1;
@@ -264,9 +286,12 @@ const estimateAspect = ({
 const createEngine = (
   root: HTMLDivElement,
   config: React.MutableRefObject<OrbitConfig>,
-  setAspect: (aspect: number) => void
+  setAspect: (aspect: number) => void,
 ) => {
-  const query = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  const query =
+    typeof window.matchMedia === "function"
+      ? window.matchMedia("(prefers-reduced-motion: reduce)")
+      : null;
   const st: EngineState = {
     lut: null,
     length: 0,
@@ -291,27 +316,27 @@ const createEngine = (
     suppressUntil: 0,
     introStart: -1,
     introDone: !config.current.intro,
-    visible: typeof IntersectionObserver === 'undefined',
+    visible: typeof IntersectionObserver === "undefined",
     reduced: !!query?.matches,
     raf: 0,
     last: 0,
-    destroyed: false
+    destroyed: false,
   };
   st.speed = st.reduced || config.current.paused ? 0 : 1;
 
   const collect = () => {
-    st.items = Array.from(root.querySelectorAll<HTMLElement>('[data-orbit-item]')).map(el => ({
+    st.items = Array.from(root.querySelectorAll<HTMLElement>("[data-orbit-item]")).map((el) => ({
       el,
-      t: '',
-      o: '',
-      z: ''
+      t: "",
+      o: "",
+      z: "",
     }));
-    st.strokes = Array.from(root.querySelectorAll<SVGPathElement>('[data-orbit-stroke]'));
+    st.strokes = Array.from(root.querySelectorAll<SVGPathElement>("[data-orbit-stroke]"));
   };
 
   const build = () => {
     const cfg = config.current;
-    const path = root.querySelector<SVGPathElement>('[data-orbit-path]');
+    const path = root.querySelector<SVGPathElement>("[data-orbit-path]");
     let length = 0;
     try {
       length = path ? path.getTotalLength() : 0;
@@ -376,15 +401,15 @@ const createEngine = (
     const vh = st.height / st.scale;
     const cx = (bx0 + bx1) / 2;
     const cy = (by0 + by1) / 2;
-    root.querySelectorAll('[data-orbit-svg]').forEach(svg => {
-      svg.setAttribute('viewBox', `${cx - vw / 2} ${cy - vh / 2} ${vw} ${vh}`);
+    root.querySelectorAll("[data-orbit-svg]").forEach((svg) => {
+      svg.setAttribute("viewBox", `${cx - vw / 2} ${cy - vh / 2} ${vw} ${vh}`);
     });
-    const clip = root.querySelector('[data-orbit-clip]');
+    const clip = root.querySelector("[data-orbit-clip]");
     if (clip) {
-      clip.setAttribute('x', String(cx - vw));
-      clip.setAttribute('y', String(st.yMid));
-      clip.setAttribute('width', String(vw * 2));
-      clip.setAttribute('height', String(vh * 2));
+      clip.setAttribute("x", String(cx - vw));
+      clip.setAttribute("y", String(st.yMid));
+      clip.setAttribute("width", String(vw * 2));
+      clip.setAttribute("height", String(vh * 2));
     }
     for (const stroke of st.strokes) {
       stroke.style.strokeWidth = String(cfg.pathWidth / st.scale);
@@ -399,11 +424,11 @@ const createEngine = (
       if (reveal < 1 && !dash) {
         stroke.style.strokeDasharray = `${st.length} ${st.length}`;
         stroke.style.strokeDashoffset = String(st.length * (1 - reveal));
-        stroke.style.opacity = '';
+        stroke.style.opacity = "";
       } else {
-        stroke.style.strokeDasharray = dash ? `${dash} ${dash * 1.6}` : '';
-        stroke.style.strokeDashoffset = '';
-        stroke.style.opacity = reveal < 1 ? String(reveal) : '';
+        stroke.style.strokeDasharray = dash ? `${dash} ${dash * 1.6}` : "";
+        stroke.style.strokeDashoffset = "";
+        stroke.style.opacity = reveal < 1 ? String(reveal) : "";
       }
     }
   };
@@ -431,7 +456,7 @@ const createEngine = (
     const cfg = config.current;
     const ease = EASINGS[cfg.easing] ?? EASINGS.linear ?? ((t: number) => t);
     const whole = Math.floor(st.lap);
-    return (whole + ease(st.lap - whole)) * (cfg.direction === 'reverse' ? -1 : 1) + st.manual;
+    return (whole + ease(st.lap - whole)) * (cfg.direction === "reverse" ? -1 : 1) + st.manual;
   };
 
   const offsetOf = (index: number, count: number) => {
@@ -440,7 +465,12 @@ const createEngine = (
     return (-index * cfg.itemSize * 1.3) / Math.max(1, st.length);
   };
 
-  const write = (it: OrbitItemState, key: 't' | 'o' | 'z', prop: 'transform' | 'opacity' | 'zIndex', value: string) => {
+  const write = (
+    it: OrbitItemState,
+    key: "t" | "o" | "z",
+    prop: "transform" | "opacity" | "zIndex",
+    value: string,
+  ) => {
     if (it[key] !== value) {
       it[key] = value;
       it.el.style[prop] = value;
@@ -482,12 +512,12 @@ const createEngine = (
       const finalZ = i === st.hoverIndex ? z + 200 : z;
       write(
         it,
-        't',
-        'transform',
-        `translate3d(${sx.toFixed(2)}px, ${sy.toFixed(2)}px, 0px)${rot ? ` rotate(${rot.toFixed(2)}deg)` : ''} scale(${scale.toFixed(4)})`
+        "t",
+        "transform",
+        `translate3d(${sx.toFixed(2)}px, ${sy.toFixed(2)}px, 0px)${rot ? ` rotate(${rot.toFixed(2)}deg)` : ""} scale(${scale.toFixed(4)})`,
       );
-      write(it, 'o', 'opacity', opacity > 0.999 ? '' : opacity.toFixed(3));
-      write(it, 'z', 'zIndex', String(finalZ));
+      write(it, "o", "opacity", opacity > 0.999 ? "" : opacity.toFixed(3));
+      write(it, "z", "zIndex", String(finalZ));
     }
     if (introRunning) applyDash(easeOutQuint(clamp(elapsed / INTRO_SPREAD, 0, 1)));
   };
@@ -505,7 +535,7 @@ const createEngine = (
       } else {
         st.introDone = true;
       }
-      root.removeAttribute('data-intro');
+      root.removeAttribute("data-intro");
     }
     if (st.introStart >= 0) {
       if ((now - st.introStart) / 1000 >= INTRO_SPREAD) {
@@ -569,8 +599,8 @@ const createEngine = (
   };
 
   const itemIndex = (target: EventTarget | null) => {
-    const el = target instanceof Element ? target.closest('[data-orbit-item]') : null;
-    return el && root.contains(el) ? Number(el.getAttribute('data-orbit-item')) : -1;
+    const el = target instanceof Element ? target.closest("[data-orbit-item]") : null;
+    return el && root.contains(el) ? Number(el.getAttribute("data-orbit-item")) : -1;
   };
 
   const bringToFront = (index: number) => {
@@ -603,10 +633,19 @@ const createEngine = (
 
   const onDown = (e: PointerEvent) => {
     const cfg = config.current;
-    if (!cfg.draggable || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    if (e.target instanceof Element && e.target.closest('[data-orbit-center]')) return;
+    if (!cfg.draggable || (e.pointerType === "mouse" && e.button !== 0)) return;
+    if (e.target instanceof Element && e.target.closest("[data-orbit-center]")) return;
     const [x, y] = local(e);
-    st.drag = { id: e.pointerId, x, y, active: false, samples: [], rate: dragRate(), anchor: 0, manual: 0 };
+    st.drag = {
+      id: e.pointerId,
+      x,
+      y,
+      active: false,
+      samples: [],
+      rate: dragRate(),
+      anchor: 0,
+      manual: 0,
+    };
   };
 
   const onMove = (e: PointerEvent) => {
@@ -628,7 +667,7 @@ const createEngine = (
       try {
         root.setPointerCapture(e.pointerId);
       } catch {}
-      root.setAttribute('data-dragging', '');
+      root.setAttribute("data-dragging", "");
     }
     if (d.rate) st.manual = d.manual + (along - d.anchor) / d.rate;
     const now = performance.now();
@@ -646,7 +685,7 @@ const createEngine = (
     if (!d || e.pointerId !== d.id) return;
     st.drag = null;
     if (!d.active) return;
-    root.removeAttribute('data-dragging');
+    root.removeAttribute("data-dragging");
     try {
       root.releasePointerCapture(e.pointerId);
     } catch {}
@@ -658,7 +697,8 @@ const createEngine = (
     if (!cancelled && s.length > 1 && d.rate && first && last) {
       const [t0, a0] = first;
       const [t1, a1] = last;
-      if (t1 > t0 && now - t1 < 80) st.glide = clamp((((a1 - a0) / (t1 - t0)) * 1000) / d.rate, -3, 3);
+      if (t1 > t0 && now - t1 < 80)
+        st.glide = clamp((((a1 - a0) / (t1 - t0)) * 1000) / d.rate, -3, 3);
     }
     wake();
   };
@@ -685,7 +725,7 @@ const createEngine = (
   };
 
   const onKey = (e: KeyboardEvent) => {
-    if (e.key !== 'Enter' && e.key !== ' ') return;
+    if (e.key !== "Enter" && e.key !== " ") return;
     const index = itemIndex(e.target);
     if (index < 0) return;
     e.preventDefault();
@@ -694,7 +734,12 @@ const createEngine = (
 
   const onFocus = (e: FocusEvent) => {
     const index = itemIndex(e.target);
-    if (index >= 0 && config.current.clickToFront && e.target instanceof Element && e.target.matches(':focus-visible'))
+    if (
+      index >= 0 &&
+      config.current.clickToFront &&
+      e.target instanceof Element &&
+      e.target.matches(":focus-visible")
+    )
       bringToFront(index);
   };
 
@@ -703,21 +748,21 @@ const createEngine = (
     wake();
   };
 
-  root.addEventListener('pointerenter', onEnter);
-  root.addEventListener('pointerleave', onLeave);
-  root.addEventListener('pointerover', onOver);
-  root.addEventListener('pointerdown', onDown);
-  root.addEventListener('pointermove', onMove);
-  root.addEventListener('pointerup', onUp);
-  root.addEventListener('pointercancel', onCancel);
-  root.addEventListener('lostpointercapture', onCancel);
-  root.addEventListener('click', onClick);
-  root.addEventListener('keydown', onKey);
-  root.addEventListener('focusin', onFocus);
-  query?.addEventListener?.('change', onMotion);
+  root.addEventListener("pointerenter", onEnter);
+  root.addEventListener("pointerleave", onLeave);
+  root.addEventListener("pointerover", onOver);
+  root.addEventListener("pointerdown", onDown);
+  root.addEventListener("pointermove", onMove);
+  root.addEventListener("pointerup", onUp);
+  root.addEventListener("pointercancel", onCancel);
+  root.addEventListener("lostpointercapture", onCancel);
+  root.addEventListener("click", onClick);
+  root.addEventListener("keydown", onKey);
+  root.addEventListener("focusin", onFocus);
+  query?.addEventListener?.("change", onMotion);
 
   let resizeObserver: ResizeObserver | null = null;
-  if (typeof ResizeObserver !== 'undefined') {
+  if (typeof ResizeObserver !== "undefined") {
     resizeObserver = new ResizeObserver(() => {
       layout();
       render(performance.now());
@@ -727,14 +772,14 @@ const createEngine = (
   }
 
   let intersection: IntersectionObserver | null = null;
-  if (typeof IntersectionObserver !== 'undefined') {
+  if (typeof IntersectionObserver !== "undefined") {
     intersection = new IntersectionObserver(
-      entries => {
+      (entries) => {
         const lastEntry = entries[entries.length - 1];
         st.visible = !!lastEntry?.isIntersecting;
         if (st.visible) wake();
       },
-      { threshold: 0.05 }
+      { threshold: 0.05 },
     );
     intersection.observe(root);
   }
@@ -742,8 +787,8 @@ const createEngine = (
   const onVisibility = () => {
     if (!document.hidden) wake();
   };
-  document.addEventListener('visibilitychange', onVisibility);
-  window.addEventListener('resize', wake);
+  document.addEventListener("visibilitychange", onVisibility);
+  window.addEventListener("resize", wake);
 
   const refresh = () => {
     collect();
@@ -756,20 +801,20 @@ const createEngine = (
   const destroy = () => {
     st.destroyed = true;
     if (st.raf) cancelAnimationFrame(st.raf);
-    root.removeEventListener('pointerenter', onEnter);
-    root.removeEventListener('pointerleave', onLeave);
-    root.removeEventListener('pointerover', onOver);
-    root.removeEventListener('pointerdown', onDown);
-    root.removeEventListener('pointermove', onMove);
-    root.removeEventListener('pointerup', onUp);
-    root.removeEventListener('pointercancel', onCancel);
-    root.removeEventListener('lostpointercapture', onCancel);
-    root.removeEventListener('click', onClick);
-    root.removeEventListener('keydown', onKey);
-    root.removeEventListener('focusin', onFocus);
-    query?.removeEventListener?.('change', onMotion);
-    document.removeEventListener('visibilitychange', onVisibility);
-    window.removeEventListener('resize', wake);
+    root.removeEventListener("pointerenter", onEnter);
+    root.removeEventListener("pointerleave", onLeave);
+    root.removeEventListener("pointerover", onOver);
+    root.removeEventListener("pointerdown", onDown);
+    root.removeEventListener("pointermove", onMove);
+    root.removeEventListener("pointerup", onUp);
+    root.removeEventListener("pointercancel", onCancel);
+    root.removeEventListener("lostpointercapture", onCancel);
+    root.removeEventListener("click", onClick);
+    root.removeEventListener("keydown", onKey);
+    root.removeEventListener("focusin", onFocus);
+    query?.removeEventListener?.("change", onMotion);
+    document.removeEventListener("visibilitychange", onVisibility);
+    window.removeEventListener("resize", wake);
     resizeObserver?.disconnect();
     intersection?.disconnect();
   };
@@ -779,8 +824,8 @@ const createEngine = (
 
 export function OrbitImages({
   images = [],
-  altPrefix = 'Orbiting image',
-  shape = 'ellipse',
+  altPrefix = "Orbiting image",
+  shape = "ellipse",
   customPath,
   baseWidth = 1400,
   radiusX = 700,
@@ -791,16 +836,16 @@ export function OrbitImages({
   rotation = -8,
   duration = 40,
   itemSize = 64,
-  direction = 'normal',
+  direction = "normal",
   fill = true,
-  width = '100%',
-  height = 'auto',
-  className = '',
+  width = "100%",
+  height = "auto",
+  className = "",
   showPath = false,
-  pathColor = 'rgba(128,128,128,0.35)',
+  pathColor = "rgba(128,128,128,0.35)",
   pathWidth = 2,
   pathDash = 0,
-  easing = 'linear',
+  easing = "linear",
   paused = false,
   depth = 0.5,
   itemRadius = 12,
@@ -812,11 +857,11 @@ export function OrbitImages({
   onItemClick,
   alignToPath = false,
   intro = true,
-  centerContent
+  centerContent,
 }: OrbitImagesProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<ReturnType<typeof createEngine> | null>(null);
-  const clipId = useId().replace(/:/g, '');
+  const clipId = useId().replace(/:/g, "");
   const [introPending] = useState(intro);
   const [measuredAspect, setAspect] = useState<number | null>(null);
 
@@ -824,25 +869,25 @@ export function OrbitImages({
 
   const path = useMemo(() => {
     switch (shape) {
-      case 'circle':
+      case "circle":
         return generateCirclePath(center, center, radius);
-      case 'ellipse':
+      case "ellipse":
         return generateEllipsePath(center, center, radiusX, radiusY);
-      case 'square':
+      case "square":
         return generateSquarePath(center, center, radius * 2);
-      case 'rectangle':
+      case "rectangle":
         return generateRectanglePath(center, center, radiusX * 2, radiusY * 2);
-      case 'triangle':
+      case "triangle":
         return generateTrianglePath(center, center, radius * 2);
-      case 'star':
+      case "star":
         return generateStarPath(center, center, radius, radius * starInnerRatio, starPoints);
-      case 'heart':
+      case "heart":
         return generateHeartPath(center, center, radius * 2);
-      case 'infinity':
+      case "infinity":
         return generateInfinityPath(center, center, radiusX * 2, radiusY * 2);
-      case 'wave':
+      case "wave":
         return generateWavePath(center, center, radiusX * 2, radiusY, 3);
-      case 'custom':
+      case "custom":
         return customPath || generateCirclePath(center, center, radius);
       default:
         return generateEllipsePath(center, center, radiusX, radiusY);
@@ -852,11 +897,11 @@ export function OrbitImages({
   const items = useMemo(
     () =>
       images.map((image, index) =>
-        typeof image === 'string'
+        typeof image === "string"
           ? { src: image, alt: `${altPrefix} ${index + 1}` }
-          : { src: image.src, alt: image.alt ?? `${altPrefix} ${index + 1}` }
+          : { src: image.src, alt: image.alt ?? `${altPrefix} ${index + 1}` },
       ),
-    [images, altPrefix]
+    [images, altPrefix],
   );
 
   const interactive = !!onItemClick;
@@ -882,7 +927,7 @@ export function OrbitImages({
       onItemClick,
       alignToPath,
       intro,
-      sources: items.map(item => item.src)
+      sources: items.map((item) => item.src),
     };
   });
 
@@ -910,7 +955,7 @@ export function OrbitImages({
     pathWidth,
     pathDash,
     measuredAspect,
-    height
+    height,
   ]);
 
   useEffect(() => {
@@ -918,7 +963,7 @@ export function OrbitImages({
   });
 
   const aspect = measuredAspect ?? estimateAspect({ shape, radiusX, radiusY, radius, itemSize });
-  const autoHeight = height === 'auto' || height === undefined;
+  const autoHeight = height === "auto" || height === undefined;
   const layered = depth > 0 && !!centerContent;
 
   return (
@@ -930,21 +975,23 @@ export function OrbitImages({
           width: toCssLength(width),
           height: autoHeight ? undefined : toCssLength(height),
           aspectRatio: autoHeight ? String(aspect) : undefined,
-          '--orbit-radius':
-            typeof itemRadius === 'number' ? `${(itemRadius / Math.max(1, itemSize)) * 100}%` : itemRadius,
-          '--orbit-shadow': String(clamp(shadow, 0, 1)),
-          '--orbit-hover-scale': String(hoverScale)
+          "--orbit-radius":
+            typeof itemRadius === "number"
+              ? `${(itemRadius / Math.max(1, itemSize)) * 100}%`
+              : itemRadius,
+          "--orbit-shadow": String(clamp(shadow, 0, 1)),
+          "--orbit-hover-scale": String(hoverScale),
         } as React.CSSProperties
       }
       aria-hidden={interactive ? undefined : true}
-      data-intro={introPending ? '' : undefined}
-      data-draggable={draggable ? '' : undefined}
+      data-intro={introPending ? "" : undefined}
+      data-draggable={draggable ? "" : undefined}
     >
       <svg
         className="orbit-path-svg"
         data-orbit-svg=""
         preserveAspectRatio="none"
-        style={{ zIndex: 0, visibility: showPath ? undefined : 'hidden' }}
+        style={{ zIndex: 0, visibility: showPath ? undefined : "hidden" }}
         aria-hidden="true"
       >
         <path
@@ -987,13 +1034,19 @@ export function OrbitImages({
           key={index}
           className="orbit-item"
           data-orbit-item={index}
-          data-clickable={clickToFront || interactive ? '' : undefined}
-          role={interactive ? 'button' : undefined}
+          data-clickable={clickToFront || interactive ? "" : undefined}
+          role={interactive ? "button" : undefined}
           tabIndex={interactive ? 0 : undefined}
           aria-label={interactive ? item.alt : undefined}
         >
           <div className="orbit-item-inner">
-            <img src={item.src} alt={item.alt} draggable={false} decoding="async" className="orbit-image" />
+            <img
+              src={item.src}
+              alt={item.alt}
+              draggable={false}
+              decoding="async"
+              className="orbit-image"
+            />
           </div>
         </div>
       ))}

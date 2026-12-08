@@ -6,13 +6,9 @@ const nextConfig: NextConfig = {
   partialPrefetching: false,
   poweredByHeader: false,
   reactStrictMode: true,
-  
-  serverExternalPackages: [
-    "onnxruntime-web", 
-    "rtmlib-ts", 
-    "@napi-rs/canvas"
-  ],
-  
+
+  serverExternalPackages: ["onnxruntime-web", "rtmlib-ts", "@napi-rs/canvas"],
+
   images: {
     formats: ["image/avif", "image/webp"],
     minimumCacheTTL: 60 * 60 * 24 * 30,
@@ -27,12 +23,7 @@ const nextConfig: NextConfig = {
 
   experimental: {
     turbopackPluginRuntimeStrategy: "forceWorkerThreads",
-    optimizePackageImports: [
-      "lucide-react",
-      "recharts",
-      "radix-ui",
-      "framer-motion",
-    ],
+    optimizePackageImports: ["lucide-react", "recharts", "radix-ui", "framer-motion"],
   },
 
   turbopack: {

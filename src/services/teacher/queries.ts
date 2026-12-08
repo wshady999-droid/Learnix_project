@@ -678,10 +678,7 @@ export async function getTeacherExamBuilderData(): Promise<ServiceResult<Teacher
           error: null,
         }),
     examIds.length > 0
-      ? supabase
-          .from("exam_question_materials")
-          .select("*")
-          .in("exam_id", examIds)
+      ? supabase.from("exam_question_materials").select("*").in("exam_id", examIds)
       : Promise.resolve({
           data: [] as Array<TableRow<"exam_question_materials">>,
           error: null,

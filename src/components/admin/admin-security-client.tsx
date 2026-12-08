@@ -18,13 +18,7 @@ import { EmptyState } from "@/components/feedback/empty-state";
 import { useLocale } from "@/components/i18n/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -74,32 +68,21 @@ export function AdminSecurityClient({ data }: AdminSecurityClientProps) {
   } | null>(null);
   const [suspendReason, setSuspendReason] = useState("");
 
-  const profilesById = useMemo(
-    () => new Map(data.profiles.map((p) => [p.id, p])),
-    [data.profiles],
-  );
+  const profilesById = useMemo(() => new Map(data.profiles.map((p) => [p.id, p])), [data.profiles]);
 
   const filteredSecurityEvents = useMemo(() => {
     if (eventFilter === "all") return data.securityEvents;
     if (eventFilter === "login_failed") {
-      return data.securityEvents.filter((e) =>
-        e.event_type.includes("failed"),
-      );
+      return data.securityEvents.filter((e) => e.event_type.includes("failed"));
     }
     if (eventFilter === "login") {
-      return data.securityEvents.filter((e) =>
-        e.event_type.includes("login"),
-      );
+      return data.securityEvents.filter((e) => e.event_type.includes("login"));
     }
     if (eventFilter === "registration") {
-      return data.securityEvents.filter((e) =>
-        e.event_type.includes("registration"),
-      );
+      return data.securityEvents.filter((e) => e.event_type.includes("registration"));
     }
     if (eventFilter === "account") {
-      return data.securityEvents.filter((e) =>
-        e.event_type.includes("account"),
-      );
+      return data.securityEvents.filter((e) => e.event_type.includes("account"));
     }
     return data.securityEvents;
   }, [data.securityEvents, eventFilter]);
@@ -110,9 +93,7 @@ export function AdminSecurityClient({ data }: AdminSecurityClientProps) {
   const registrationEventsCount = data.securityEvents.filter((e) =>
     e.event_type.includes("registration"),
   ).length;
-  const suspendedAccountsCount = data.profiles.filter(
-    (p) => p.status === "suspended",
-  ).length;
+  const suspendedAccountsCount = data.profiles.filter((p) => p.status === "suspended").length;
 
   async function handleToggleDeviceTrust(deviceId: string, isTrusted: boolean) {
     const res = await adminToggleDeviceTrustAction({ deviceId, isTrusted });
@@ -158,11 +139,7 @@ export function AdminSecurityClient({ data }: AdminSecurityClientProps) {
     router.refresh();
   }
 
-  async function handleToggleRolePermission(
-    roleId: string,
-    permissionId: string,
-    enable: boolean,
-  ) {
+  async function handleToggleRolePermission(roleId: string, permissionId: string, enable: boolean) {
     const res = await adminToggleRolePermissionAction({
       roleId,
       permissionId,
@@ -180,11 +157,10 @@ export function AdminSecurityClient({ data }: AdminSecurityClientProps) {
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-            {adminT.security.title}
-          </h1>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{adminT.security.title}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Monitor authentication events, failed logins, suspicious quiz activity, devices, and account security. Passwords and tokens are never exposed.
+            Monitor authentication events, failed logins, suspicious quiz activity, devices, and
+            account security. Passwords and tokens are never exposed.
           </p>
         </div>
 
@@ -215,37 +191,25 @@ export function AdminSecurityClient({ data }: AdminSecurityClientProps) {
         <Card>
           <CardContent className="p-4">
             <p className="text-xs text-muted-foreground">Security Events</p>
-            <p className="mt-1 text-2xl font-bold text-foreground">
-              {data.securityEvents.length}
-            </p>
+            <p className="mt-1 text-2xl font-bold text-foreground">{data.securityEvents.length}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4">
-            <p className="text-xs text-muted-foreground">
-              Failed Login Attempts
-            </p>
-            <p className="mt-1 text-2xl font-bold text-destructive">
-              {failedLoginsCount}
-            </p>
+            <p className="text-xs text-muted-foreground">Failed Login Attempts</p>
+            <p className="mt-1 text-2xl font-bold text-destructive">{failedLoginsCount}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4">
-            <p className="text-xs text-muted-foreground">
-              Registration Events
-            </p>
-            <p className="mt-1 text-2xl font-bold text-foreground">
-              {registrationEventsCount}
-            </p>
+            <p className="text-xs text-muted-foreground">Registration Events</p>
+            <p className="mt-1 text-2xl font-bold text-foreground">{registrationEventsCount}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4">
             <p className="text-xs text-muted-foreground">Suspended Accounts</p>
-            <p className="mt-1 text-2xl font-bold text-foreground">
-              {suspendedAccountsCount}
-            </p>
+            <p className="mt-1 text-2xl font-bold text-foreground">{suspendedAccountsCount}</p>
           </CardContent>
         </Card>
       </div>
@@ -294,9 +258,7 @@ export function AdminSecurityClient({ data }: AdminSecurityClientProps) {
         <Card>
           <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <CardTitle className="text-base">
-                Authentication & Security Telemetry
-              </CardTitle>
+              <CardTitle className="text-base">Authentication & Security Telemetry</CardTitle>
               <CardDescription>
                 Login attempts, registration events, failed logins, and account status actions.
               </CardDescription>
@@ -334,9 +296,7 @@ export function AdminSecurityClient({ data }: AdminSecurityClientProps) {
                 </TableHeader>
                 <TableBody>
                   {filteredSecurityEvents.map((ev) => {
-                    const userProf = ev.user_id
-                      ? profilesById.get(ev.user_id)
-                      : undefined;
+                    const userProf = ev.user_id ? profilesById.get(ev.user_id) : undefined;
                     return (
                       <TableRow key={ev.id}>
                         <TableCell className="font-mono text-xs font-semibold">
@@ -348,11 +308,7 @@ export function AdminSecurityClient({ data }: AdminSecurityClientProps) {
                           </div>
                           {userProf && (
                             <Badge
-                              variant={
-                                userProf.status === "suspended"
-                                  ? "destructive"
-                                  : "outline"
-                              }
+                              variant={userProf.status === "suspended" ? "destructive" : "outline"}
                               className="mt-0.5"
                             >
                               {userProf.status}
@@ -362,8 +318,7 @@ export function AdminSecurityClient({ data }: AdminSecurityClientProps) {
                         <TableCell>
                           <Badge
                             variant={
-                              ev.severity === "high" ||
-                              ev.severity === "critical"
+                              ev.severity === "high" || ev.severity === "critical"
                                 ? "destructive"
                                 : ev.severity === "warning"
                                   ? "warning"
@@ -380,14 +335,13 @@ export function AdminSecurityClient({ data }: AdminSecurityClientProps) {
                           {ev.created_at.replace("T", " ").slice(0, 19)}
                         </TableCell>
                         <TableCell className="text-end">
-                          {userProf && userProf.role !== "admin" && (
-                            userProf.status === "suspended" ? (
+                          {userProf &&
+                            userProf.role !== "admin" &&
+                            (userProf.status === "suspended" ? (
                               <Button
                                 variant="gold"
                                 size="sm"
-                                onClick={() =>
-                                  void handleReactivateUser(userProf.id)
-                                }
+                                onClick={() => void handleReactivateUser(userProf.id)}
                               >
                                 Reactivate
                               </Button>
@@ -398,15 +352,13 @@ export function AdminSecurityClient({ data }: AdminSecurityClientProps) {
                                 onClick={() =>
                                   setSuspendingTarget({
                                     id: userProf.id,
-                                    label:
-                                      userProf.full_name || userProf.email,
+                                    label: userProf.full_name || userProf.email,
                                   })
                                 }
                               >
                                 Block / Suspend
                               </Button>
-                            )
-                          )}
+                            ))}
                         </TableCell>
                       </TableRow>
                     );
@@ -422,9 +374,7 @@ export function AdminSecurityClient({ data }: AdminSecurityClientProps) {
       {activeTab === "suspicious" && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">
-              Suspicious Quiz Focus & Tab-Switch Activity
-            </CardTitle>
+            <CardTitle className="text-base">Suspicious Quiz Focus & Tab-Switch Activity</CardTitle>
             <CardDescription>
               Repeated tab switches and focus changes logged during timed student assessments.
             </CardDescription>
@@ -453,16 +403,12 @@ export function AdminSecurityClient({ data }: AdminSecurityClientProps) {
                     return (
                       <TableRow key={v.id}>
                         <TableCell>
-                          <div className="font-medium text-foreground">
-                            {v.studentName}
-                          </div>
+                          <div className="font-medium text-foreground">{v.studentName}</div>
                           <div className="font-mono text-xs text-muted-foreground">
                             {v.studentEmail}
                           </div>
                         </TableCell>
-                        <TableCell className="font-mono text-xs">
-                          {v.violation_type}
-                        </TableCell>
+                        <TableCell className="font-mono text-xs">{v.violation_type}</TableCell>
                         <TableCell>
                           <Badge
                             variant={
@@ -517,9 +463,7 @@ export function AdminSecurityClient({ data }: AdminSecurityClientProps) {
       {activeTab === "audit" && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">
-              {adminT.security.tabAuditLogs}
-            </CardTitle>
+            <CardTitle className="text-base">{adminT.security.tabAuditLogs}</CardTitle>
           </CardHeader>
           <CardContent>
             {data.auditLogs.length === 0 ? (
@@ -536,16 +480,12 @@ export function AdminSecurityClient({ data }: AdminSecurityClientProps) {
                     <TableHead>{adminT.security.actionCol}</TableHead>
                     <TableHead>{adminT.security.entityCol}</TableHead>
                     <TableHead>{adminT.security.ipDeviceCol}</TableHead>
-                    <TableHead className="text-end">
-                      {adminT.security.timestampCol}
-                    </TableHead>
+                    <TableHead className="text-end">{adminT.security.timestampCol}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {data.auditLogs.map((log) => {
-                    const actor = log.actor_id
-                      ? profilesById.get(log.actor_id)
-                      : null;
+                    const actor = log.actor_id ? profilesById.get(log.actor_id) : null;
                     return (
                       <TableRow key={log.id}>
                         <TableCell>
@@ -595,9 +535,7 @@ export function AdminSecurityClient({ data }: AdminSecurityClientProps) {
       {activeTab === "devices" && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">
-              Active Devices & Account Status
-            </CardTitle>
+            <CardTitle className="text-base">Active Devices & Account Status</CardTitle>
           </CardHeader>
           <CardContent>
             {data.devices.length === 0 ? (
@@ -614,9 +552,7 @@ export function AdminSecurityClient({ data }: AdminSecurityClientProps) {
                     <TableHead>Browser / Client</TableHead>
                     <TableHead>Trust Status</TableHead>
                     <TableHead>Last Active</TableHead>
-                    <TableHead className="text-end">
-                      {adminT.common.actions}
-                    </TableHead>
+                    <TableHead className="text-end">{adminT.common.actions}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -638,9 +574,7 @@ export function AdminSecurityClient({ data }: AdminSecurityClientProps) {
                           {dev.browser || dev.device_fingerprint}
                         </TableCell>
                         <TableCell>
-                          <Badge
-                            variant={dev.is_trusted ? "success" : "neutral"}
-                          >
+                          <Badge variant={dev.is_trusted ? "success" : "neutral"}>
                             {dev.is_trusted ? "Trusted" : "Standard"}
                           </Badge>
                         </TableCell>
@@ -652,9 +586,7 @@ export function AdminSecurityClient({ data }: AdminSecurityClientProps) {
                             <Button
                               variant="outline"
                               size="sm"
-                              onClick={() =>
-                                handleToggleDeviceTrust(dev.id, !dev.is_trusted)
-                              }
+                              onClick={() => handleToggleDeviceTrust(dev.id, !dev.is_trusted)}
                             >
                               {dev.is_trusted
                                 ? adminT.security.untrustDevice
@@ -665,9 +597,7 @@ export function AdminSecurityClient({ data }: AdminSecurityClientProps) {
                                 <Button
                                   variant="gold"
                                   size="sm"
-                                  onClick={() =>
-                                    void handleReactivateUser(owner.id)
-                                  }
+                                  onClick={() => void handleReactivateUser(owner.id)}
                                 >
                                   Reactivate
                                 </Button>
@@ -702,9 +632,7 @@ export function AdminSecurityClient({ data }: AdminSecurityClientProps) {
       {activeTab === "roles" && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">
-              {adminT.security.tabRolePermissions}
-            </CardTitle>
+            <CardTitle className="text-base">{adminT.security.tabRolePermissions}</CardTitle>
             <CardDescription>
               Configure default permission assignments for canonical platform roles.
             </CardDescription>
@@ -725,9 +653,7 @@ export function AdminSecurityClient({ data }: AdminSecurityClientProps) {
               <TableBody>
                 {data.permissions.map((perm) => (
                   <TableRow key={perm.id}>
-                    <TableCell className="font-mono text-xs font-semibold">
-                      {perm.code}
-                    </TableCell>
+                    <TableCell className="font-mono text-xs font-semibold">{perm.code}</TableCell>
                     <TableCell className="text-xs text-muted-foreground">
                       {perm.description}
                     </TableCell>
@@ -736,9 +662,7 @@ export function AdminSecurityClient({ data }: AdminSecurityClientProps) {
                       const hasMapping =
                         isAdminRole ||
                         data.rolePermissions.some(
-                          (rp) =>
-                            rp.role_id === role.id &&
-                            rp.permission_id === perm.id,
+                          (rp) => rp.role_id === role.id && rp.permission_id === perm.id,
                         );
                       return (
                         <TableCell key={role.id} className="text-center">
@@ -747,11 +671,7 @@ export function AdminSecurityClient({ data }: AdminSecurityClientProps) {
                             checked={hasMapping}
                             disabled={isAdminRole}
                             onChange={(e) =>
-                              handleToggleRolePermission(
-                                role.id,
-                                perm.id,
-                                e.target.checked,
-                              )
+                              handleToggleRolePermission(role.id, perm.id, e.target.checked)
                             }
                             aria-label={`${perm.code} for ${role.code}`}
                             className="size-4 rounded border-input accent-emerald-600"
@@ -777,17 +697,10 @@ export function AdminSecurityClient({ data }: AdminSecurityClientProps) {
                   <CheckCircle2 className="size-3.5" aria-hidden="true" />
                   <span>{adminT.security.backupStatusHealthy}</span>
                 </Badge>
-                <Database
-                  className="size-5 text-emerald-500"
-                  aria-hidden="true"
-                />
+                <Database className="size-5 text-emerald-500" aria-hidden="true" />
               </div>
-              <CardTitle className="pt-1 text-base">
-                {adminT.security.backupPitrTitle}
-              </CardTitle>
-              <CardDescription>
-                {adminT.security.backupPitrDescription}
-              </CardDescription>
+              <CardTitle className="pt-1 text-base">{adminT.security.backupPitrTitle}</CardTitle>
+              <CardDescription>{adminT.security.backupPitrDescription}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-2 text-xs text-muted-foreground">
               <p className="font-mono text-foreground">
@@ -808,27 +721,21 @@ export function AdminSecurityClient({ data }: AdminSecurityClientProps) {
                   <Lock className="size-3.5" aria-hidden="true" />
                   <span>Zero Exposed Secrets</span>
                 </Badge>
-                <ShieldAlert
-                  className="size-5 text-emerald-500"
-                  aria-hidden="true"
-                />
+                <ShieldAlert className="size-5 text-emerald-500" aria-hidden="true" />
               </div>
               <CardTitle className="pt-1 text-base">
                 {adminT.security.backupRlsVerificationTitle}
               </CardTitle>
-              <CardDescription>
-                {adminT.security.backupRlsVerificationDescription}
-              </CardDescription>
+              <CardDescription>{adminT.security.backupRlsVerificationDescription}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-2 text-xs text-muted-foreground">
-              <p>
-                • Every database table is protected by Row-Level Security (RLS).
-              </p>
+              <p>• Every database table is protected by Row-Level Security (RLS).</p>
               <p>
                 • AI API keys live exclusively inside Supabase Edge Function Secrets (`learnix-ai`).
               </p>
               <p>
-                • No password hashes, JWT secrets, or service_role keys are ever returned to the client.
+                • No password hashes, JWT secrets, or service_role keys are ever returned to the
+                client.
               </p>
             </CardContent>
           </Card>
@@ -860,16 +767,10 @@ export function AdminSecurityClient({ data }: AdminSecurityClientProps) {
             />
           </div>
           <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setSuspendingTarget(null)}
-            >
+            <Button variant="outline" onClick={() => setSuspendingTarget(null)}>
               Cancel
             </Button>
-            <Button
-              variant="destructive"
-              onClick={() => void handleConfirmSuspend()}
-            >
+            <Button variant="destructive" onClick={() => void handleConfirmSuspend()}>
               Confirm Block
             </Button>
           </DialogFooter>

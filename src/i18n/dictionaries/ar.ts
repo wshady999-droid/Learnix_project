@@ -188,8 +188,7 @@ export const ar: Dictionary = {
         id: "step-1",
         step: "01",
         title: "إنشاء مسار تعلّم مخصص لكل طالب",
-        description:
-          "يحلل النظام أداء كل طالب ويقترح مساراً تعليمياً مخصصاً يناسب مستواه واحتياجاته.",
+        description: "يحلل النظام أداء كل طالب ويقترح مساراً تعليمياً مخصصاً يناسب مستواه واحتياجاته.",
       },
       {
         id: "step-2",
@@ -215,10 +214,8 @@ export const ar: Dictionary = {
       aiResponseLabel: "رد المساعد الذكي من ليرنيكس",
       aiResponsePoint1:
         "1. تحديد الفجوات: analyse إجاباتك السابقة وتحديد المواضيع التي تحتاج إلى مراجعة.",
-      aiResponsePoint2:
-        "2. خطة مخصصة: يقترح النظام جدولة دراسية مخصصة تناسب مستواك.",
-      aiResponsePoint3:
-        "3. موارد تعليمية: يوفر النظام فيديوهات وتمارين تفاعلية لكل موضوع.",
+      aiResponsePoint2: "2. خطة مخصصة: يقترح النظام جدولة دراسية مخصصة تناسب مستواك.",
+      aiResponsePoint3: "3. موارد تعليمية: يوفر النظام فيديوهات وتمارين تفاعلية لكل موضوع.",
       footerNote: "جميع التحليلات تُجرى محلياً مع الحفاظ على خصوصية بيانات الطلاب.",
     },
   },
@@ -321,8 +318,7 @@ export const ar: Dictionary = {
     termsOfService: "شروط الخدمة",
     designSystemLink: "نظام التصميم (المكونات والأنماط)",
     socialLabel: "روابط التواصل الاجتماعي (انقر للمزيد)",
-    socialPlaceholderToast:
-      "اختر قناة تواصل – انقر للمزيد من التفاصيل.",
+    socialPlaceholderToast: "اختر قناة تواصل – انقر للمزيد من التفاصيل.",
     copyright: "ليرنيكس – Learnix. جميع الحقوق محفوظة.",
   },
   authEntries: {
@@ -360,16 +356,14 @@ export const ar: Dictionary = {
       backToLoginLink: "العودة إلى تسجيل الدخول",
     },
     pendingToastTitle: "طلب معلق",
-    pendingToastDescription:
-      "طلبك قيد المعالجة. يرجى الانتظار حتى اكتمال العملية.",
+    pendingToastDescription: "طلبك قيد المعالجة. يرجى الانتظار حتى اكتمال العملية.",
   },
   legal: {
     placeholderBadge: "إشعار إخلاء المسؤولية",
     placeholderNotice:
       "هذا المحتوى مؤقت وقد يتم تعديله. يرجى مراجعة políticas الخصوصية والشروط للحصول على التفاصيل.",
     privacyTitle: "سياسة الخصوصية",
-    privacySubtitle:
-      "نحترم خصوصيتنا ونلتزم بحماية بيانات المستخدمين وفق معايير عالية.",
+    privacySubtitle: "نحترم خصوصيتنا ونلتزم بحماية بيانات المستخدمين وفق معايير عالية.",
     privacySections: [
       {
         title: "1. جمع واستخدام البيانات",
@@ -459,7 +453,8 @@ export const ar: Dictionary = {
     installing: "جاري التثبيت…",
     installPromptTitle: "تثبيت ليرنيكس",
     installPromptDescription: "أضف ليرنيكس إلى شاشتك الرئيسية للوصول السريع وتجربة تطبيق أصلية.",
-    installPromptDescriptionIOS: "لتثبيت ليرنيكس، اضغط على زر المشاركة واختر \"إضافة إلى الشاشة الرئيسية\".",
+    installPromptDescriptionIOS:
+      'لتثبيت ليرنيكس، اضغط على زر المشاركة واختر "إضافة إلى الشاشة الرئيسية".',
     alreadyInstalled: "ليرنيكس مثبت بالفعل",
     installFailed: "فشل التثبيت. يرجى المحاولة مرة أخرى.",
     installDismissed: "تم إلغاء التثبيت",

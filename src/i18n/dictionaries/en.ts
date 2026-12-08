@@ -297,8 +297,7 @@ export const en: Dictionary = {
       submittingButton: "Sending…",
       resetButton: "Clear Form",
       successToastTitle: "Message validated and received",
-      successToastDescription:
-        "Thank you for contacting Learnix. Your inquiry has been recorded.",
+      successToastDescription: "Thank you for contacting Learnix. Your inquiry has been recorded.",
       errorToastTitle: "Please check the highlighted fields",
       errorToastDescription: "Some required contact details need attention before sending.",
       validation: {
@@ -369,8 +368,7 @@ export const en: Dictionary = {
     placeholderNotice:
       "The legal text below is a structural placeholder until the platform owner provides jurisdiction-specific legal counsel terms.",
     privacyTitle: "Privacy Policy",
-    privacySubtitle:
-      "How Learnix handles account data, learning records, and security.",
+    privacySubtitle: "How Learnix handles account data, learning records, and security.",
     privacySections: [
       {
         title: "1. Data Collection & Purpose [Owner Placeholder]",
@@ -386,8 +384,7 @@ export const en: Dictionary = {
       },
     ],
     termsTitle: "Terms of Service",
-    termsSubtitle:
-      "Rules and academic integrity guidelines for using the Learnix platform.",
+    termsSubtitle: "Rules and academic integrity guidelines for using the Learnix platform.",
     termsSections: [
       {
         title: "1. Platform Usage & Academic Integrity [Owner Placeholder]",
@@ -420,7 +417,8 @@ export const en: Dictionary = {
     participantsTitle: "Participants",
     noParticipants: "No participants yet",
     emptyLiveTitle: "No live meetings right now",
-    emptyLiveDescription: "There are currently no meetings available to join. When a teacher starts a new meeting, it will appear here automatically.",
+    emptyLiveDescription:
+      "There are currently no meetings available to join. When a teacher starts a new meeting, it will appear here automatically.",
   },
   notifications: {
     pageTitle: "Notifications | Learnix",
@@ -429,7 +427,8 @@ export const en: Dictionary = {
     sectionDescription: "Notifications remain in your history until you explicitly delete them.",
     emptyCaughtUp: "You're all caught up!",
     emptyNone: "No notifications yet",
-    emptyDescription: "New assignments, quizzes, grades, and messages will appear here in real time.",
+    emptyDescription:
+      "New assignments, quizzes, grades, and messages will appear here in real time.",
     announcementLabel: "Announcement",
     markAllRead: "Mark All Read",
     deleteAll: "Delete All",
@@ -459,15 +458,18 @@ export const en: Dictionary = {
     installButton: "Install Learnix",
     installing: "Installing…",
     installPromptTitle: "Install Learnix",
-    installPromptDescription: "Add Learnix to your home screen for quick access and a native app experience.",
-    installPromptDescriptionIOS: "To install Learnix, tap the Share button and select \"Add to Home Screen\".",
+    installPromptDescription:
+      "Add Learnix to your home screen for quick access and a native app experience.",
+    installPromptDescriptionIOS:
+      'To install Learnix, tap the Share button and select "Add to Home Screen".',
     alreadyInstalled: "Learnix is already installed",
     installFailed: "Installation failed. Please try again.",
     installDismissed: "Installation dismissed",
     notSupported: "Installation not supported on this browser",
     installUnavailable: "Install when available",
     offlineTitle: "You're offline",
-    offlineDescription: "Some features may be unavailable. Your progress will sync when you're back online.",
+    offlineDescription:
+      "Some features may be unavailable. Your progress will sync when you're back online.",
     updateAvailable: "A new version of Learnix is available",
     updateButton: "Refresh to update",
   },

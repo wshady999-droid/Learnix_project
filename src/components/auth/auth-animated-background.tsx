@@ -30,7 +30,7 @@ export function AuthAnimatedBackground() {
   return (
     <div
       aria-hidden="true"
-      className="animate-auth-bg-fade pointer-events-none fixed inset-x-0 top-16 bottom-0 z-0 overflow-hidden bg-background select-none"
+      className="pointer-events-none fixed inset-x-0 top-16 bottom-0 z-0 animate-auth-bg-fade overflow-hidden bg-background select-none"
     >
       {/* Light Mode Animated Background Layer */}
       <div className="absolute inset-0 opacity-100 transition-opacity duration-500 dark:opacity-0">

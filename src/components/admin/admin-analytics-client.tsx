@@ -27,13 +27,7 @@ import { EmptyState } from "@/components/feedback/empty-state";
 import { useLocale } from "@/components/i18n/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { fieldBase } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -45,10 +39,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { getAdminDictionary } from "@/i18n/admin-dictionaries";
-import {
-  downloadExcelCsv,
-  exportPrintablePdfReport,
-} from "@/lib/admin/export-and-import";
+import { downloadExcelCsv, exportPrintablePdfReport } from "@/lib/admin/export-and-import";
 import { cn } from "@/lib/utils";
 import type { AdminAnalyticsReportData } from "@/services/admin/queries";
 
@@ -60,28 +51,14 @@ export function AdminAnalyticsClient({ data }: AdminAnalyticsClientProps) {
   const { locale } = useLocale();
   const adminT = getAdminDictionary(locale);
 
-  const [selectedRoleType, setSelectedRoleType] = useState<
-    "student" | "teacher"
-  >("student");
+  const [selectedRoleType, setSelectedRoleType] = useState<"student" | "teacher">("student");
   const [selectedUserId, setSelectedUserId] = useState<string>("");
 
-  const profilesById = useMemo(
-    () => new Map(data.profiles.map((p) => [p.id, p])),
-    [data.profiles],
-  );
-  const coursesById = useMemo(
-    () => new Map(data.courses.map((c) => [c.id, c])),
-    [data.courses],
-  );
-  const examsById = useMemo(
-    () => new Map(data.exams.map((e) => [e.id, e])),
-    [data.exams],
-  );
+  const profilesById = useMemo(() => new Map(data.profiles.map((p) => [p.id, p])), [data.profiles]);
+  const coursesById = useMemo(() => new Map(data.courses.map((c) => [c.id, c])), [data.courses]);
+  const examsById = useMemo(() => new Map(data.exams.map((e) => [e.id, e])), [data.exams]);
   const assignmentMaxPtsMap = useMemo(
-    () =>
-      new Map(
-        data.assignments.map((a) => [a.id, Number(a.max_points ?? 100)]),
-      ),
+    () => new Map(data.assignments.map((a) => [a.id, Number(a.max_points ?? 100)])),
     [data.assignments],
   );
 
@@ -95,8 +72,7 @@ export function AdminAnalyticsClient({ data }: AdminAnalyticsClientProps) {
   );
 
   const effectiveSelectedUserId = useMemo(() => {
-    const pool =
-      selectedRoleType === "student" ? studentsList : teachersList;
+    const pool = selectedRoleType === "student" ? studentsList : teachersList;
     if (selectedUserId && pool.some((u) => u.id === selectedUserId)) {
       return selectedUserId;
     }
@@ -107,26 +83,19 @@ export function AdminAnalyticsClient({ data }: AdminAnalyticsClientProps) {
   const totalResults = data.results.length;
   const passedResults = data.results.filter((r) => r.passed).length;
   const failedResults = totalResults - passedResults;
-  const passRate =
-    totalResults > 0
-      ? Number(((passedResults / totalResults) * 100).toFixed(1))
-      : 0;
+  const passRate = totalResults > 0 ? Number(((passedResults / totalResults) * 100).toFixed(1)) : 0;
   const avgExamScore =
     totalResults > 0
       ? Number(
           (
-            data.results.reduce((acc, r) => acc + Number(r.score_percent), 0) /
-            totalResults
+            data.results.reduce((acc, r) => acc + Number(r.score_percent), 0) / totalResults
           ).toFixed(1),
         )
       : 0;
 
   // 2. Student & Teacher Monthly Growth Chart
   const userGrowthChartData = useMemo(() => {
-    const buckets = new Map<
-      string,
-      { month: string; students: number; teachers: number }
-    >();
+    const buckets = new Map<string, { month: string; students: number; teachers: number }>();
     for (const p of data.profiles) {
       const m = p.created_at.slice(0, 7);
       const curr = buckets.get(m) ?? { month: m, students: 0, teachers: 0 };
@@ -134,9 +103,7 @@ export function AdminAnalyticsClient({ data }: AdminAnalyticsClientProps) {
       if (p.role === "teacher") curr.teachers += 1;
       buckets.set(m, curr);
     }
-    return Array.from(buckets.values()).sort((a, b) =>
-      a.month.localeCompare(b.month),
-    );
+    return Array.from(buckets.values()).sort((a, b) => a.month.localeCompare(b.month));
   }, [data.profiles]);
 
   // 3. Difficult Subjects / Courses Analysis
@@ -176,10 +143,7 @@ export function AdminAnalyticsClient({ data }: AdminAnalyticsClientProps) {
 
   // 4. Course Popularity & Completion Analytics
   const coursePopularityRows = useMemo(() => {
-    const byCourse = new Map<
-      string,
-      { total: number; completed: number; progressSum: number }
-    >();
+    const byCourse = new Map<string, { total: number; completed: number; progressSum: number }>();
 
     for (const enr of data.enrollments) {
       const curr = byCourse.get(enr.course_id) ?? {
@@ -207,10 +171,7 @@ export function AdminAnalyticsClient({ data }: AdminAnalyticsClientProps) {
           category: course.category,
           enrollments: stat.total,
           completed: stat.completed,
-          avgProgress:
-            stat.total > 0
-              ? Number((stat.progressSum / stat.total).toFixed(1))
-              : 0,
+          avgProgress: stat.total > 0 ? Number((stat.progressSum / stat.total).toFixed(1)) : 0,
         };
       })
       .sort((a, b) => b.enrollments - a.enrollments);
@@ -221,17 +182,11 @@ export function AdminAnalyticsClient({ data }: AdminAnalyticsClientProps) {
     return teachersList.map((t) => {
       const authoredCourses = data.courses.filter((c) => c.teacher_id === t.id);
       const authoredIds = new Set(authoredCourses.map((c) => c.id));
-      const studentsEnrolled = data.enrollments.filter((e) =>
-        authoredIds.has(e.course_id),
-      ).length;
+      const studentsEnrolled = data.enrollments.filter((e) => authoredIds.has(e.course_id)).length;
       const reviews = data.teacherReviews.filter((r) => r.teacher_id === t.id);
       const avgRating =
         reviews.length > 0
-          ? Number(
-              (
-                reviews.reduce((acc, r) => acc + r.rating, 0) / reviews.length
-              ).toFixed(2),
-            )
+          ? Number((reviews.reduce((acc, r) => acc + r.rating, 0) / reviews.length).toFixed(2))
           : null;
 
       return {
@@ -248,10 +203,7 @@ export function AdminAnalyticsClient({ data }: AdminAnalyticsClientProps) {
 
   // 6. Enrollment & Assessment Trends
   const monthlyChartData = useMemo(() => {
-    const buckets = new Map<
-      string,
-      { month: string; enrollments: number; exams: number }
-    >();
+    const buckets = new Map<string, { month: string; enrollments: number; exams: number }>();
 
     for (const enr of data.enrollments) {
       const m = enr.enrolled_at.slice(0, 7);
@@ -267,9 +219,7 @@ export function AdminAnalyticsClient({ data }: AdminAnalyticsClientProps) {
       buckets.set(m, curr);
     }
 
-    return Array.from(buckets.values()).sort((a, b) =>
-      a.month.localeCompare(b.month),
-    );
+    return Array.from(buckets.values()).sort((a, b) => a.month.localeCompare(b.month));
   }, [data.enrollments, data.results]);
 
   // 7. Individual Student or Teacher Analytics Drill-Down
@@ -278,12 +228,8 @@ export function AdminAnalyticsClient({ data }: AdminAnalyticsClientProps) {
     const profile = profilesById.get(effectiveSelectedUserId);
     if (!profile) return null;
 
-    const enrs = data.enrollments.filter(
-      (e) => e.student_id === effectiveSelectedUserId,
-    );
-    const quizRes = data.results.filter(
-      (r) => r.student_id === effectiveSelectedUserId,
-    );
+    const enrs = data.enrollments.filter((e) => e.student_id === effectiveSelectedUserId);
+    const quizRes = data.results.filter((r) => r.student_id === effectiveSelectedUserId);
     const asgSubs = data.assignmentSubmissions.filter(
       (s) => s.student_id === effectiveSelectedUserId,
     );
@@ -292,18 +238,16 @@ export function AdminAnalyticsClient({ data }: AdminAnalyticsClientProps) {
     const avgCompletion =
       enrs.length > 0
         ? Number(
-            (
-              enrs.reduce((s, e) => s + Number(e.progress_percent ?? 0), 0) /
-              enrs.length
-            ).toFixed(1),
+            (enrs.reduce((s, e) => s + Number(e.progress_percent ?? 0), 0) / enrs.length).toFixed(
+              1,
+            ),
           )
         : 0;
     const avgQuiz =
       quizRes.length > 0
         ? Number(
             (
-              quizRes.reduce((s, r) => s + Number(r.score_percent ?? 0), 0) /
-              quizRes.length
+              quizRes.reduce((s, r) => s + Number(r.score_percent ?? 0), 0) / quizRes.length
             ).toFixed(1),
           )
         : 0;
@@ -312,10 +256,7 @@ export function AdminAnalyticsClient({ data }: AdminAnalyticsClientProps) {
         ? Number(
             (
               gradedSubs.reduce((sum, sub) => {
-                const maxPts = Math.max(
-                  1,
-                  assignmentMaxPtsMap.get(sub.assignment_id) ?? 100,
-                );
+                const maxPts = Math.max(1, assignmentMaxPtsMap.get(sub.assignment_id) ?? 100);
                 return sum + (Number(sub.grade_points ?? 0) / maxPts) * 100;
               }, 0) / gradedSubs.length
             ).toFixed(1),
@@ -352,41 +293,26 @@ export function AdminAnalyticsClient({ data }: AdminAnalyticsClientProps) {
     const profile = profilesById.get(effectiveSelectedUserId);
     if (!profile) return null;
 
-    const authored = data.courses.filter(
-      (c) => c.teacher_id === effectiveSelectedUserId,
-    );
+    const authored = data.courses.filter((c) => c.teacher_id === effectiveSelectedUserId);
     const authoredIds = new Set(authored.map((c) => c.id));
     const enrs = data.enrollments.filter((e) => authoredIds.has(e.course_id));
-    const tRevs = data.teacherReviews.filter(
-      (r) => r.teacher_id === effectiveSelectedUserId,
-    );
-    const cRevs = data.courseReviews.filter((r) =>
-      authoredIds.has(r.course_id),
-    );
+    const tRevs = data.teacherReviews.filter((r) => r.teacher_id === effectiveSelectedUserId);
+    const cRevs = data.courseReviews.filter((r) => authoredIds.has(r.course_id));
 
     const avgTeacherRating =
       tRevs.length > 0
-        ? Number(
-            (
-              tRevs.reduce((s, r) => s + r.rating, 0) / tRevs.length
-            ).toFixed(2),
-          )
+        ? Number((tRevs.reduce((s, r) => s + r.rating, 0) / tRevs.length).toFixed(2))
         : null;
     const avgCourseRating =
       cRevs.length > 0
-        ? Number(
-            (
-              cRevs.reduce((s, r) => s + r.rating, 0) / cRevs.length
-            ).toFixed(2),
-          )
+        ? Number((cRevs.reduce((s, r) => s + r.rating, 0) / cRevs.length).toFixed(2))
         : null;
     const avgStudentCompletion =
       enrs.length > 0
         ? Number(
-            (
-              enrs.reduce((s, e) => s + Number(e.progress_percent ?? 0), 0) /
-              enrs.length
-            ).toFixed(1),
+            (enrs.reduce((s, e) => s + Number(e.progress_percent ?? 0), 0) / enrs.length).toFixed(
+              1,
+            ),
           )
         : 0;
 
@@ -414,14 +340,7 @@ export function AdminAnalyticsClient({ data }: AdminAnalyticsClientProps) {
   function handleExportExcel() {
     downloadExcelCsv(
       "learnix-executive-analytics.csv",
-      [
-        "Course Code",
-        "Course Title",
-        "Category",
-        "Enrollments",
-        "Completed",
-        "Avg Progress %",
-      ],
+      ["Course Code", "Course Title", "Category", "Enrollments", "Completed", "Avg Progress %"],
       coursePopularityRows.map((r) => [
         r.code,
         r.title,
@@ -464,7 +383,8 @@ export function AdminAnalyticsClient({ data }: AdminAnalyticsClientProps) {
             {adminT.analytics.title}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Platform growth, enrollment trends, course & teacher performance, and individual user analytics.
+            Platform growth, enrollment trends, course & teacher performance, and individual user
+            analytics.
           </p>
         </div>
 
@@ -484,9 +404,7 @@ export function AdminAnalyticsClient({ data }: AdminAnalyticsClientProps) {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardContent className="pt-2">
-            <p className="text-xs text-muted-foreground">
-              {adminT.analytics.passedLabel}
-            </p>
+            <p className="text-xs text-muted-foreground">{adminT.analytics.passedLabel}</p>
             <p className="mt-1 text-2xl font-bold text-emerald-600 dark:text-emerald-400">
               {passedResults} ({passRate}%)
             </p>
@@ -494,32 +412,20 @@ export function AdminAnalyticsClient({ data }: AdminAnalyticsClientProps) {
         </Card>
         <Card>
           <CardContent className="pt-2">
-            <p className="text-xs text-muted-foreground">
-              {adminT.analytics.failedLabel}
-            </p>
-            <p className="mt-1 text-2xl font-bold text-destructive">
-              {failedResults}
-            </p>
+            <p className="text-xs text-muted-foreground">{adminT.analytics.failedLabel}</p>
+            <p className="mt-1 text-2xl font-bold text-destructive">{failedResults}</p>
           </CardContent>
         </Card>
         <Card variant="premium">
           <CardContent className="pt-2">
-            <p className="text-xs text-muted-foreground">
-              {adminT.analytics.avgScoreLabel}
-            </p>
-            <p className="mt-1 text-2xl font-bold text-foreground">
-              {avgExamScore}%
-            </p>
+            <p className="text-xs text-muted-foreground">{adminT.analytics.avgScoreLabel}</p>
+            <p className="mt-1 text-2xl font-bold text-foreground">{avgExamScore}%</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-2">
-            <p className="text-xs text-muted-foreground">
-              {adminT.analytics.enrollmentsLabel}
-            </p>
-            <p className="mt-1 text-2xl font-bold text-foreground">
-              {data.enrollments.length}
-            </p>
+            <p className="text-xs text-muted-foreground">{adminT.analytics.enrollmentsLabel}</p>
+            <p className="mt-1 text-2xl font-bold text-foreground">{data.enrollments.length}</p>
           </CardContent>
         </Card>
       </div>
@@ -555,10 +461,7 @@ export function AdminAnalyticsClient({ data }: AdminAnalyticsClientProps) {
               value={effectiveSelectedUserId}
               onChange={(e) => setSelectedUserId(e.target.value)}
             >
-              {(selectedRoleType === "student"
-                ? studentsList
-                : teachersList
-              ).map((u) => (
+              {(selectedRoleType === "student" ? studentsList : teachersList).map((u) => (
                 <option key={u.id} value={u.id}>
                   {u.full_name || u.email} ({u.email})
                 </option>
@@ -610,9 +513,7 @@ export function AdminAnalyticsClient({ data }: AdminAnalyticsClientProps) {
                       key={i}
                       className="flex items-center justify-between rounded-lg border border-border/70 p-2.5"
                     >
-                      <span className="truncate font-medium text-foreground">
-                        {ec.courseTitle}
-                      </span>
+                      <span className="truncate font-medium text-foreground">{ec.courseTitle}</span>
                       <Badge variant="gold">{ec.progress}%</Badge>
                     </div>
                   ))}
@@ -624,8 +525,8 @@ export function AdminAnalyticsClient({ data }: AdminAnalyticsClientProps) {
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
                 <div className="rounded-xl border border-border p-3 text-center">
                   <p className="text-lg font-bold text-foreground">
-                    {individualTeacherReport.coursesCount} (
-                    {individualTeacherReport.publishedCount} pub)
+                    {individualTeacherReport.coursesCount} ({individualTeacherReport.publishedCount}{" "}
+                    pub)
                   </p>
                   <p className="text-muted-foreground">Authored Courses</p>
                 </div>
@@ -656,9 +557,7 @@ export function AdminAnalyticsClient({ data }: AdminAnalyticsClientProps) {
               </div>
             </div>
           ) : (
-            <p className="text-muted-foreground">
-              No accounts available in the selected role.
-            </p>
+            <p className="text-muted-foreground">No accounts available in the selected role.</p>
           )}
         </CardContent>
       </Card>
@@ -667,12 +566,8 @@ export function AdminAnalyticsClient({ data }: AdminAnalyticsClientProps) {
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">
-              Student & Teacher Growth by Month
-            </CardTitle>
-            <CardDescription>
-              New student and instructor registrations over time.
-            </CardDescription>
+            <CardTitle className="text-base">Student & Teacher Growth by Month</CardTitle>
+            <CardDescription>New student and instructor registrations over time.</CardDescription>
           </CardHeader>
           <CardContent>
             {userGrowthChartData.length === 0 ? (
@@ -683,17 +578,9 @@ export function AdminAnalyticsClient({ data }: AdminAnalyticsClientProps) {
               />
             ) : (
               <div className="h-64 w-full">
-                <ResponsiveContainer
-                  width="100%"
-                  height="100%"
-                  minWidth={0}
-                  minHeight={240}
-                >
+                <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={240}>
                   <AreaChart data={userGrowthChartData}>
-                    <CartesianGrid
-                      strokeDasharray="3 3"
-                      stroke="rgba(115,115,115,0.2)"
-                    />
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(115,115,115,0.2)" />
                     <XAxis dataKey="month" fontSize={12} />
                     <YAxis fontSize={12} allowDecimals={false} />
                     <RechartsTooltip />
@@ -720,12 +607,8 @@ export function AdminAnalyticsClient({ data }: AdminAnalyticsClientProps) {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">
-              Enrollment & Graded Quiz Trends
-            </CardTitle>
-            <CardDescription>
-              Monthly course enrollments and graded assessments.
-            </CardDescription>
+            <CardTitle className="text-base">Enrollment & Graded Quiz Trends</CardTitle>
+            <CardDescription>Monthly course enrollments and graded assessments.</CardDescription>
           </CardHeader>
           <CardContent>
             {monthlyChartData.length === 0 ? (
@@ -736,17 +619,9 @@ export function AdminAnalyticsClient({ data }: AdminAnalyticsClientProps) {
               />
             ) : (
               <div className="h-64 w-full">
-                <ResponsiveContainer
-                  width="100%"
-                  height="100%"
-                  minWidth={0}
-                  minHeight={240}
-                >
+                <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={240}>
                   <BarChart data={monthlyChartData}>
-                    <CartesianGrid
-                      strokeDasharray="3 3"
-                      stroke="rgba(115,115,115,0.2)"
-                    />
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(115,115,115,0.2)" />
                     <XAxis dataKey="month" fontSize={12} />
                     <YAxis fontSize={12} allowDecimals={false} />
                     <RechartsTooltip />
@@ -774,10 +649,7 @@ export function AdminAnalyticsClient({ data }: AdminAnalyticsClientProps) {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
-            <TrendingDown
-              className="size-4 text-emerald-500"
-              aria-hidden="true"
-            />
+            <TrendingDown className="size-4 text-emerald-500" aria-hidden="true" />
             <span>{adminT.analytics.difficultSubjectsTitle}</span>
           </CardTitle>
         </CardHeader>
@@ -801,9 +673,7 @@ export function AdminAnalyticsClient({ data }: AdminAnalyticsClientProps) {
                 {subjectDifficultyRows.map((row) => (
                   <TableRow key={row.courseId}>
                     <TableCell>
-                      <div className="font-medium text-foreground">
-                        {row.courseTitle}
-                      </div>
+                      <div className="font-medium text-foreground">{row.courseTitle}</div>
                       <div className="font-mono text-xs text-muted-foreground">
                         {row.courseCode}
                       </div>
@@ -812,9 +682,7 @@ export function AdminAnalyticsClient({ data }: AdminAnalyticsClientProps) {
                       {row.avgScore}%
                     </TableCell>
                     <TableCell>
-                      <Badge
-                        variant={row.failRate > 40 ? "destructive" : "warning"}
-                      >
+                      <Badge variant={row.failRate > 40 ? "destructive" : "warning"}>
                         {row.failRate}%
                       </Badge>
                     </TableCell>
@@ -829,9 +697,7 @@ export function AdminAnalyticsClient({ data }: AdminAnalyticsClientProps) {
       {/* Course Popularity Table */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">
-            {adminT.analytics.coursePopularityTitle}
-          </CardTitle>
+          <CardTitle className="text-base">{adminT.analytics.coursePopularityTitle}</CardTitle>
         </CardHeader>
         <CardContent>
           {coursePopularityRows.length === 0 ? (
@@ -856,17 +722,11 @@ export function AdminAnalyticsClient({ data }: AdminAnalyticsClientProps) {
                   <TableRow key={row.courseId}>
                     <TableCell className="font-medium text-foreground">
                       {row.title}{" "}
-                      <span className="font-mono text-xs text-muted-foreground">
-                        ({row.code})
-                      </span>
+                      <span className="font-mono text-xs text-muted-foreground">({row.code})</span>
                     </TableCell>
                     <TableCell>{row.category}</TableCell>
-                    <TableCell className="font-mono text-xs">
-                      {row.enrollments}
-                    </TableCell>
-                    <TableCell className="font-mono text-xs">
-                      {row.completed}
-                    </TableCell>
+                    <TableCell className="font-mono text-xs">{row.enrollments}</TableCell>
+                    <TableCell className="font-mono text-xs">{row.completed}</TableCell>
                     <TableCell>
                       <Badge variant="gold-subtle">{row.avgProgress}%</Badge>
                     </TableCell>
@@ -881,9 +741,7 @@ export function AdminAnalyticsClient({ data }: AdminAnalyticsClientProps) {
       {/* Teacher Performance Table */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">
-            {adminT.analytics.teacherPerformanceTitle}
-          </CardTitle>
+          <CardTitle className="text-base">{adminT.analytics.teacherPerformanceTitle}</CardTitle>
           <CardDescription>
             Live instructor course authorship, student reach, and verified student reviews.
           </CardDescription>
@@ -909,23 +767,13 @@ export function AdminAnalyticsClient({ data }: AdminAnalyticsClientProps) {
                 {teacherPerformanceRows.map((row) => (
                   <TableRow key={row.teacherId}>
                     <TableCell>
-                      <div className="font-medium text-foreground">
-                        {row.name}
-                      </div>
-                      <div className="font-mono text-xs text-muted-foreground">
-                        {row.email}
-                      </div>
+                      <div className="font-medium text-foreground">{row.name}</div>
+                      <div className="font-mono text-xs text-muted-foreground">{row.email}</div>
                     </TableCell>
+                    <TableCell className="font-mono text-xs">{row.coursesCount}</TableCell>
+                    <TableCell className="font-mono text-xs">{row.studentsEnrolled}</TableCell>
                     <TableCell className="font-mono text-xs">
-                      {row.coursesCount}
-                    </TableCell>
-                    <TableCell className="font-mono text-xs">
-                      {row.studentsEnrolled}
-                    </TableCell>
-                    <TableCell className="font-mono text-xs">
-                      {row.avgRating !== null
-                        ? `${row.avgRating} / 5 (${row.reviewsCount})`
-                        : "—"}
+                      {row.avgRating !== null ? `${row.avgRating} / 5 (${row.reviewsCount})` : "—"}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -938,9 +786,7 @@ export function AdminAnalyticsClient({ data }: AdminAnalyticsClientProps) {
       {/* Student Performance Results Table */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">
-            {adminT.analytics.studentPerformanceTitle}
-          </CardTitle>
+          <CardTitle className="text-base">{adminT.analytics.studentPerformanceTitle}</CardTitle>
         </CardHeader>
         <CardContent>
           {data.results.length === 0 ? (
@@ -967,22 +813,15 @@ export function AdminAnalyticsClient({ data }: AdminAnalyticsClientProps) {
                   return (
                     <TableRow key={res.id}>
                       <TableCell className="font-medium">
-                        {st?.full_name ||
-                          st?.email ||
-                          res.student_id.slice(0, 8)}
+                        {st?.full_name || st?.email || res.student_id.slice(0, 8)}
                       </TableCell>
                       <TableCell>{ex?.title ?? "Quiz"}</TableCell>
                       <TableCell className="font-mono text-xs font-semibold">
-                        {res.score_percent}% ({res.earned_points}/
-                        {res.total_points})
+                        {res.score_percent}% ({res.earned_points}/{res.total_points})
                       </TableCell>
                       <TableCell>
-                        <Badge
-                          variant={res.passed ? "success" : "destructive"}
-                        >
-                          {res.passed
-                            ? adminT.analytics.passedLabel
-                            : adminT.analytics.failedLabel}
+                        <Badge variant={res.passed ? "success" : "destructive"}>
+                          {res.passed ? adminT.analytics.passedLabel : adminT.analytics.failedLabel}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-end font-mono text-xs text-muted-foreground">

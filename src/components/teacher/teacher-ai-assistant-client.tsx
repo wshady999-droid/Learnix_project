@@ -54,10 +54,7 @@ import { aiDeleteConversationAction } from "@/services/ai/actions";
 import type { AiCitation } from "@/services/ai/engine";
 import type { AiWorkspaceHistoryData } from "@/services/ai/queries";
 import { teacherSaveQuestionAction } from "@/services/teacher/actions";
-import type {
-  TeacherCoursesData,
-  TeacherGradingData,
-} from "@/services/teacher/queries";
+import type { TeacherCoursesData, TeacherGradingData } from "@/services/teacher/queries";
 
 interface TeacherAiAssistantClientProps {
   coursesData: TeacherCoursesData;
@@ -220,10 +217,8 @@ function FormattedMarkdownContent({ content }: { content: string }) {
         if (segment.startsWith("```") && segment.endsWith("```")) {
           const rawCode = segment.slice(3, -3);
           const firstNewline = rawCode.indexOf("\n");
-          const lang =
-            firstNewline !== -1 ? rawCode.slice(0, firstNewline).trim() : "";
-          const codeBody =
-            firstNewline !== -1 ? rawCode.slice(firstNewline + 1) : rawCode;
+          const lang = firstNewline !== -1 ? rawCode.slice(0, firstNewline).trim() : "";
+          const codeBody = firstNewline !== -1 ? rawCode.slice(firstNewline + 1) : rawCode;
 
           return (
             <div
@@ -368,14 +363,12 @@ export function TeacherAiAssistantClient({
     coursesData.courses[0]?.id ?? "",
   );
   const [selectedLessonId, setSelectedLessonId] = useState<string>("all");
-  const [targetExamId, setTargetExamId] = useState<string>(
-    gradingData.exams[0]?.id ?? "",
-  );
+  const [targetExamId, setTargetExamId] = useState<string>(gradingData.exams[0]?.id ?? "");
   const [mode, setMode] = useState<TeacherAiMode>("performance_analyzer");
   const [questionCount, setQuestionCount] = useState("5");
-  const [difficultyMix, setDifficultyMix] = useState<
-    "balanced" | "foundational" | "advanced"
-  >("balanced");
+  const [difficultyMix, setDifficultyMix] = useState<"balanced" | "foundational" | "advanced">(
+    "balanced",
+  );
 
   const [selectedMaterialIds, setSelectedMaterialIds] = useState<string[]>([]);
 
@@ -393,9 +386,7 @@ export function TeacherAiAssistantClient({
     detail?: string;
   } | null>(null);
 
-  const [activeConversationId, setActiveConversationId] = useState<
-    string | null
-  >(null);
+  const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [localTurns, setLocalTurns] = useState<ChatTurn[]>([]);
 
   // Voice recording state for Teacher AI Assistant
@@ -407,9 +398,7 @@ export function TeacherAiAssistantClient({
   const speechRecognitionRef = useRef<{ stop: () => void } | null>(null);
   const recordedChunksRef = useRef<Blob[]>([]);
   const recordingStartMsRef = useRef<number>(0);
-  const recordingIntervalRef = useRef<ReturnType<typeof setInterval> | null>(
-    null,
-  );
+  const recordingIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
     return () => {
@@ -430,8 +419,7 @@ export function TeacherAiAssistantClient({
   }, []);
 
   const courseLessons = useMemo(
-    () =>
-      coursesData.lessons.filter((l) => l.course_id === selectedCourseId),
+    () => coursesData.lessons.filter((l) => l.course_id === selectedCourseId),
     [coursesData.lessons, selectedCourseId],
   );
   const courseExams = useMemo(
@@ -439,8 +427,7 @@ export function TeacherAiAssistantClient({
     [gradingData.exams, selectedCourseId],
   );
   const courseDocs = useMemo(
-    () =>
-      history.indexedDocuments.filter((d) => d.courseId === selectedCourseId),
+    () => history.indexedDocuments.filter((d) => d.courseId === selectedCourseId),
     [history.indexedDocuments, selectedCourseId],
   );
 
@@ -471,13 +458,9 @@ export function TeacherAiAssistantClient({
       .filter((m) => m.conversation_id === convId)
       .map((m) => ({
         id: m.id,
-        sender: (m.sender === "user" ? "user" : "assistant") as
-          | "user"
-          | "assistant",
+        sender: (m.sender === "user" ? "user" : "assistant") as "user" | "assistant",
         content: m.content,
-        citations: Array.isArray(m.citations)
-          ? (m.citations as unknown as AiCitation[])
-          : [],
+        citations: Array.isArray(m.citations) ? (m.citations as unknown as AiCitation[]) : [],
       }));
     setLocalTurns(msgs);
     setHistoryOpen(false);
@@ -492,10 +475,7 @@ export function TeacherAiAssistantClient({
     setSelectedMaterialIds([]);
   }
 
-  async function handleDeleteConversation(
-    e: React.MouseEvent,
-    convId: string,
-  ) {
+  async function handleDeleteConversation(e: React.MouseEvent, convId: string) {
     e.stopPropagation();
     if (!window.confirm("Are you sure you want to delete this conversation?")) {
       return;
@@ -562,10 +542,7 @@ export function TeacherAiAssistantClient({
       toast.error("Select a course first.");
       return;
     }
-    if (
-      typeof navigator === "undefined" ||
-      !navigator.mediaDevices?.getUserMedia
-    ) {
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
       toast.error("Voice recording is not supported in this browser.");
       return;
     }
@@ -576,8 +553,7 @@ export function TeacherAiAssistantClient({
         typeof MediaRecorder !== "undefined" &&
         MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
           ? "audio/webm;codecs=opus"
-          : typeof MediaRecorder !== "undefined" &&
-              MediaRecorder.isTypeSupported("audio/webm")
+          : typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported("audio/webm")
             ? "audio/webm"
             : "";
 
@@ -602,10 +578,7 @@ export function TeacherAiAssistantClient({
       recorder.start(250);
       recordingIntervalRef.current = setInterval(() => {
         setRecordingSeconds(
-          Math.max(
-            0,
-            Math.floor((getEpochMs() - recordingStartMsRef.current) / 1000),
-          ),
+          Math.max(0, Math.floor((getEpochMs() - recordingStartMsRef.current) / 1000)),
         );
       }, 500);
 
@@ -614,14 +587,16 @@ export function TeacherAiAssistantClient({
         SpeechRecognition?: new () => {
           continuous: boolean;
           interimResults: boolean;
-          onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+          onresult:
+            ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
           start: () => void;
           stop: () => void;
         };
         webkitSpeechRecognition?: new () => {
           continuous: boolean;
           interimResults: boolean;
-          onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+          onresult:
+            ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
           start: () => void;
           stop: () => void;
         };
@@ -647,9 +622,7 @@ export function TeacherAiAssistantClient({
         }
       }
     } catch {
-      toast.error(
-        "Microphone access denied. Allow microphone permissions to send voice messages.",
-      );
+      toast.error("Microphone access denied. Allow microphone permissions to send voice messages.");
     }
   }
 
@@ -676,10 +649,7 @@ export function TeacherAiAssistantClient({
   }
 
   function cancelVoiceRecording() {
-    if (
-      mediaRecorderRef.current &&
-      mediaRecorderRef.current.state !== "inactive"
-    ) {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
       mediaRecorderRef.current.onstop = null;
       mediaRecorderRef.current.stop();
     }
@@ -732,21 +702,13 @@ export function TeacherAiAssistantClient({
 
     const localAudioUrl = URL.createObjectURL(audioBlob);
     const baseMime = (audioBlob.type || "audio/webm").split(";")[0] || "audio/webm";
-    const ext = baseMime.includes("ogg")
-      ? "ogg"
-      : baseMime.includes("mp4")
-        ? "m4a"
-        : "webm";
+    const ext = baseMime.includes("ogg") ? "ogg" : baseMime.includes("mp4") ? "m4a" : "webm";
 
-    const combinedText = [promptInput.trim(), capturedTranscript]
-      .filter(Boolean)
-      .join(" ")
-      .trim();
+    const combinedText = [promptInput.trim(), capturedTranscript].filter(Boolean).join(" ").trim();
 
     await handleGenerate({
       prompt:
-        combinedText ||
-        "Please listen to my voice message and respond to my teaching request.",
+        combinedText || "Please listen to my voice message and respond to my teaching request.",
       voiceUrl: localAudioUrl,
       voiceDurationSeconds: elapsedSeconds,
       audioAttachment: {
@@ -757,10 +719,7 @@ export function TeacherAiAssistantClient({
     });
   }
 
-  async function consumeNdjsonStream(
-    res: Response,
-    optimisticId: string,
-  ): Promise<void> {
+  async function consumeNdjsonStream(res: Response, optimisticId: string): Promise<void> {
     const reader = res.body?.getReader();
     if (!reader) {
       throw new Error("Streaming not supported by browser.");
@@ -887,8 +846,7 @@ export function TeacherAiAssistantClient({
       effectiveMode === "lesson_questions";
 
     if (needsFiles && effectiveMaterialIds.length === 0) {
-      const msg =
-        "Please select at least one course file or lesson before generating questions.";
+      const msg = "Please select at least one course file or lesson before generating questions.";
       setErrorBanner(msg);
       toast.error(msg);
       return;
@@ -896,8 +854,7 @@ export function TeacherAiAssistantClient({
 
     const optimisticUserContent = override?.audioAttachment
       ? override.prompt &&
-        override.prompt !==
-          "Please listen to my voice message and respond to my teaching request."
+        override.prompt !== "Please listen to my voice message and respond to my teaching request."
         ? `🎤 Voice message: "${override.prompt}"`
         : "🎤 Voice message"
       : prompt;
@@ -973,7 +930,7 @@ export function TeacherAiAssistantClient({
         error?: string;
         errorCode?: string;
       } | null = null;
-      
+
       try {
         json = responseText ? JSON.parse(responseText) : null;
       } catch (e) {
@@ -981,7 +938,9 @@ export function TeacherAiAssistantClient({
       }
 
       if (!res.ok || !json || !json.ok || !json.data) {
-        const msg = json?.error ?? "AI generation failed. The server might have timed out or returned an empty response.";
+        const msg =
+          json?.error ??
+          "AI generation failed. The server might have timed out or returned an empty response.";
         setErrorBanner(msg);
         toast.error(msg);
         setLocalTurns((prev) => prev.filter((t) => t.id !== optimisticId));
@@ -1024,9 +983,7 @@ export function TeacherAiAssistantClient({
   ) {
     const resolvedExamId = targetExamId || courseExams[0]?.id;
     if (!resolvedExamId) {
-      toast.error(
-        "Create a quiz for this course first before importing approved AI questions.",
-      );
+      toast.error("Create a quiz for this course first before importing approved AI questions.");
       return;
     }
 
@@ -1080,31 +1037,21 @@ export function TeacherAiAssistantClient({
               </Badge>
             </div>
             <p className="truncate text-xs text-muted-foreground">
-              Structured intelligence workbench for exam generation, PDF
-              synthesis, and performance diagnostics.
+              Structured intelligence workbench for exam generation, PDF synthesis, and performance
+              diagnostics.
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="gold"
-            size="sm"
-            onClick={startNewConversation}
-          >
+          <Button type="button" variant="gold" size="sm" onClick={startNewConversation}>
             <MessageSquarePlus className="size-3.5" />
             <span>New Session</span>
           </Button>
 
           <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
             <SheetTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className={DARK_GLASS_PILL}
-              >
+              <Button type="button" variant="outline" size="sm" className={DARK_GLASS_PILL}>
                 <History className="size-3.5 text-emerald-400" />
                 <span className="hidden sm:inline">History</span>
                 {history.conversations.length > 0 && (
@@ -1167,17 +1114,14 @@ export function TeacherAiAssistantClient({
                         )}
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <p
-                            className="truncate font-medium text-foreground pe-6"
-                            dir="auto"
-                          >
+                          <p className="truncate pe-6 font-medium text-foreground" dir="auto">
                             {conv.title}
                           </p>
                           <button
                             type="button"
                             disabled={deletingId === conv.id}
                             onClick={(e) => handleDeleteConversation(e, conv.id)}
-                            className="absolute end-2 top-2 rounded-md p-1.5 text-muted-foreground opacity-0 transition-all hover:bg-destructive/15 hover:text-destructive group-hover:opacity-100 disabled:opacity-50"
+                            className="absolute end-2 top-2 rounded-md p-1.5 text-muted-foreground opacity-0 transition-all group-hover:opacity-100 hover:bg-destructive/15 hover:text-destructive disabled:opacity-50"
                             title="Delete Conversation"
                           >
                             {deletingId === conv.id ? (
@@ -1213,8 +1157,8 @@ export function TeacherAiAssistantClient({
                 How can I assist your teaching today?
               </h2>
               <p className="mt-2 max-w-lg text-sm text-muted-foreground">
-                Generate quizzes, analyze student performance, or detect
-                difficult topics based on your course data.
+                Generate quizzes, analyze student performance, or detect difficult topics based on
+                your course data.
               </p>
 
               <div className="mt-8 grid w-full max-w-3xl gap-3 sm:grid-cols-2">
@@ -1240,9 +1184,7 @@ export function TeacherAiAssistantClient({
                         <Icon className="size-4" aria-hidden="true" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-semibold text-foreground">
-                          {card.label}
-                        </p>
+                        <p className="text-sm font-semibold text-foreground">{card.label}</p>
                         <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
                           {card.prompt}
                         </p>
@@ -1259,10 +1201,7 @@ export function TeacherAiAssistantClient({
                 return (
                   <div
                     key={turn.id}
-                    className={cn(
-                      "flex gap-3.5",
-                      isUser ? "justify-end" : "justify-start",
-                    )}
+                    className={cn("flex gap-3.5", isUser ? "justify-end" : "justify-start")}
                   >
                     {!isUser && (
                       <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl border border-emerald-400/35 bg-emerald-500/15 text-emerald-400">
@@ -1280,10 +1219,7 @@ export function TeacherAiAssistantClient({
                     >
                       {isUser ? (
                         <div className="space-y-2">
-                          <p
-                            className="whitespace-pre-wrap text-sm leading-relaxed"
-                            dir="auto"
-                          >
+                          <p className="text-sm leading-relaxed whitespace-pre-wrap" dir="auto">
                             {turn.content}
                           </p>
                           {turn.voiceUrl && (
@@ -1291,7 +1227,7 @@ export function TeacherAiAssistantClient({
                               controls
                               preload="metadata"
                               src={turn.voiceUrl}
-                              className="h-9 w-full min-w-[200px] max-w-[280px]"
+                              className="h-9 w-full max-w-[280px] min-w-[200px]"
                             />
                           )}
                         </div>
@@ -1319,150 +1255,124 @@ export function TeacherAiAssistantClient({
                             </div>
                           )}
 
-                          {turn.draftQuestions &&
-                            turn.draftQuestions.length > 0 && (
-                              <div className="space-y-3 border-t border-border pt-4">
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <p className="text-sm font-semibold text-foreground">
-                                    Review & Approve Questions (
-                                    {turn.draftQuestions.length})
-                                  </p>
-                                  {courseExams.length > 0 && (
-                                    <select
-                                      className={cn(
-                                        "h-8 rounded-lg border border-border bg-popover px-2 text-xs text-foreground",
-                                      )}
-                                      value={
-                                        targetExamId || courseExams[0]?.id || ""
-                                      }
-                                      onChange={(e) =>
-                                        setTargetExamId(e.target.value)
-                                      }
-                                    >
-                                      {courseExams.map((ex) => (
-                                        <option key={ex.id} value={ex.id}>
-                                          Target Quiz: {ex.title}
-                                        </option>
-                                      ))}
-                                    </select>
-                                  )}
-                                </div>
+                          {turn.draftQuestions && turn.draftQuestions.length > 0 && (
+                            <div className="space-y-3 border-t border-border pt-4">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <p className="text-sm font-semibold text-foreground">
+                                  Review & Approve Questions ({turn.draftQuestions.length})
+                                </p>
+                                {courseExams.length > 0 && (
+                                  <select
+                                    className={cn(
+                                      "h-8 rounded-lg border border-border bg-popover px-2 text-xs text-foreground",
+                                    )}
+                                    value={targetExamId || courseExams[0]?.id || ""}
+                                    onChange={(e) => setTargetExamId(e.target.value)}
+                                  >
+                                    {courseExams.map((ex) => (
+                                      <option key={ex.id} value={ex.id}>
+                                        Target Quiz: {ex.title}
+                                      </option>
+                                    ))}
+                                  </select>
+                                )}
+                              </div>
 
-                                <div className="space-y-3">
-                                  {turn.draftQuestions.map((dq, idx) => {
-                                    const imported =
-                                      approvedIndices.includes(idx);
-                                    return (
-                                      <div
-                                        key={idx}
-                                        className="space-y-2 rounded-xl border border-border bg-card p-3"
-                                      >
-                                        <div className="flex flex-wrap items-center justify-between gap-2">
-                                          <div className="flex items-center gap-1.5">
+                              <div className="space-y-3">
+                                {turn.draftQuestions.map((dq, idx) => {
+                                  const imported = approvedIndices.includes(idx);
+                                  return (
+                                    <div
+                                      key={idx}
+                                      className="space-y-2 rounded-xl border border-border bg-card p-3"
+                                    >
+                                      <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <div className="flex items-center gap-1.5">
+                                          <Badge
+                                            variant="outline"
+                                            className="border-border bg-white/5 uppercase"
+                                          >
+                                            {dq.questionType.replace("_", " ")}
+                                          </Badge>
+                                          <Badge variant="gold" className="uppercase">
+                                            {dq.difficulty}
+                                          </Badge>
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                          <span className="text-xs text-muted-foreground">
+                                            {dq.points} pt
+                                          </span>
+                                          {imported ? (
                                             <Badge
                                               variant="outline"
-                                              className="border-border bg-white/5 uppercase"
+                                              className="border-emerald-400/30 bg-emerald-500/10 text-[10px] text-emerald-300"
                                             >
-                                              {dq.questionType.replace(
-                                                "_",
-                                                " ",
-                                              )}
+                                              <CheckCircle2 className="mr-1 size-2.5" />
+                                              Imported
                                             </Badge>
-                                            <Badge
+                                          ) : (
+                                            <Button
+                                              type="button"
                                               variant="gold"
-                                              className="uppercase"
+                                              size="sm"
+                                              onClick={() =>
+                                                handleApproveAndImportQuestion(dq, idx, turn.id)
+                                              }
                                             >
-                                              {dq.difficulty}
-                                            </Badge>
-                                          </div>
-                                          <div className="flex items-center gap-2">
-                                            <span className="text-xs text-muted-foreground">
-                                              {dq.points} pt
-                                            </span>
-                                            {imported ? (
-                                              <Badge
-                                                variant="outline"
-                                                className="border-emerald-400/30 bg-emerald-500/10 text-[10px] text-emerald-300"
-                                              >
-                                                <CheckCircle2 className="mr-1 size-2.5" />
-                                                Imported
-                                              </Badge>
-                                            ) : (
-                                              <Button
-                                                type="button"
-                                                variant="gold"
-                                                size="sm"
-                                                onClick={() =>
-                                                  handleApproveAndImportQuestion(
-                                                    dq,
-                                                    idx,
-                                                    turn.id,
-                                                  )
-                                                }
-                                              >
-                                                <Plus className="size-3" />
-                                                Approve & Import
-                                              </Button>
-                                            )}
-                                          </div>
-                                        </div>
-                                        <p className="text-sm font-medium text-foreground">
-                                          {sanitizeQuizQuestionPrompt(
-                                            dq.prompt,
-                                            {
-                                              courseCode:
-                                                selectedCourse?.code ?? null,
-                                              courseTitle:
-                                                selectedCourse?.title ?? null,
-                                            },
+                                              <Plus className="size-3" />
+                                              Approve & Import
+                                            </Button>
                                           )}
-                                        </p>
-                                        {dq.options.length > 0 && (
-                                          <ul className="space-y-1 ps-4 text-xs">
-                                            {dq.options.map((o, oi) => (
-                                              <li
-                                                key={oi}
-                                                className={cn(
-                                                  "flex items-start gap-1.5",
-                                                  o.isCorrect
-                                                    ? "font-medium text-emerald-300"
-                                                    : "text-muted-foreground",
-                                                )}
-                                              >
-                                                <span className="font-mono">
-                                                  {getOptionLetter(oi)}.
-                                                </span>
-                                                <span>
-                                                  {sanitizeQuizOptionText(
-                                                    o.optionText,
-                                                  )}
-                                                </span>
-                                              </li>
-                                            ))}
-                                          </ul>
-                                        )}
-                                        {dq.explanation && (
-                                          <p className="rounded-md bg-white/5 px-2 py-1.5 text-xs text-muted-foreground">
-                                            <span className="font-semibold text-foreground">
-                                              Explanation:
-                                            </span>{" "}
-                                            {dq.explanation}
-                                          </p>
-                                        )}
-                                        {dq.sourceReference && (
-                                          <p className="text-[10px] text-muted-foreground">
-                                            Source: {dq.sourceReference}
-                                            {dq.sourceMaterialName
-                                              ? ` (${dq.sourceMaterialName})`
-                                              : ""}
-                                          </p>
-                                        )}
+                                        </div>
                                       </div>
-                                    );
-                                  })}
-                                </div>
+                                      <p className="text-sm font-medium text-foreground">
+                                        {sanitizeQuizQuestionPrompt(dq.prompt, {
+                                          courseCode: selectedCourse?.code ?? null,
+                                          courseTitle: selectedCourse?.title ?? null,
+                                        })}
+                                      </p>
+                                      {dq.options.length > 0 && (
+                                        <ul className="space-y-1 ps-4 text-xs">
+                                          {dq.options.map((o, oi) => (
+                                            <li
+                                              key={oi}
+                                              className={cn(
+                                                "flex items-start gap-1.5",
+                                                o.isCorrect
+                                                  ? "font-medium text-emerald-300"
+                                                  : "text-muted-foreground",
+                                              )}
+                                            >
+                                              <span className="font-mono">
+                                                {getOptionLetter(oi)}.
+                                              </span>
+                                              <span>{sanitizeQuizOptionText(o.optionText)}</span>
+                                            </li>
+                                          ))}
+                                        </ul>
+                                      )}
+                                      {dq.explanation && (
+                                        <p className="rounded-md bg-white/5 px-2 py-1.5 text-xs text-muted-foreground">
+                                          <span className="font-semibold text-foreground">
+                                            Explanation:
+                                          </span>{" "}
+                                          {dq.explanation}
+                                        </p>
+                                      )}
+                                      {dq.sourceReference && (
+                                        <p className="text-[10px] text-muted-foreground">
+                                          Source: {dq.sourceReference}
+                                          {dq.sourceMaterialName
+                                            ? ` (${dq.sourceMaterialName})`
+                                            : ""}
+                                        </p>
+                                      )}
+                                    </div>
+                                  );
+                                })}
                               </div>
-                            )}
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
@@ -1471,18 +1381,14 @@ export function TeacherAiAssistantClient({
               })}
 
               {loading && currentStage && (
-                <div className="flex gap-3.5 justify-start">
+                <div className="flex justify-start gap-3.5">
                   <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl border border-emerald-400/35 bg-emerald-500/15 text-emerald-400">
                     <Loader2 className="size-4 animate-spin" />
                   </div>
                   <div className="max-w-[85%] space-y-1.5 rounded-2xl border border-border bg-card px-4 py-3.5 shadow-2xs backdrop-blur-md">
-                    <p className="text-sm font-semibold text-foreground">
-                      {currentStage.label}
-                    </p>
+                    <p className="text-sm font-semibold text-foreground">{currentStage.label}</p>
                     {currentStage.detail && (
-                      <p className="text-xs text-muted-foreground">
-                        {currentStage.detail}
-                      </p>
+                      <p className="text-xs text-muted-foreground">{currentStage.detail}</p>
                     )}
                   </div>
                 </div>
@@ -1504,9 +1410,7 @@ export function TeacherAiAssistantClient({
 
           {/* اختيار الملفات */}
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-medium text-muted-foreground">
-              Files:
-            </span>
+            <span className="text-[11px] font-medium text-muted-foreground">Files:</span>
             {courseLessons.map((les) => {
               const active = selectedMaterialIds.includes(les.id);
               return (
@@ -1515,39 +1419,46 @@ export function TeacherAiAssistantClient({
                   type="button"
                   onClick={() => toggleMaterial(les.id)}
                   className={cn(
-                    "rounded-lg border px-2.5 py-0.5 text-[11px] transition-colors break-words whitespace-normal max-w-[200px]",
+                    "max-w-[200px] rounded-lg border px-2.5 py-0.5 text-[11px] break-words whitespace-normal transition-colors",
                     active
                       ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-300"
                       : "border-border bg-card text-muted-foreground hover:border-emerald-400/35 hover:text-foreground",
                   )}
                 >
                   <BookOpen className="mr-1 inline size-2.5 shrink-0" />
-                  <span className="truncate block max-w-[160px]">{les.title}</span>
+                  <span className="block max-w-[160px] truncate">{les.title}</span>
                 </button>
               );
             })}
-            {courseDocs.map((doc: { sourceTitle: string; sourceType: string; courseId: string; chunksCount: number }) => {
-              // ✅ التعديل هنا: حماية الكود للتعامل مع أي شكل للبيانات
-              const docName = doc.sourceTitle || "Document";
-              const key = `ingest:${selectedCourseId}:${docName}`;
-              const active = selectedMaterialIds.includes(key);
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => toggleMaterial(key)}
-                  className={cn(
-                    "rounded-lg border px-2.5 py-0.5 text-[11px] transition-colors break-words whitespace-normal max-w-[200px]",
-                    active
-                      ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-300"
-                      : "border-border bg-card text-muted-foreground hover:border-emerald-400/35 hover:text-foreground",
-                  )}
-                >
-                  <FileText className="mr-1 inline size-2.5 shrink-0" />
-                  <span className="truncate block max-w-[160px]">{docName}</span>
-                </button>
-              );
-            })}
+            {courseDocs.map(
+              (doc: {
+                sourceTitle: string;
+                sourceType: string;
+                courseId: string;
+                chunksCount: number;
+              }) => {
+                // ✅ التعديل هنا: حماية الكود للتعامل مع أي شكل للبيانات
+                const docName = doc.sourceTitle || "Document";
+                const key = `ingest:${selectedCourseId}:${docName}`;
+                const active = selectedMaterialIds.includes(key);
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => toggleMaterial(key)}
+                    className={cn(
+                      "max-w-[200px] rounded-lg border px-2.5 py-0.5 text-[11px] break-words whitespace-normal transition-colors",
+                      active
+                        ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-300"
+                        : "border-border bg-card text-muted-foreground hover:border-emerald-400/35 hover:text-foreground",
+                    )}
+                  >
+                    <FileText className="mr-1 inline size-2.5 shrink-0" />
+                    <span className="block max-w-[160px] truncate">{docName}</span>
+                  </button>
+                );
+              },
+            )}
             {courseLessons.length === 0 && courseDocs.length === 0 && (
               <span className="text-[11px] text-muted-foreground">
                 No lessons or files yet — upload a PDF below.
@@ -1636,10 +1547,7 @@ export function TeacherAiAssistantClient({
                   <DropdownMenuContent align="start">
                     <DropdownMenuLabel>Question Count</DropdownMenuLabel>
                     <DropdownMenuSeparator />
-                    <DropdownMenuRadioGroup
-                      value={questionCount}
-                      onValueChange={setQuestionCount}
-                    >
+                    <DropdownMenuRadioGroup value={questionCount} onValueChange={setQuestionCount}>
                       {["1", "3", "5", "10", "15", "20", "30"].map((n) => (
                         <DropdownMenuRadioItem key={n} value={n}>
                           {n} questions
@@ -1668,20 +1576,14 @@ export function TeacherAiAssistantClient({
                     <DropdownMenuRadioGroup
                       value={difficultyMix}
                       onValueChange={(v) =>
-                        setDifficultyMix(
-                          v as "balanced" | "foundational" | "advanced",
-                        )
+                        setDifficultyMix(v as "balanced" | "foundational" | "advanced")
                       }
                     >
-                      <DropdownMenuRadioItem value="balanced">
-                        Balanced
-                      </DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="balanced">Balanced</DropdownMenuRadioItem>
                       <DropdownMenuRadioItem value="foundational">
                         Foundational
                       </DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="advanced">
-                        Advanced
-                      </DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="advanced">Advanced</DropdownMenuRadioItem>
                     </DropdownMenuRadioGroup>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -1698,8 +1600,7 @@ export function TeacherAiAssistantClient({
                       <BookOpen className="size-3 text-emerald-400" />
                       {selectedLessonId === "all"
                         ? "All Lessons"
-                        : (courseLessons.find((l) => l.id === selectedLessonId)
-                            ?.title ?? "Lesson")}
+                        : (courseLessons.find((l) => l.id === selectedLessonId)?.title ?? "Lesson")}
                       <ChevronDown className="size-3" />
                     </Button>
                   </DropdownMenuTrigger>
@@ -1710,9 +1611,7 @@ export function TeacherAiAssistantClient({
                       value={selectedLessonId}
                       onValueChange={setSelectedLessonId}
                     >
-                      <DropdownMenuRadioItem value="all">
-                        All Lessons
-                      </DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="all">All Lessons</DropdownMenuRadioItem>
                       {courseLessons.map((les) => (
                         <DropdownMenuRadioItem key={les.id} value={les.id}>
                           {les.title}

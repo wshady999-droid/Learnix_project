@@ -8,8 +8,7 @@ const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
@@ -106,9 +105,7 @@ function normalizeJsonSchema(schema: unknown): Record<string, unknown> {
       !Array.isArray(value)
     ) {
       const props: Record<string, unknown> = {};
-      for (const [propName, propVal] of Object.entries(
-        value as Record<string, unknown>,
-      )) {
+      for (const [propName, propVal] of Object.entries(value as Record<string, unknown>)) {
         props[propName] = normalizeJsonSchema(propVal);
       }
       normalized.properties = props;
@@ -133,11 +130,7 @@ function normalizeToolsForGroq(
 
   return rawTools
     .map((tool) => {
-      if (
-        tool.type === "function" &&
-        tool.function &&
-        typeof tool.function === "object"
-      ) {
+      if (tool.type === "function" && tool.function && typeof tool.function === "object") {
         const fn = tool.function as Record<string, unknown>;
         return {
           type: "function",
@@ -169,13 +162,10 @@ function normalizeToolsForGroq(
  * Recovers valid tool calls if Llama 3.3 emits XML-style `<function=name>{...}</function>`
  * (`tool_use_failed` on Groq) for zero-arg or simple tool invocations.
  */
-function parseFailedGenerationToolCalls(
-  failedGeneration: string | undefined,
-): GroqToolCall[] {
+function parseFailedGenerationToolCalls(failedGeneration: string | undefined): GroqToolCall[] {
   if (!failedGeneration) return [];
   const calls: GroqToolCall[] = [];
-  const regex =
-    /<function=([a-zA-Z0-9_]+)(?:>|\s+)(\{[\s\S]*?\})?\s*<\/function>/g;
+  const regex = /<function=([a-zA-Z0-9_]+)(?:>|\s+)(\{[\s\S]*?\})?\s*<\/function>/g;
   let match: RegExpExecArray | null = regex.exec(failedGeneration);
   let idx = 0;
 
@@ -204,10 +194,7 @@ function parseFailedGenerationToolCalls(
   return calls;
 }
 
-function stripThinkingAndJsonFences(
-  rawText: string,
-  jsonMode: boolean,
-): string {
+function stripThinkingAndJsonFences(rawText: string, jsonMode: boolean): string {
   const withoutThink = rawText.replace(/^<think>[\s\S]*?<\/think>\s*/i, "").trim();
   if (jsonMode && withoutThink.startsWith("```")) {
     return withoutThink
@@ -239,8 +226,7 @@ async function transcribeAudioPartsWithGroq(
   const transcripts: string[] = [];
 
   for (const part of mediaParts) {
-    const isAudio =
-      part.kind === "audio" || part.mimeType.toLowerCase().startsWith("audio/");
+    const isAudio = part.kind === "audio" || part.mimeType.toLowerCase().startsWith("audio/");
     if (!isAudio || !part.base64Data) continue;
 
     try {
@@ -290,27 +276,20 @@ async function invokeGroqChatCompletion(params: {
   const modelToUse = params.model.trim() || DEFAULT_GROQ_MODEL;
   const hasTools = Boolean(params.tools && params.tools.length > 0);
   const useJsonObjectFormat =
-    Boolean(params.jsonMode) &&
-    !hasTools &&
-    supportsGroqJsonObjectMode(modelToUse);
+    Boolean(params.jsonMode) && !hasTools && supportsGroqJsonObjectMode(modelToUse);
 
   const requestBody: Record<string, unknown> = {
     model: modelToUse,
     messages: params.messages,
-    temperature:
-      typeof params.temperature === "number" ? params.temperature : 0.2,
-    ...(typeof params.maxTokens === "number"
-      ? { max_tokens: params.maxTokens }
-      : {}),
+    temperature: typeof params.temperature === "number" ? params.temperature : 0.2,
+    ...(typeof params.maxTokens === "number" ? { max_tokens: params.maxTokens } : {}),
     ...(hasTools
       ? {
           tools: params.tools,
           tool_choice: "auto",
         }
       : {}),
-    ...(useJsonObjectFormat
-      ? { response_format: { type: "json_object" } }
-      : {}),
+    ...(useJsonObjectFormat ? { response_format: { type: "json_object" } } : {}),
   };
 
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -392,11 +371,7 @@ async function invokeGroqChatCompletion(params: {
             failed_generation?: string;
           };
         };
-        providerErrCode = (
-          errJson.error?.code ||
-          errJson.error?.type ||
-          ""
-        ).toLowerCase();
+        providerErrCode = (errJson.error?.code || errJson.error?.type || "").toLowerCase();
         providerErrMessage = (errJson.error?.message || "").toLowerCase();
         failedGeneration = errJson.error?.failed_generation;
       } catch {
@@ -461,8 +436,7 @@ async function invokeGroqChatCompletion(params: {
           status: 429,
           modelUsed: modelToUse,
           errorCode: "GROQ_RATE_LIMITED",
-          errorMessage:
-            "AI provider rate limit reached. Please wait a moment and try again.",
+          errorMessage: "AI provider rate limit reached. Please wait a moment and try again.",
           retryAfterSeconds: retryAfterSeconds ?? 30,
         };
       }
@@ -485,10 +459,8 @@ async function invokeGroqChatCompletion(params: {
         errorMessage: "AI provider is temporarily unavailable.",
       };
     } catch (err) {
-      const errName =
-        err instanceof Error && err.name ? err.name.toUpperCase() : "NETWORK_ERROR";
-      const isTimeout =
-        errName.includes("TIMEOUT") || errName.includes("ABORT");
+      const errName = err instanceof Error && err.name ? err.name.toUpperCase() : "NETWORK_ERROR";
+      const isTimeout = errName.includes("TIMEOUT") || errName.includes("ABORT");
       return {
         ok: false,
         status: isTimeout ? 504 : 502,
@@ -506,8 +478,7 @@ async function invokeGroqChatCompletion(params: {
     status: 429,
     modelUsed: modelToUse,
     errorCode: "GROQ_RATE_LIMITED",
-    errorMessage:
-      "AI provider rate limit reached. Please wait a moment and try again.",
+    errorMessage: "AI provider rate limit reached. Please wait a moment and try again.",
     retryAfterSeconds: 30,
   };
 }
@@ -518,13 +489,10 @@ Deno.serve(async (req: Request) => {
   }
 
   if (req.method !== "POST") {
-    return new Response(
-      JSON.stringify({ ok: false, error: "Method not allowed." }),
-      {
-        status: 405,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      },
-    );
+    return new Response(JSON.stringify({ ok: false, error: "Method not allowed." }), {
+      status: 405,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
   }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
@@ -554,13 +522,10 @@ Deno.serve(async (req: Request) => {
   } = await supabase.auth.getUser();
 
   if (authError || !user) {
-    return new Response(
-      JSON.stringify({ ok: false, error: "Unauthorized: invalid session." }),
-      {
-        status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      },
-    );
+    return new Response(JSON.stringify({ ok: false, error: "Unauthorized: invalid session." }), {
+      status: 401,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
   }
 
   const { data: profile } = await supabase
@@ -570,33 +535,25 @@ Deno.serve(async (req: Request) => {
     .maybeSingle();
 
   if (!profile || profile.status !== "active") {
-    return new Response(
-      JSON.stringify({ ok: false, error: "Forbidden: account is not active." }),
-      {
-        status: 403,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      },
-    );
+    return new Response(JSON.stringify({ ok: false, error: "Forbidden: account is not active." }), {
+      status: 403,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
   }
 
   let payload: EdgeAiRequest;
   try {
     payload = (await req.json()) as EdgeAiRequest;
   } catch {
-    return new Response(
-      JSON.stringify({ ok: false, error: "Invalid JSON request body." }),
-      {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      },
-    );
+    return new Response(JSON.stringify({ ok: false, error: "Invalid JSON request body." }), {
+      status: 400,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
   }
 
   const provider = (Deno.env.get("AI_PROVIDER") || "groq").trim().toLowerCase();
   const groqApiKey = (Deno.env.get("GROQ_API_KEY") || "").trim();
-  const configuredModel = (
-    Deno.env.get("GROQ_MODEL") || DEFAULT_GROQ_MODEL
-  ).trim();
+  const configuredModel = (Deno.env.get("GROQ_MODEL") || DEFAULT_GROQ_MODEL).trim();
 
   if (
     provider !== "groq" ||
@@ -676,13 +633,10 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    return new Response(
-      JSON.stringify({ ok: true, pages: outPages }),
-      {
-        status: 200,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      },
-    );
+    return new Response(JSON.stringify({ ok: true, pages: outPages }), {
+      status: 200,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -708,21 +662,14 @@ Deno.serve(async (req: Request) => {
     });
 
     if (!groqRes.ok || !groqRes.message) {
-      const httpOut =
-        groqRes.status === 429
-          ? 429
-          : groqRes.status === 504
-            ? 504
-            : 502;
+      const httpOut = groqRes.status === 429 ? 429 : groqRes.status === 504 ? 504 : 502;
       return new Response(
         JSON.stringify({
           ok: false,
           errorCode: groqRes.errorCode ?? "GROQ_AGENT_ERROR",
           error: groqRes.errorMessage ?? "AI assistant request failed.",
           status: groqRes.status,
-          ...(groqRes.retryAfterSeconds
-            ? { retryAfterSeconds: groqRes.retryAfterSeconds }
-            : {}),
+          ...(groqRes.retryAfterSeconds ? { retryAfterSeconds: groqRes.retryAfterSeconds } : {}),
         }),
         {
           status: httpOut,
@@ -731,13 +678,8 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    const toolCalls = Array.isArray(groqRes.message.tool_calls)
-      ? groqRes.message.tool_calls
-      : [];
-    const textContent = stripThinkingAndJsonFences(
-      groqRes.message.content ?? "",
-      false,
-    );
+    const toolCalls = Array.isArray(groqRes.message.tool_calls) ? groqRes.message.tool_calls : [];
+    const textContent = stripThinkingAndJsonFences(groqRes.message.content ?? "", false);
 
     if (toolCalls.length === 0 && !textContent) {
       return new Response(
@@ -773,34 +715,18 @@ Deno.serve(async (req: Request) => {
   // ---------------------------------------------------------------------------
   // MODE 2: GENERATE (Quiz Generation, Question Replacement, Grading, Teacher AI)
   // ---------------------------------------------------------------------------
-  const audioTranscripts = await transcribeAudioPartsWithGroq(
-    groqApiKey,
-    payload.mediaParts,
-  );
+  const audioTranscripts = await transcribeAudioPartsWithGroq(groqApiKey, payload.mediaParts);
   const nonAudioAttachmentNotes = (payload.mediaParts ?? [])
-    .filter(
-      (m) =>
-        m.kind !== "audio" && !m.mimeType.toLowerCase().startsWith("audio/"),
-    )
-    .map(
-      (m) =>
-        `[Attached File Metadata: ${m.fileName || "attachment"} (${m.mimeType})]`,
-    );
+    .filter((m) => m.kind !== "audio" && !m.mimeType.toLowerCase().startsWith("audio/"))
+    .map((m) => `[Attached File Metadata: ${m.fileName || "attachment"} (${m.mimeType})]`);
 
   const baseUserPrompt = (payload.userPrompt ?? "").trim();
-  const combinedUserContent = [
-    baseUserPrompt,
-    ...audioTranscripts,
-    ...nonAudioAttachmentNotes,
-  ]
+  const combinedUserContent = [baseUserPrompt, ...audioTranscripts, ...nonAudioAttachmentNotes]
     .filter(Boolean)
     .join("\n\n");
 
   let systemContent = (payload.systemInstruction ?? "").trim();
-  if (
-    payload.jsonMode &&
-    !/\bjson\b/i.test(`${systemContent} ${combinedUserContent}`)
-  ) {
+  if (payload.jsonMode && !/\bjson\b/i.test(`${systemContent} ${combinedUserContent}`)) {
     systemContent = `${systemContent}\nRespond strictly with a valid JSON object.`.trim();
   }
 
@@ -817,21 +743,14 @@ Deno.serve(async (req: Request) => {
   });
 
   if (!groqRes.ok || !groqRes.message) {
-    const httpOut =
-      groqRes.status === 429
-        ? 429
-        : groqRes.status === 504
-          ? 504
-          : 502;
+    const httpOut = groqRes.status === 429 ? 429 : groqRes.status === 504 ? 504 : 502;
     return new Response(
       JSON.stringify({
         ok: false,
         errorCode: groqRes.errorCode ?? "GROQ_GENERATE_ERROR",
         error: groqRes.errorMessage ?? "AI generation request failed.",
         status: groqRes.status,
-        ...(groqRes.retryAfterSeconds
-          ? { retryAfterSeconds: groqRes.retryAfterSeconds }
-          : {}),
+        ...(groqRes.retryAfterSeconds ? { retryAfterSeconds: groqRes.retryAfterSeconds } : {}),
       }),
       {
         status: httpOut,
@@ -855,10 +774,7 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  const finalText = stripThinkingAndJsonFences(
-    rawText,
-    Boolean(payload.jsonMode),
-  );
+  const finalText = stripThinkingAndJsonFences(rawText, Boolean(payload.jsonMode));
 
   if (payload.jsonMode) {
     try {

@@ -21,13 +21,7 @@ import { EmptyState } from "@/components/feedback/empty-state";
 import { useLocale } from "@/components/i18n/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -71,9 +65,7 @@ export function AdminCoursesClient({ data }: AdminCoursesClientProps) {
   const { locale } = useLocale();
   const adminT = getAdminDictionary(locale);
 
-  const [activeTab, setActiveTab] = useState<"courses" | "categories">(
-    "courses",
-  );
+  const [activeTab, setActiveTab] = useState<"courses" | "categories">("courses");
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("active_all");
   const [categoryFilter, setCategoryFilter] = useState("all");
@@ -81,15 +73,12 @@ export function AdminCoursesClient({ data }: AdminCoursesClientProps) {
   const [busyCourseId, setBusyCourseId] = useState<string | null>(null);
 
   // Soft-Delete Course Dialog (requires mandatory reason)
-  const [removingCourse, setRemovingCourse] =
-    useState<AdminCourseManagementItem | null>(null);
+  const [removingCourse, setRemovingCourse] = useState<AdminCourseManagementItem | null>(null);
   const [removalReason, setRemovalReason] = useState("");
 
   // Category Authoring Dialog
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
-  const [editingCategoryId, setEditingCategoryId] = useState<
-    string | undefined
-  >(undefined);
+  const [editingCategoryId, setEditingCategoryId] = useState<string | undefined>(undefined);
   const [catName, setCatName] = useState("");
   const [catDescription, setCatDescription] = useState("");
   const [catIsActive, setCatIsActive] = useState(true);
@@ -103,10 +92,7 @@ export function AdminCoursesClient({ data }: AdminCoursesClientProps) {
         if (!isDeleted) return false;
       } else {
         if (isDeleted) return false;
-        if (
-          statusFilter !== "active_all" &&
-          item.course.status !== statusFilter
-        ) {
+        if (statusFilter !== "active_all" && item.course.status !== statusFilter) {
           return false;
         }
       }
@@ -117,10 +103,7 @@ export function AdminCoursesClient({ data }: AdminCoursesClientProps) {
       ) {
         return false;
       }
-      if (
-        teacherFilter !== "all" &&
-        item.course.teacher_id !== teacherFilter
-      ) {
+      if (teacherFilter !== "all" && item.course.teacher_id !== teacherFilter) {
         return false;
       }
 
@@ -134,10 +117,7 @@ export function AdminCoursesClient({ data }: AdminCoursesClientProps) {
     });
   }, [data.courses, searchQuery, statusFilter, categoryFilter, teacherFilter]);
 
-  async function handleStatusChange(
-    courseId: string,
-    status: "draft" | "published" | "archived",
-  ) {
+  async function handleStatusChange(courseId: string, status: "draft" | "published" | "archived") {
     setBusyCourseId(courseId);
     const res = await adminUpdateCourseStatusAction({ courseId, status });
     setBusyCourseId(null);
@@ -165,9 +145,7 @@ export function AdminCoursesClient({ data }: AdminCoursesClientProps) {
       toast.error(res.error);
       return;
     }
-    toast.success(
-      "Course removed (academic records preserved) and teacher notified.",
-    );
+    toast.success("Course removed (academic records preserved) and teacher notified.");
     setRemovingCourse(null);
     setRemovalReason("");
     router.refresh();
@@ -214,9 +192,7 @@ export function AdminCoursesClient({ data }: AdminCoursesClientProps) {
       toast.error(res.error);
       return;
     }
-    toast.success(
-      editingCategoryId ? "Category updated." : "Category created.",
-    );
+    toast.success(editingCategoryId ? "Category updated." : "Category created.");
     setCategoryModalOpen(false);
     router.refresh();
   }
@@ -245,7 +221,8 @@ export function AdminCoursesClient({ data }: AdminCoursesClientProps) {
             Categories & Courses Governance
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Manage platform-wide course categories, filter courses by category or teacher, publish/unpublish, and safely remove courses.
+            Manage platform-wide course categories, filter courses by category or teacher,
+            publish/unpublish, and safely remove courses.
           </p>
         </div>
 
@@ -260,14 +237,7 @@ export function AdminCoursesClient({ data }: AdminCoursesClientProps) {
             onClick={() =>
               downloadExcelCsv(
                 "learnix-courses-report.csv",
-                [
-                  "Title",
-                  "Category",
-                  "Instructor",
-                  "Status",
-                  "Enrollments",
-                  "Average Rating",
-                ],
+                ["Title", "Category", "Instructor", "Status", "Enrollments", "Average Rating"],
                 filteredCourses.map((c) => [
                   c.course.title,
                   c.course.category,
@@ -293,10 +263,7 @@ export function AdminCoursesClient({ data }: AdminCoursesClientProps) {
           onClick={() => setActiveTab("courses")}
         >
           <BookOpen className="size-3.5" />
-          <span>
-            Courses (
-            {data.courses.filter((c) => !c.course.deleted_at).length})
-          </span>
+          <span>Courses ({data.courses.filter((c) => !c.course.deleted_at).length})</span>
         </Button>
         <Button
           variant={activeTab === "categories" ? "gold" : "outline"}
@@ -385,9 +352,7 @@ export function AdminCoursesClient({ data }: AdminCoursesClientProps) {
                     <TableHead>{adminT.courses.enrollmentsCol}</TableHead>
                     <TableHead>{adminT.courses.ratingCol}</TableHead>
                     <TableHead>{adminT.courses.statusCol}</TableHead>
-                    <TableHead className="text-end">
-                      {adminT.common.actions}
-                    </TableHead>
+                    <TableHead className="text-end">{adminT.common.actions}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -396,9 +361,7 @@ export function AdminCoursesClient({ data }: AdminCoursesClientProps) {
                     return (
                       <TableRow key={item.course.id}>
                         <TableCell>
-                          <div className="font-semibold text-foreground">
-                            {item.course.title}
-                          </div>
+                          <div className="font-semibold text-foreground">{item.course.title}</div>
                           <div className="font-mono text-xs text-muted-foreground">
                             {item.course.language.toUpperCase()}
                           </div>
@@ -411,9 +374,7 @@ export function AdminCoursesClient({ data }: AdminCoursesClientProps) {
                         <TableCell>{item.course.category}</TableCell>
                         <TableCell>
                           <div className="text-xs">
-                            <p className="font-medium text-foreground">
-                              {item.teacherName}
-                            </p>
+                            <p className="font-medium text-foreground">{item.teacherName}</p>
                             {item.teacherEmail ? (
                               <p className="font-mono text-[11px] text-muted-foreground">
                                 {item.teacherEmail}
@@ -423,26 +384,18 @@ export function AdminCoursesClient({ data }: AdminCoursesClientProps) {
                         </TableCell>
                         <TableCell>
                           <span className="inline-flex items-center gap-1 font-mono text-xs">
-                            <Users
-                              className="size-3.5 text-emerald-500"
-                              aria-hidden="true"
-                            />
+                            <Users className="size-3.5 text-emerald-500" aria-hidden="true" />
                             {item.enrollmentsCount}
                           </span>
                         </TableCell>
                         <TableCell>
                           {item.averageRating !== null ? (
                             <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                              <Star
-                                className="size-3.5 fill-current"
-                                aria-hidden="true"
-                              />
+                              <Star className="size-3.5 fill-current" aria-hidden="true" />
                               {item.averageRating} ({item.reviewsCount})
                             </span>
                           ) : (
-                            <span className="text-xs text-muted-foreground">
-                              —
-                            </span>
+                            <span className="text-xs text-muted-foreground">—</span>
                           )}
                         </TableCell>
                         <TableCell>
@@ -467,9 +420,7 @@ export function AdminCoursesClient({ data }: AdminCoursesClientProps) {
                                 variant="outline"
                                 size="sm"
                                 disabled={busyCourseId === item.course.id}
-                                onClick={() =>
-                                  void handleRestoreCourse(item.course.id)
-                                }
+                                onClick={() => void handleRestoreCourse(item.course.id)}
                               >
                                 <RotateCcw className="size-3.5" />
                                 <span>Restore</span>
@@ -481,17 +432,9 @@ export function AdminCoursesClient({ data }: AdminCoursesClientProps) {
                                     variant="gold"
                                     size="sm"
                                     disabled={busyCourseId === item.course.id}
-                                    onClick={() =>
-                                      handleStatusChange(
-                                        item.course.id,
-                                        "published",
-                                      )
-                                    }
+                                    onClick={() => handleStatusChange(item.course.id, "published")}
                                   >
-                                    <CheckCircle2
-                                      className="size-3.5"
-                                      aria-hidden="true"
-                                    />
+                                    <CheckCircle2 className="size-3.5" aria-hidden="true" />
                                     <span>Publish</span>
                                   </Button>
                                 ) : (
@@ -499,12 +442,7 @@ export function AdminCoursesClient({ data }: AdminCoursesClientProps) {
                                     variant="outline"
                                     size="sm"
                                     disabled={busyCourseId === item.course.id}
-                                    onClick={() =>
-                                      handleStatusChange(
-                                        item.course.id,
-                                        "draft",
-                                      )
-                                    }
+                                    onClick={() => handleStatusChange(item.course.id, "draft")}
                                   >
                                     Unpublish
                                   </Button>
@@ -541,7 +479,8 @@ export function AdminCoursesClient({ data }: AdminCoursesClientProps) {
             <div>
               <CardTitle className="text-base">Course Categories</CardTitle>
               <CardDescription>
-                Categories used by teachers when creating courses and by students when filtering the catalog. Categories with active courses cannot be deleted.
+                Categories used by teachers when creating courses and by students when filtering the
+                catalog. Categories with active courses cannot be deleted.
               </CardDescription>
             </div>
             <Button variant="gold" size="sm" onClick={openNewCategoryModal}>
@@ -576,15 +515,9 @@ export function AdminCoursesClient({ data }: AdminCoursesClientProps) {
                       <TableCell className="max-w-md text-xs text-muted-foreground">
                         {item.category.description || "—"}
                       </TableCell>
-                      <TableCell className="font-mono text-xs">
-                        {item.coursesCount}
-                      </TableCell>
+                      <TableCell className="font-mono text-xs">{item.coursesCount}</TableCell>
                       <TableCell>
-                        <Badge
-                          variant={
-                            item.category.is_active ? "success" : "neutral"
-                          }
-                        >
+                        <Badge variant={item.category.is_active ? "success" : "neutral"}>
                           {item.category.is_active ? "Active" : "Inactive"}
                         </Badge>
                       </TableCell>
@@ -633,7 +566,9 @@ export function AdminCoursesClient({ data }: AdminCoursesClientProps) {
           <DialogHeader>
             <DialogTitle>Remove Course</DialogTitle>
             <DialogDescription>
-              Removing <strong>{removingCourse?.course.title}</strong> hides it from active listings while preserving historical student enrollments, grades, and certificates. The instructor will be notified with your reason.
+              Removing <strong>{removingCourse?.course.title}</strong> hides it from active listings
+              while preserving historical student enrollments, grades, and certificates. The
+              instructor will be notified with your reason.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2 py-2">
@@ -664,9 +599,7 @@ export function AdminCoursesClient({ data }: AdminCoursesClientProps) {
       <Dialog open={categoryModalOpen} onOpenChange={setCategoryModalOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>
-              {editingCategoryId ? "Edit Category" : "Create Category"}
-            </DialogTitle>
+            <DialogTitle>{editingCategoryId ? "Edit Category" : "Create Category"}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-1.5">
@@ -695,10 +628,7 @@ export function AdminCoursesClient({ data }: AdminCoursesClientProps) {
             </label>
           </div>
           <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setCategoryModalOpen(false)}
-            >
+            <Button variant="outline" onClick={() => setCategoryModalOpen(false)}>
               Cancel
             </Button>
             <Button

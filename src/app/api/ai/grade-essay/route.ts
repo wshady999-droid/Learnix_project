@@ -2,11 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import {
-  callServerAiProvider,
-  checkAiRateLimit,
-  logAiUsage,
-} from "@/services/ai/engine";
+import { callServerAiProvider, checkAiRateLimit, logAiUsage } from "@/services/ai/engine";
 import { requireRole } from "@/services/db/utils";
 
 const gradeEssaySchema = z.object({
@@ -23,18 +19,12 @@ export async function POST(request: Request) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json(
-      { ok: false, error: "Invalid JSON payload." },
-      { status: 400 },
-    );
+    return NextResponse.json({ ok: false, error: "Invalid JSON payload." }, { status: 400 });
   }
 
   const parsed = gradeEssaySchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json(
-      { ok: false, error: "Valid answerId is required." },
-      { status: 400 },
-    );
+    return NextResponse.json({ ok: false, error: "Valid answerId is required." }, { status: 400 });
   }
 
   const rateLimit = await checkAiRateLimit(auth.data.userId);
@@ -53,10 +43,7 @@ export async function POST(request: Request) {
     .maybeSingle();
 
   if (!answer) {
-    return NextResponse.json(
-      { ok: false, error: "Student answer not found." },
-      { status: 404 },
-    );
+    return NextResponse.json({ ok: false, error: "Student answer not found." }, { status: 404 });
   }
 
   const [questionRes, attemptRes] = await Promise.all([
@@ -65,11 +52,7 @@ export async function POST(request: Request) {
       .select("id, prompt, explanation, points, exam_id")
       .eq("id", answer.question_id)
       .single(),
-    supabase
-      .from("exam_attempts")
-      .select("id, exam_id")
-      .eq("id", answer.attempt_id)
-      .single(),
+    supabase.from("exam_attempts").select("id, exam_id").eq("id", answer.attempt_id).single(),
   ]);
 
   if (!questionRes.data || !attemptRes.data) {
@@ -125,8 +108,7 @@ export async function POST(request: Request) {
   });
 
   let suggestedPoints = fallbackPoints;
-  let suggestedFeedback =
-    "AI grading suggestion generated. Teacher verification required.";
+  let suggestedFeedback = "AI grading suggestion generated. Teacher verification required.";
 
   try {
     const cleaned = aiRes.text

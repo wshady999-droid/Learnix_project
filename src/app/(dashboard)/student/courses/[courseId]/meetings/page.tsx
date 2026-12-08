@@ -4,7 +4,13 @@ import { useEffect, useState, useCallback } from "react";
 import { useLocale } from "@/components/i18n/locale-provider";
 import { MeetingListState } from "@/components/meetings/meeting-list-state";
 
-type Meeting = { id: string; title: string; status: string; scheduled_start: string; scheduled_end: string };
+type Meeting = {
+  id: string;
+  title: string;
+  status: string;
+  scheduled_start: string;
+  scheduled_end: string;
+};
 
 export default function StudentCourseMeetingsPage({ params }: { params: { courseId: string } }) {
   const { t } = useLocale();

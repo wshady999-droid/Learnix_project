@@ -4,28 +4,28 @@ const path = require("path");
 // Mojibake → correct mappings (double-encoding: UTF-8 → Latin-1 → UTF-8)
 // All patterns verified against observed corruption
 const FIXES = {
-  "â€”": "\u2014",   // em dash
-  "â€¦": "\u2026",   // ellipsis
-  "أ¼": "\u00FC",    // ü
-  "أ¤": "\u00E4",    // ä
-  "أ©": "\u00E9",    // é
-  "أ ": "\u00E0",    // à
-  "أ¶": "\u00F6",    // ö
-  "أ¸": "\u00E7",    // ç
-  "أ¨": "\u00E8",    // è
-  "أ´": "\u00F4",    // ô
-  "أ²": "\u00B2",    // superscript 2
-  "â‚‚": "\u2082",   // subscript 2 (log₂)
-  "آ·": "\u00B7",    // middle dot (corrupted Â·)
-  "أ®": "\u00EE",    // î
-  "أ‰": "\u00C9",    // É
-  "أ€": "\u00C0",    // À
-  "أھ": "\u00EA",    // ê
-  "أ„": "\u00C4",    // Ä
-  "أœ": "\u00DC",    // Ü
-  "أں": "\u00DF",    // ß
-  "أ¢": "\u00E2",    // â
-  "أ§": "\u00E7",    // ç
+  "â€”": "\u2014", // em dash
+  "â€¦": "\u2026", // ellipsis
+  "أ¼": "\u00FC", // ü
+  "أ¤": "\u00E4", // ä
+  "أ©": "\u00E9", // é
+  "أ ": "\u00E0", // à
+  "أ¶": "\u00F6", // ö
+  "أ¸": "\u00E7", // ç
+  "أ¨": "\u00E8", // è
+  "أ´": "\u00F4", // ô
+  "أ²": "\u00B2", // superscript 2
+  "â‚‚": "\u2082", // subscript 2 (log₂)
+  "آ·": "\u00B7", // middle dot (corrupted Â·)
+  "أ®": "\u00EE", // î
+  "أ‰": "\u00C9", // É
+  "أ€": "\u00C0", // À
+  أھ: "\u00EA", // ê
+  "أ„": "\u00C4", // Ä
+  أœ: "\u00DC", // Ü
+  أں: "\u00DF", // ß
+  "أ¢": "\u00E2", // â
+  "أ§": "\u00E7", // ç
 };
 
 const FILES = [
@@ -69,4 +69,6 @@ for (const file of FILES) {
   }
 }
 
-console.log(`\n=== TOTAL: ${totalFixed} mojibake occurrences fixed across ${Object.keys(byFile).length} files ===`);
+console.log(
+  `\n=== TOTAL: ${totalFixed} mojibake occurrences fixed across ${Object.keys(byFile).length} files ===`,
+);

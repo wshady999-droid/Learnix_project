@@ -17,7 +17,7 @@ const buttonVariants = cva(
       variant: {
         /** Primary call to action – metallic gold. Use once or twice per view. */
         gold: [
-          "bg-gold-metallic gold-sheen font-semibold text-white shadow-gold",
+          "gold-sheen bg-gold-metallic font-semibold text-white shadow-gold",
           "[text-shadow:0_1px_0_rgb(0_0_0/0.25)]",
           "hover:[background-position:100%_50%] hover:shadow-gold-hover active:translate-y-px",
         ],
@@ -29,7 +29,7 @@ const buttonVariants = cva(
           "border border-input bg-card text-foreground shadow-xs hover:border-gold-border hover:bg-accent",
         /** Outline with a metallic gold edge – premium secondary action. */
         "gold-outline":
-          "border-gold-metallic text-gold-foreground shadow-xs hover:[--gold-fill:var(--gold-subtle)]",
+          "text-gold-foreground shadow-xs border-gold-metallic hover:[--gold-fill:var(--gold-subtle)]",
         ghost: "text-foreground hover:bg-accent hover:text-accent-foreground",
         destructive:
           "bg-destructive text-destructive-foreground shadow-xs hover:bg-destructive/90 active:translate-y-px",
@@ -55,8 +55,7 @@ const buttonVariants = cva(
 );
 
 export interface ButtonProps
-  extends React.ComponentProps<"button">,
-    VariantProps<typeof buttonVariants> {
+  extends React.ComponentProps<"button">, VariantProps<typeof buttonVariants> {
   /** Render the child element (e.g. `<Link>`) with button styles. */
   asChild?: boolean;
   /** Shows a spinner, disables the button and sets `aria-busy`. */

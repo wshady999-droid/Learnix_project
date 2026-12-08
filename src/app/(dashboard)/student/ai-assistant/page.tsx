@@ -10,7 +10,8 @@ import { getStudentCoursesData } from "@/services/student/queries";
 
 export const metadata: Metadata = {
   title: "AI Study Assistant | Learnix Student",
-  description: "Course Q&A, PDF discussions, summaries, flashcards, practice quizzes, scientific terminology translation, and study plans.",
+  description:
+    "Course Q&A, PDF discussions, summaries, flashcards, practice quizzes, scientific terminology translation, and study plans.",
 };
 
 async function StudentAiAssistantLoader() {
@@ -27,12 +28,7 @@ async function StudentAiAssistantLoader() {
     return <ErrorState description={historyRes.error} />;
   }
 
-  return (
-    <StudentAiAssistantClient
-      data={coursesRes.data}
-      history={historyRes.data}
-    />
-  );
+  return <StudentAiAssistantClient data={coursesRes.data} history={historyRes.data} />;
 }
 
 export default function StudentAiAssistantPage() {

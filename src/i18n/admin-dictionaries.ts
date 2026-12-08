@@ -545,7 +545,8 @@ const ar: AdminDictionary = {
   },
   users: {
     title: "إدارة المستخدمين والأدوار",
-    subtitle: "توفير الحسابات، واستيراد مجموعات الطلاب عبر Excel/CSV، واعتماد طلبات المعلمين، وإدارة الأذونات التفصيلية.",
+    subtitle:
+      "توفير الحسابات، واستيراد مجموعات الطلاب عبر Excel/CSV، واعتماد طلبات المعلمين، وإدارة الأذونات التفصيلية.",
     tabUsers: "جميع المستخدمين",
     tabTeacherRequests: "اعتمادات المعلمين",
     tabBulkImport: "استيراد جماعي Excel / CSV",
@@ -574,7 +575,8 @@ const ar: AdminDictionary = {
     teacherRequestReject: "رفض الطلب",
     teacherRequestReviewedToast: "تم مراجعة طلب المعلم وتحديثه.",
     bulkImportTitle: "استيراد جماعي للطلاب والمعلمين (Excel / CSV)",
-    bulkImportDescription: "ارفع جدول بيانات (.csv / .txt صدر من Excel) بأعمدة: full_name, email, role, phone, department_code, level_code. يتم التحقق من جميع الصفوف قبل الاستيراد.",
+    bulkImportDescription:
+      "ارفع جدول بيانات (.csv / .txt صدر من Excel) بأعمدة: full_name, email, role, phone, department_code, level_code. يتم التحقق من جميع الصفوف قبل الاستيراد.",
     bulkTemplateDownload: "تحميل قالب Excel CSV",
     bulkUploadLabel: "اختر ملف جدول بيانات (.csv, .tsv) أو ألصق الصفوف",
     bulkValidateButton: "التحقق من السجلات",
@@ -582,11 +584,13 @@ const ar: AdminDictionary = {
     bulkValidRowsCount: "صفوف صالحة جاهزة للاستيراد",
     bulkIssuesCount: "أخطاء التحقق موجودة",
     bulkSuccessToast: "اكتمل الاستيراد الجماعي للمستخدمين.",
-    bulkServiceKeyRequiredNote: "ملاحظة: إنشاء حساب auth مباشر دون تأكيد بريد إلكتروني يتطلب SUPABASE_SECRET_KEY في .env.local; وإلا يتم إرسال دعوات التسجيل القياسية.",
+    bulkServiceKeyRequiredNote:
+      "ملاحظة: إنشاء حساب auth مباشر دون تأكيد بريد إلكتروني يتطلب SUPABASE_SECRET_KEY في .env.local; وإلا يتم إرسال دعوات التسجيل القياسية.",
   },
   departments: {
     title: "الأقسام، المستويات والفصول",
-    subtitle: "إدارة الأقسام الأكاديمية، المستويات التعليمية، مجموعات الطلاب، وتعيينات المعلم-الطالب.",
+    subtitle:
+      "إدارة الأقسام الأكاديمية، المستويات التعليمية، مجموعات الطلاب، وتعيينات المعلم-الطالب.",
     tabDepartments: "الأقسام",
     tabLevels: "المستويات التعليمية",
     tabClasses: "الفصول / المجموعات",
@@ -607,13 +611,15 @@ const ar: AdminDictionary = {
     teacherLabel: "المعلم",
     classLabel: "مجموعة الفصل",
     safeDeleteConfirmTitle: "تأكيد الحذف الآمن",
-    safeDeleteConfirmDescription: "هل أنت متأكد أنك تريد حذف هذا السجل؟ الفصول أو الدورات المرتبطة به ستمنع الحذف غير الآمن.",
+    safeDeleteConfirmDescription:
+      "هل أنت متأكد أنك تريد حذف هذا السجل؟ الفصول أو الدورات المرتبطة به ستمنع الحذف غير الآمن.",
     savedToast: "تم حفظ سجل الهيكل الأكاديمي.",
     deletedToast: "تم حذف السجل بأمان.",
   },
   courses: {
     title: "إدارة وحوكمة الدورات والفهرس",
-    subtitle: "مراجعة جميع دورات المنصة، اعتماد أو أرشفة المناهج، إعادة تعيين المدربين، ومراقبة التسجيلات والتقييمات.",
+    subtitle:
+      "مراجعة جميع دورات المنصة، اعتماد أو أرشفة المناهج، إعادة تعيين المدربين، ومراقبة التسجيلات والتقييمات.",
     courseTitleCol: "الدورة",
     categoryCol: "الفئة",
     teacherCol: "المدرب",
@@ -645,7 +651,8 @@ const ar: AdminDictionary = {
   },
   analytics: {
     title: "التحليلات والتقارير التنفيذية",
-    subtitle: "أداء الطلاب الشامل، مقارنة الفصول، تشخيص المواد الصعبة، معدلات النجاح/الرسوب، أداء المعلم، وتصدير PDF/Excel.",
+    subtitle:
+      "أداء الطلاب الشامل، مقارنة الفصول، تشخيص المواد الصعبة، معدلات النجاح/الرسوب، أداء المعلم، وتصدير PDF/Excel.",
     studentPerformanceTitle: "ملخص أداء الطلاب",
     classComparisonTitle: "مقارنة الأقسام ومجموعات الفصول",
     difficultSubjectsTitle: "تحليل المواد والاختبارات الصعبة (أقل متوسط درجات)",
@@ -660,7 +667,8 @@ const ar: AdminDictionary = {
   },
   security: {
     title: "الأمن، الجلسات والتدقيق",
-    subtitle: "مراقبة محاولات تسجيل الدخول، أجهزة المستخدمين المسجلة، سجلات التدقيق غير القابلة للتغيير، تعاريح الأدوار، ووضع النسخ الاحتياطية لقاعدة البيانات.",
+    subtitle:
+      "مراقبة محاولات تسجيل الدخول، أجهزة المستخدمين المسجلة، سجلات التدقيق غير القابلة للتغيير، تعاريح الأدوار، ووضع النسخ الاحتياطية لقاعدة البيانات.",
     tabAuditLogs: "مسار التدقيق",
     tabLoginAttempts: "أحداث تسجيل الدخول والمصادقة",
     tabDevices: "الأجهزة النشطة والجلسات",
@@ -675,13 +683,16 @@ const ar: AdminDictionary = {
     untrustDevice: "إلغاء الثقة",
     backupStatusHealthy: "أرشفة WAL لـ PostgreSQL 17 واللقطات اليومية نشطة",
     backupPitrTitle: "النسخ الاحتياطية الآلية واستعادة نقطة في الزمن (PITR)",
-    backupPitrDescription: "تحتوي PostgreSQL من Supabase على نسخ احتياطية يومية وأرشفة سجل المعاملات. تتم تتبع ترحيلات المخططات بشكل محدد في supabase/migrations/.",
+    backupPitrDescription:
+      "تحتوي PostgreSQL من Supabase على نسخ احتياطية يومية وأرشفة سجل المعاملات. تتم تتبع ترحيلات المخططات بشكل محدد في supabase/migrations/.",
     backupRlsVerificationTitle: "وضع أمان مستوى الصف (RLS) وعزل الأسرار",
-    backupRlsVerificationDescription: "100% من الجداول العامة تفرض أمان مستوى الصف (RLS). بيانات الاعتماد الحساسة ومفاتيح الخدمة معزولة بشكل صارم على الخادم.",
+    backupRlsVerificationDescription:
+      "100% من الجداول العامة تفرض أمان مستوى الصف (RLS). بيانات الاعتماد الحساسة ومفاتيح الخدمة معزولة بشكل صارم على الخادم.",
   },
   notifications: {
     title: "مركز الإشعارات والإعلانات",
-    subtitle: "بث الإشعارات المستهدفة أو الإعلانات المجدولة إلى جميع الطلاب، جميع المعلمين، فصول محددة، أو مستخدمين فرديين.",
+    subtitle:
+      "بث الإشعارات المستهدفة أو الإعلانات المجدولة إلى جميع الطلاب، جميع المعلمين، فصول محددة، أو مستخدمين فرديين.",
     composeTitle: "تأليف إشعار / إعلان",
     audienceLabel: "الجمهور المستهدف",
     audienceAllStudents: "جميع الطلاب",
@@ -701,7 +712,8 @@ const ar: AdminDictionary = {
   },
   settings: {
     title: "إعدادات المنصة للمدير",
-    subtitle: "تكوين هوية المنصة العالمية، الافتراضات اللغوية والسمة، عتبات أمن الاختبار، وسياسات تسجيل المستخدمين.",
+    subtitle:
+      "تكوين هوية المنصة العالمية، الافتراضات اللغوية والسمة، عتبات أمن الاختبار، وسياسات تسجيل المستخدمين.",
     platformIdentityTitle: "معلومات المنصة والإعدادات الإقليمية الافتراضية",
     platformNameLabel: "اسم المنصة",
     taglineLabel: "الشعار التجاري",
@@ -773,14 +785,12 @@ const de: AdminDictionary = {
     completionRate: "Kursabschlussrate",
     platformActivityCount: "Protokollierte Audit-Ereignisse",
     activityChartTitle: "Plattformaktivität & Lerntelemetrie",
-    activityChartDescription:
-      "Echtzeitverteilung von Plattformkonten und akademischen Ressourcen.",
+    activityChartDescription: "Echtzeitverteilung von Plattformkonten und akademischen Ressourcen.",
     completionChartTitle: "Einschreibungs- & Abschlussaufschlüsselung",
     completionChartDescription:
       "Aktueller Status der Kursregistrierungen Studierender auf der Plattform.",
     recentAuditTitle: "Letzte administrative & sicherheitsrelevante Aktivität",
-    recentAuditDescription:
-      "Neueste verifizierte Ereignisse, aufgezeichnet in public.audit_logs.",
+    recentAuditDescription: "Neueste verifizierte Ereignisse, aufgezeichnet in public.audit_logs.",
   },
   users: {
     title: "Benutzer- & Rollenverwaltung",
@@ -800,8 +810,7 @@ const de: AdminDictionary = {
     departmentLabel: "Fachbereich",
     levelLabel: "Bildungsniveau",
     sendPasswordReset: "E-Mail zum Zurücksetzen des Passworts senden",
-    passwordResetSentToast:
-      "E-Mail zum Zurücksetzen des Passworts über Supabase Auth versandt.",
+    passwordResetSentToast: "E-Mail zum Zurücksetzen des Passworts über Supabase Auth versandt.",
     activateAccount: "Konto aktivieren",
     suspendAccount: "Konto sperren",
     statusUpdatedToast: "Status des Benutzerkontos aktualisiert.",
@@ -811,8 +820,7 @@ const de: AdminDictionary = {
     customPermissionsTitle: "Benutzerdefinierte Berechtigungsüberschreibungen",
     grantPermission: "Gewähren",
     revokePermission: "Entziehen",
-    permissionUpdatedToast:
-      "Berechtigungsüberschreibung des Benutzers aktualisiert.",
+    permissionUpdatedToast: "Berechtigungsüberschreibung des Benutzers aktualisiert.",
     teacherRequestApprove: "Als Lehrkraft genehmigen",
     teacherRequestReject: "Anfrage ablehnen",
     teacherRequestReviewedToast: "Lehrkräfte-Anfrage überprüft und aktualisiert.",
@@ -820,8 +828,7 @@ const de: AdminDictionary = {
     bulkImportDescription:
       "Tabellenkalkulation (.csv / .txt aus Excel exportiert) mit Spalten hochladen: full_name, email, role, phone, department_code, level_code. Alle Zeilen werden vor dem Import validiert.",
     bulkTemplateDownload: "Excel CSV-Vorlage herunterladen",
-    bulkUploadLabel:
-      "Tabellenkalkulationsdatei (.csv, .tsv) auswählen oder Zeilen einfügen",
+    bulkUploadLabel: "Tabellenkalkulationsdatei (.csv, .tsv) auswählen oder Zeilen einfügen",
     bulkValidateButton: "Einträge validieren",
     bulkImportValidButton: "Validierte Konten importieren",
     bulkValidRowsCount: "Bereit zum Import gültige Zeilen",
@@ -899,8 +906,7 @@ const de: AdminDictionary = {
       "Umfassende Studierendenleistung, Klassenvergleiche, schwierige Fächer-Diagnostik, Bestehens-/Durchfallquoten, Lehrkräfteleistung und PDF/Excel-Exporte.",
     studentPerformanceTitle: "Zusammenfassung Studierendenleistung",
     classComparisonTitle: "Vergleich Fachbereich & Klassenkohorte",
-    difficultSubjectsTitle:
-      "Schwierige Fächer & Prüfungsanalyse (niedrigste Durchschnittswerte)",
+    difficultSubjectsTitle: "Schwierige Fächer & Prüfungsanalyse (niedrigste Durchschnittswerte)",
     passFailRateTitle: "Prüfungsbestehens- vs. -durchfallverteilung",
     teacherPerformanceTitle: "Dozentenleistung & Bewertungsbericht",
     monthlyPerformanceTitle: "Monatliche Einschreibungs- & Prüfungsaktivität",
@@ -926,13 +932,11 @@ const de: AdminDictionary = {
     timestampCol: "Zeitstempel (UTC)",
     trustDevice: "Als vertrauenswürdig markieren",
     untrustDevice: "Vertrauen entziehen",
-    backupStatusHealthy:
-      "PostgreSQL 17 WAL-Archivierung & tägliche Snapshots aktiv",
+    backupStatusHealthy: "PostgreSQL 17 WAL-Archivierung & tägliche Snapshots aktiv",
     backupPitrTitle: "Automatisierte Backups & Point-in-Time Recovery (PITR)",
     backupPitrDescription:
       "Supabase PostgreSQL führt automatisierte tägliche Backups und Transaktionsprotokoll-Archivierung durch. Schema-Migrationen werden deterministisch in supabase/migrations/ nachverfolgt.",
-    backupRlsVerificationTitle:
-      "Row-Level Security & Geheimnis-Isolationshaltung",
+    backupRlsVerificationTitle: "Row-Level Security & Geheimnis-Isolationshaltung",
     backupRlsVerificationDescription:
       "100 % der öffentlichen Tabellen erzwingen Row-Level Security (RLS). Sensible Anmeldeinformationen und service_role-Schlüssel werden strikt serverseitig isoliert.",
   },
@@ -951,8 +955,7 @@ const de: AdminDictionary = {
     typeLabel: "Kategorie",
     titleLabel: "Benachrichtigungstitel",
     bodyLabel: "Nachrichteninhalt",
-    scheduleForLabel:
-      "Zustellung planen (optional UTC/Lokalzeit)",
+    scheduleForLabel: "Zustellung planen (optional UTC/Lokalzeit)",
     isAnnouncementLabel: "Als offizielle Plattformankündigung festpinnen",
     sendNotificationButton: "Benachrichtigung versenden",
     sentSuccessToast: "Benachrichtigung an Empfänger versandt.",
@@ -969,14 +972,12 @@ const de: AdminDictionary = {
     defaultThemeLabel: "Standard-Theme-Einstellung",
     securityPolicyTitle: "Sicherheits- & akademische Richtlinien",
     maxExamViolationsLabel: "Standardmaximal erlaubte Prüfungsverstöße",
-    requireTeacherApprovalLabel:
-      "Admin-Zulassung für Lehrkräfte-Registrierungen erforderlich",
+    requireTeacherApprovalLabel: "Admin-Zulassung für Lehrkräfte-Registrierungen erforderlich",
     allowStudentSelfEnrollmentLabel:
       "Studierenden Selbst-Einschreibung in veröffentlichte Kurse erlauben",
     maintenanceModeLabel: "Wartungsbanner aktivieren",
     saveSettingsButton: "Plattform-Einstellungen speichern",
-    settingsSavedToast:
-      "Globale Plattform-Einstellungen aktualisiert und geprüft.",
+    settingsSavedToast: "Globale Plattform-Einstellungen aktualisiert und geprüft.",
   },
 };
 
@@ -1020,8 +1021,7 @@ const it: AdminDictionary = {
     previous: "Precedente",
     next: "Successivo",
     noRecordsTitle: "Nessun record trovato",
-    noRecordsDescription:
-      "I record dal database Supabase appariranno qui non appena creati.",
+    noRecordsDescription: "I record dal database Supabase appariranno qui non appena creati.",
   },
   overview: {
     title: "Centro di Controllo Admin",
@@ -1042,8 +1042,7 @@ const it: AdminDictionary = {
     completionChartDescription:
       "Stato attuale delle iscrizioni studentesche ai corsi sulla piattaforma.",
     recentAuditTitle: "Attività Amministrativa e di Sicurezza Recente",
-    recentAuditDescription:
-      "Ultimi eventi verificati registrati in public.audit_logs.",
+    recentAuditDescription: "Ultimi eventi verificati registrati in public.audit_logs.",
   },
   users: {
     title: "Gestione Utenti e Ruoli",
@@ -1063,8 +1062,7 @@ const it: AdminDictionary = {
     departmentLabel: "Dipartimento",
     levelLabel: "Livello Educativo",
     sendPasswordReset: "Invia Email di Reimpostazione Password",
-    passwordResetSentToast:
-      "Email di reimpostazione password inviata tramite Supabase Auth.",
+    passwordResetSentToast: "Email di reimpostazione password inviata tramite Supabase Auth.",
     activateAccount: "Attiva Account",
     suspendAccount: "Sospendi Account",
     statusUpdatedToast: "Stato account utente aggiornato.",
@@ -1082,8 +1080,7 @@ const it: AdminDictionary = {
     bulkImportDescription:
       "Carica un foglio di calcolo (.csv / .txt esportato da Excel) con colonne: full_name, email, role, phone, department_code, level_code. Tutte le righe vengono validate prima dell'importazione.",
     bulkTemplateDownload: "Scarica Modello Excel CSV",
-    bulkUploadLabel:
-      "Seleziona Foglio di Calcolo (.csv, .tsv) o Incolla Righe",
+    bulkUploadLabel: "Seleziona Foglio di Calcolo (.csv, .tsv) o Incolla Righe",
     bulkValidateButton: "Valida Record",
     bulkImportValidButton: "Importa Account Validati",
     bulkValidRowsCount: "Righe valide pronte per l'importazione",
@@ -1161,8 +1158,7 @@ const it: AdminDictionary = {
       "Performance studenti completa, comparazione classi, diagnosi materie difficili, tassi promozione/bocciatura, performance docenti ed esportazioni PDF/Excel.",
     studentPerformanceTitle: "Riepilogo Performance Studenti",
     classComparisonTitle: "Confronto Dipartimento e Classe Coorte",
-    difficultSubjectsTitle:
-      "Analisi Materie Difficili e Esami (Voti Medi Più Bassi)",
+    difficultSubjectsTitle: "Analisi Materie Difficili e Esami (Voti Medi Più Bassi)",
     passFailRateTitle: "Distribuzione Promossi vs Bocciati agli Esami",
     teacherPerformanceTitle: "Report Performance e Valutazione Insegnanti",
     monthlyPerformanceTitle: "Attività Mensile Iscrizioni ed Esami",
@@ -1188,13 +1184,11 @@ const it: AdminDictionary = {
     timestampCol: "Timestamp (UTC)",
     trustDevice: "Segna come Affidabile",
     untrustDevice: "Revoca Affidabilità",
-    backupStatusHealthy:
-      "Archiviazione WAL PostgreSQL 17 e Snapshot Giornalieri Attivi",
+    backupStatusHealthy: "Archiviazione WAL PostgreSQL 17 e Snapshot Giornalieri Attivi",
     backupPitrTitle: "Backup Automatizzati e Point-in-Time Recovery (PITR)",
     backupPitrDescription:
       "Supabase PostgreSQL mantiene backup automatizzati giornalieri e archiviazione dei log delle transazioni. Le migrazioni dello schema sono tracciate deterministicamente in supabase/migrations/.",
-    backupRlsVerificationTitle:
-      "Protezione Row-Level Security e Isolamento Segreti",
+    backupRlsVerificationTitle: "Protezione Row-Level Security e Isolamento Segreti",
     backupRlsVerificationDescription:
       "Il 100% delle tabelle pubbliche applica la Row-Level Security (RLS). Credenziali sensibili e chiavi service_role sono isolate strettamente sul server.",
   },
@@ -1223,23 +1217,18 @@ const it: AdminDictionary = {
     title: "Impostazioni Piattaforma Admin",
     subtitle:
       "Configura identità globale della piattaforma, valori predefiniti lingua e tema, soglie di sicurezza esami e politiche di registrazione utenti.",
-    platformIdentityTitle:
-      "Informazioni Piattaforma e Valori Predefiniti Regionali",
+    platformIdentityTitle: "Informazioni Piattaforma e Valori Predefiniti Regionali",
     platformNameLabel: "Nome Piattaforma",
     taglineLabel: "Slogan del Marchio",
     defaultLocaleLabel: "Lingua Predefinita dell'Interfaccia",
     defaultThemeLabel: "Preferenza Tema Predefinita",
     securityPolicyTitle: "Politiche di Sicurezza e Accademiche",
-    maxExamViolationsLabel:
-      "Numero Max Consentito di Violazioni d'Esame Predefinito",
-    requireTeacherApprovalLabel:
-      "Richiedi Approvazione Admin per Registrazioni Docenti",
-    allowStudentSelfEnrollmentLabel:
-      "Consenti agli Studenti l'Autoiiscrizione in Corsi Pubblicati",
+    maxExamViolationsLabel: "Numero Max Consentito di Violazioni d'Esame Predefinito",
+    requireTeacherApprovalLabel: "Richiedi Approvazione Admin per Registrazioni Docenti",
+    allowStudentSelfEnrollmentLabel: "Consenti agli Studenti l'Autoiiscrizione in Corsi Pubblicati",
     maintenanceModeLabel: "Abilita Banner di Manutenzione",
     saveSettingsButton: "Salva Impostazioni Piattaforma",
-    settingsSavedToast:
-      "Impostazioni globali della piattaforma aggiornate e controllate.",
+    settingsSavedToast: "Impostazioni globali della piattaforma aggiornate e controllate.",
   },
 };
 
@@ -1305,8 +1294,7 @@ const fr: AdminDictionary = {
     completionChartDescription:
       "Statut en direct des inscriptions étudiantes aux cours sur la plateforme.",
     recentAuditTitle: "Activité Administrative et de Sécurité Récente",
-    recentAuditDescription:
-      "Derniers événements vérifiés enregistrés dans public.audit_logs.",
+    recentAuditDescription: "Derniers événements vérifiés enregistrés dans public.audit_logs.",
   },
   users: {
     title: "Gestion des Utilisateurs et des Rôles",
@@ -1326,8 +1314,7 @@ const fr: AdminDictionary = {
     departmentLabel: "Département",
     levelLabel: "Niveau Éducatif",
     sendPasswordReset: "Envoyer l'E-mail de Réinitialisation du Mot de Passe",
-    passwordResetSentToast:
-      "E-mail de réinitialisation du mot de passe envoyé via Supabase Auth.",
+    passwordResetSentToast: "E-mail de réinitialisation du mot de passe envoyé via Supabase Auth.",
     activateAccount: "Activer le Compte",
     suspendAccount: "Suspendre le Compte",
     statusUpdatedToast: "Statut du compte utilisateur mis à jour.",
@@ -1345,8 +1332,7 @@ const fr: AdminDictionary = {
     bulkImportDescription:
       "Téléchargez une feuille de calcul (.csv / .txt exporté depuis Excel) avec les colonnes: full_name, email, role, phone, department_code, level_code. Toutes les lignes sont validées avant l'importation.",
     bulkTemplateDownload: "Télécharger le Modèle Excel CSV",
-    bulkUploadLabel:
-      "Sélectionner une Feuille de Calcul (.csv, .tsv) ou Coller des Lignes",
+    bulkUploadLabel: "Sélectionner une Feuille de Calcul (.csv, .tsv) ou Coller des Lignes",
     bulkValidateButton: "Valider les Enregistrements",
     bulkImportValidButton: "Importer les Comptes Validés",
     bulkValidRowsCount: "Lignes valides prêtes à importer",
@@ -1451,13 +1437,11 @@ const fr: AdminDictionary = {
     timestampCol: "Horodatage (UTC)",
     trustDevice: "Marquer comme de Confiance",
     untrustDevice: "Révoquer la Confiance",
-    backupStatusHealthy:
-      "Archivage WAL PostgreSQL 17 et Snapshots Quotidiens Actifs",
+    backupStatusHealthy: "Archivage WAL PostgreSQL 17 et Snapshots Quotidiens Actifs",
     backupPitrTitle: "Sauvegardes Automatisées et Récupération à un Instant T (PITR)",
     backupPitrDescription:
       "Supabase PostgreSQL maintient des sauvegardes automatisées quotidiennes et l'archivage des journaux de transactions. Les migrations de schéma sont suivies de manière déterministe dans supabase/migrations/.",
-    backupRlsVerificationTitle:
-      "Posture Sécurité au Niveau des Lignes et Isolation des Secrets",
+    backupRlsVerificationTitle: "Posture Sécurité au Niveau des Lignes et Isolation des Secrets",
     backupRlsVerificationDescription:
       "100 % des tables publiques appliquent la sécurité au niveau des lignes (RLS). Les informations d'identification sensibles et les clés service_role sont isolées strictement côté serveur.",
   },
@@ -1486,23 +1470,18 @@ const fr: AdminDictionary = {
     title: "Paramètres de la Plateforme Admin",
     subtitle:
       "Configurez l'identité globale de la plateforme, les valeurs par défaut de langue et de thème, les seuils de sécurité des examens et les politiques d'inscription des utilisateurs.",
-    platformIdentityTitle:
-      "Informations sur la Plateforme et Valeurs par Défaut Régionales",
+    platformIdentityTitle: "Informations sur la Plateforme et Valeurs par Défaut Régionales",
     platformNameLabel: "Nom de la Plateforme",
     taglineLabel: "Slogan de la Marque",
     defaultLocaleLabel: "Langue par Défaut de l'Interface",
     defaultThemeLabel: "Préférence de Thème par Défaut",
     securityPolicyTitle: "Politiques de Sécurité et Académiques",
-    maxExamViolationsLabel:
-      "Nombre Max de Violations d'Examen Autorisé par Défaut",
-    requireTeacherApprovalLabel:
-      "Exiger l'Approbation Admin pour les Inscriptions d'Enseignants",
-    allowStudentSelfEnrollmentLabel:
-      "Autoriser les Étudiants à S'Auto-Inscrire aux Cours Publiés",
+    maxExamViolationsLabel: "Nombre Max de Violations d'Examen Autorisé par Défaut",
+    requireTeacherApprovalLabel: "Exiger l'Approbation Admin pour les Inscriptions d'Enseignants",
+    allowStudentSelfEnrollmentLabel: "Autoriser les Étudiants à S'Auto-Inscrire aux Cours Publiés",
     maintenanceModeLabel: "Activer la Bannière de Maintenance",
     saveSettingsButton: "Enregistrer les Paramètres de la Plateforme",
-    settingsSavedToast:
-      "Paramètres globaux de la plateforme mis à jour et audités.",
+    settingsSavedToast: "Paramètres globaux de la plateforme mis à jour et audités.",
   },
 };
 

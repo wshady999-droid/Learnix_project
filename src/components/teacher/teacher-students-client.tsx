@@ -19,13 +19,7 @@ import { EmptyState } from "@/components/feedback/empty-state";
 import { useLocale } from "@/components/i18n/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -45,25 +39,15 @@ import {
 } from "@/components/ui/table";
 import { getTeacherDictionary } from "@/i18n/teacher-dictionaries";
 import { cn } from "@/lib/utils";
-import {
-  teacherSendStudentFeedbackAction,
-} from "@/services/teacher/actions";
-import type {
-  AssignedStudentRow,
-  TeacherStudentsData,
-} from "@/services/teacher/queries";
+import { teacherSendStudentFeedbackAction } from "@/services/teacher/actions";
+import type { AssignedStudentRow, TeacherStudentsData } from "@/services/teacher/queries";
 
 interface TeacherStudentsClientProps {
   data: TeacherStudentsData;
 }
 
 type RosterFilterPreset =
-  | "all"
-  | "top10"
-  | "lowest10"
-  | "highest_grades"
-  | "lowest_grades"
-  | "attention";
+  "all" | "top10" | "lowest10" | "highest_grades" | "lowest_grades" | "attention";
 
 export function TeacherStudentsClient({ data }: TeacherStudentsClientProps) {
   const router = useRouter();
@@ -71,27 +55,18 @@ export function TeacherStudentsClient({ data }: TeacherStudentsClientProps) {
   const t = getTeacherDictionary(locale);
   const [isPending, startTransition] = useTransition();
 
-  const [activeTab, setActiveTab] = useState<
-    "roster" | "falling-behind" | "feedback"
-  >("roster");
+  const [activeTab, setActiveTab] = useState<"roster" | "falling-behind" | "feedback">("roster");
   const [selectedCourseFilter, setSelectedCourseFilter] = useState<string>(
     data.courses[0]?.id ?? "all",
   );
   const [rosterPreset, setRosterPreset] = useState<RosterFilterPreset>("all");
   const [search, setSearch] = useState("");
-  const [profileStudent, setProfileStudent] =
-    useState<AssignedStudentRow | null>(null);
+  const [profileStudent, setProfileStudent] = useState<AssignedStudentRow | null>(null);
 
   // Feedback / Announcement form state
-  const [feedbackMode, setFeedbackMode] = useState<"personal" | "course">(
-    "personal",
-  );
-  const [targetStudentId, setTargetStudentId] = useState<string>(
-    data.students[0]?.studentId ?? "",
-  );
-  const [targetCourseId, setTargetCourseId] = useState<string>(
-    data.courses[0]?.id ?? "",
-  );
+  const [feedbackMode, setFeedbackMode] = useState<"personal" | "course">("personal");
+  const [targetStudentId, setTargetStudentId] = useState<string>(data.students[0]?.studentId ?? "");
+  const [targetCourseId, setTargetCourseId] = useState<string>(data.courses[0]?.id ?? "");
   const [feedbackSubject, setFeedbackSubject] = useState("");
   const [feedbackBody, setFeedbackBody] = useState("");
 
@@ -116,16 +91,12 @@ export function TeacherStudentsClient({ data }: TeacherStudentsClientProps) {
           needsAttention: stu.isFallingBehind,
         };
       }
-      const cm = stu.enrolledCourses.find(
-        (ec) => ec.courseId === selectedCourseFilter,
-      );
+      const cm = stu.enrolledCourses.find((ec) => ec.courseId === selectedCourseFilter);
       const progressPercent = cm?.progressPercent ?? 0;
       const assignmentAvgPercent = cm?.assignmentAveragePercent ?? 0;
       const quizAvgPercent = cm?.quizAveragePercent ?? 0;
       const overallPercent = cm?.overallPerformancePercent ?? 0;
-      const needsAttention =
-        progressPercent < 35 ||
-        (overallPercent > 0 && overallPercent < 60);
+      const needsAttention = progressPercent < 35 || (overallPercent > 0 && overallPercent < 60);
       return {
         raw: stu,
         progressPercent,
@@ -150,13 +121,9 @@ export function TeacherStudentsClient({ data }: TeacherStudentsClientProps) {
     if (rosterPreset === "attention") {
       list = list.filter((item) => item.needsAttention);
     } else if (rosterPreset === "top10") {
-      list = [...list]
-        .sort((a, b) => b.overallPercent - a.overallPercent)
-        .slice(0, 10);
+      list = [...list].sort((a, b) => b.overallPercent - a.overallPercent).slice(0, 10);
     } else if (rosterPreset === "lowest10") {
-      list = [...list]
-        .sort((a, b) => a.overallPercent - b.overallPercent)
-        .slice(0, 10);
+      list = [...list].sort((a, b) => a.overallPercent - b.overallPercent).slice(0, 10);
     } else if (rosterPreset === "highest_grades") {
       list = [...list].sort((a, b) => b.overallPercent - a.overallPercent);
     } else if (rosterPreset === "lowest_grades") {
@@ -193,18 +160,13 @@ export function TeacherStudentsClient({ data }: TeacherStudentsClientProps) {
     });
   }
 
-  const chatQuerySuffix =
-    selectedCourseFilter !== "all" ? `&courseId=${selectedCourseFilter}` : "";
+  const chatQuerySuffix = selectedCourseFilter !== "all" ? `&courseId=${selectedCourseFilter}` : "";
 
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">
-          {t.students.title}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {t.students.subtitle}
-        </p>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">{t.students.title}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">{t.students.subtitle}</p>
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -251,7 +213,7 @@ export function TeacherStudentsClient({ data }: TeacherStudentsClientProps) {
               </select>
             </div>
 
-            <div className="relative min-w-[240px] flex-1 max-w-sm">
+            <div className="relative max-w-sm min-w-[240px] flex-1">
               <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={search}
@@ -303,9 +265,7 @@ export function TeacherStudentsClient({ data }: TeacherStudentsClientProps) {
                       <TableHead>Quiz Avg</TableHead>
                       <TableHead>Overall Performance</TableHead>
                       <TableHead>Last Activity</TableHead>
-                      <TableHead className="text-right">
-                        {t.common.actions}
-                      </TableHead>
+                      <TableHead className="text-right">{t.common.actions}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -314,12 +274,8 @@ export function TeacherStudentsClient({ data }: TeacherStudentsClientProps) {
                       return (
                         <TableRow key={stu.studentId}>
                           <TableCell>
-                            <p className="font-semibold text-foreground">
-                              {stu.fullName}
-                            </p>
-                            <p className="font-mono text-xs text-muted-foreground">
-                              {stu.email}
-                            </p>
+                            <p className="font-semibold text-foreground">{stu.fullName}</p>
+                            <p className="font-mono text-xs text-muted-foreground">{stu.email}</p>
                           </TableCell>
                           <TableCell className="font-mono text-xs">
                             {item.progressPercent}%
@@ -335,30 +291,20 @@ export function TeacherStudentsClient({ data }: TeacherStudentsClientProps) {
                               <span className="font-mono text-xs font-semibold text-foreground">
                                 {item.overallPercent}%
                               </span>
-                              <Badge
-                                variant={
-                                  item.needsAttention ? "destructive" : "gold"
-                                }
-                              >
-                                {item.needsAttention
-                                  ? "Needs Attention"
-                                  : "On Track"}
+                              <Badge variant={item.needsAttention ? "destructive" : "gold"}>
+                                {item.needsAttention ? "Needs Attention" : "On Track"}
                               </Badge>
                             </div>
                           </TableCell>
                           <TableCell className="font-mono text-xs text-muted-foreground">
                             {item.lastActivityAt
-                              ? item.lastActivityAt
-                                  .slice(0, 16)
-                                  .replace("T", " ")
+                              ? item.lastActivityAt.slice(0, 16).replace("T", " ")
                               : "No activity"}
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="flex justify-end gap-1.5">
                               <Button asChild variant="gold" size="sm">
-                                <Link
-                                  href={`/messages?userId=${stu.studentId}${chatQuerySuffix}`}
-                                >
+                                <Link href={`/messages?userId=${stu.studentId}${chatQuerySuffix}`}>
                                   <MessageSquare className="size-3.5" />
                                   <span>Chat</span>
                                 </Link>
@@ -387,9 +333,7 @@ export function TeacherStudentsClient({ data }: TeacherStudentsClientProps) {
       {activeTab === "falling-behind" && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">
-              {t.students.tabFallingBehind}
-            </CardTitle>
+            <CardTitle className="text-base">{t.students.tabFallingBehind}</CardTitle>
             <CardDescription>
               Students with course progress below 35% or quiz/assignment average below 60%.
             </CardDescription>
@@ -410,14 +354,10 @@ export function TeacherStudentsClient({ data }: TeacherStudentsClientProps) {
                   >
                     <div className="space-y-1">
                       <div className="flex items-center justify-between">
-                        <p className="text-sm font-semibold text-foreground">
-                          {stu.fullName}
-                        </p>
+                        <p className="text-sm font-semibold text-foreground">{stu.fullName}</p>
                         <Badge variant="destructive">Needs Attention</Badge>
                       </div>
-                      <p className="font-mono text-muted-foreground">
-                        {stu.email}
-                      </p>
+                      <p className="font-mono text-muted-foreground">{stu.email}</p>
                       <div className="mt-2 flex flex-wrap gap-3 pt-1">
                         <span>Progress: {stu.averageProgressPercent}%</span>
                         <span>Assign Avg: {stu.assignmentAveragePercent}%</span>
@@ -431,11 +371,7 @@ export function TeacherStudentsClient({ data }: TeacherStudentsClientProps) {
                           <span>Chat</span>
                         </Link>
                       </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setProfileStudent(stu)}
-                      >
+                      <Button variant="outline" size="sm" onClick={() => setProfileStudent(stu)}>
                         <Eye className="size-3.5" />
                         <span>{t.students.openProfileButton}</span>
                       </Button>
@@ -451,12 +387,8 @@ export function TeacherStudentsClient({ data }: TeacherStudentsClientProps) {
       {activeTab === "feedback" && (
         <Card className="max-w-2xl">
           <CardHeader>
-            <CardTitle className="text-base">
-              {t.students.sendFeedbackTitle}
-            </CardTitle>
-            <CardDescription>
-              {t.students.sendFeedbackDescription}
-            </CardDescription>
+            <CardTitle className="text-base">{t.students.sendFeedbackTitle}</CardTitle>
+            <CardDescription>{t.students.sendFeedbackDescription}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-1.5">
@@ -464,16 +396,10 @@ export function TeacherStudentsClient({ data }: TeacherStudentsClientProps) {
               <select
                 className={cn(fieldBase, "h-9 w-full")}
                 value={feedbackMode}
-                onChange={(e) =>
-                  setFeedbackMode(e.target.value as "personal" | "course")
-                }
+                onChange={(e) => setFeedbackMode(e.target.value as "personal" | "course")}
               >
-                <option value="personal">
-                  {t.students.modePersonalFeedback}
-                </option>
-                <option value="course">
-                  {t.students.modeCourseAnnouncement}
-                </option>
+                <option value="personal">{t.students.modePersonalFeedback}</option>
+                <option value="course">{t.students.modeCourseAnnouncement}</option>
               </select>
             </div>
 
@@ -528,11 +454,7 @@ export function TeacherStudentsClient({ data }: TeacherStudentsClientProps) {
               />
             </div>
 
-            <Button
-              variant="gold"
-              disabled={isPending}
-              onClick={handleSendFeedback}
-            >
+            <Button variant="gold" disabled={isPending} onClick={handleSendFeedback}>
               <Send className="size-4" />
               <span>{t.students.sendDispatchButton}</span>
             </Button>
@@ -585,24 +507,16 @@ export function TeacherStudentsClient({ data }: TeacherStudentsClientProps) {
               </div>
 
               <div className="space-y-2">
-                <h4 className="font-semibold text-foreground">
-                  {t.students.enrolledCoursesLabel}
-                </h4>
+                <h4 className="font-semibold text-foreground">{t.students.enrolledCoursesLabel}</h4>
                 {profileStudent.enrolledCourses.map((ec) => (
                   <div
                     key={ec.courseId}
                     className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/80 p-2.5"
                   >
-                    <span className="font-medium text-foreground">
-                      {ec.courseTitle}
-                    </span>
+                    <span className="font-medium text-foreground">{ec.courseTitle}</span>
                     <div className="flex items-center gap-1.5">
-                      <Badge variant="outline">
-                        Progress {ec.progressPercent}%
-                      </Badge>
-                      <Badge variant="gold">
-                        Overall {ec.overallPerformancePercent}%
-                      </Badge>
+                      <Badge variant="outline">Progress {ec.progressPercent}%</Badge>
+                      <Badge variant="gold">Overall {ec.overallPerformancePercent}%</Badge>
                     </div>
                   </div>
                 ))}
@@ -614,26 +528,17 @@ export function TeacherStudentsClient({ data }: TeacherStudentsClientProps) {
                   <span>{t.students.recentActivityTitle}</span>
                 </h4>
                 {profileStudent.recentActivity.length === 0 ? (
-                  <p className="text-muted-foreground">
-                    No recent study activity recorded yet.
-                  </p>
+                  <p className="text-muted-foreground">No recent study activity recorded yet.</p>
                 ) : (
                   profileStudent.recentActivity.map((act) => (
-                    <div
-                      key={act.id}
-                      className="rounded-lg border border-border/70 p-2.5"
-                    >
+                    <div key={act.id} className="rounded-lg border border-border/70 p-2.5">
                       <div className="flex items-center justify-between">
-                        <span className="font-medium text-foreground">
-                          {act.title}
-                        </span>
+                        <span className="font-medium text-foreground">{act.title}</span>
                         <span className="font-mono text-[11px] text-muted-foreground">
                           {act.timestamp.slice(0, 16).replace("T", " ")}
                         </span>
                       </div>
-                      <p className="mt-0.5 text-muted-foreground">
-                        {act.detail}
-                      </p>
+                      <p className="mt-0.5 text-muted-foreground">{act.detail}</p>
                     </div>
                   ))
                 )}

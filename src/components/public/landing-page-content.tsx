@@ -40,13 +40,7 @@ import { PublicFooter } from "@/components/public/public-footer";
 import { PublicNavbar } from "@/components/public/public-navbar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Form,
   FormControl,
@@ -67,8 +61,7 @@ const arabicFont = IBM_Plex_Sans_Arabic({
   preload: false,
 });
 
-const useIsoLayoutEffect =
-  typeof window !== "undefined" ? useLayoutEffect : useEffect;
+const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 const FEATURE_ICONS = {
   "online-courses": BookOpen,
@@ -200,9 +193,7 @@ export function LandingPageContent() {
 
       const cs = window.getComputedStyle(area);
       const available =
-        area.clientHeight -
-        parseFloat(cs.paddingTop) -
-        parseFloat(cs.paddingBottom);
+        area.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
 
       let scale = 1;
       while (content.offsetHeight > available && scale > 0.5) {
@@ -217,17 +208,11 @@ export function LandingPageContent() {
     document.fonts?.ready.then(fit);
 
     return () => observer.disconnect();
-  }, [
-    locale,
-    t.hero.eyebrow,
-    t.hero.headlineStart,
-    t.hero.headlineHighlight,
-    t.hero.description,
-  ]);
+  }, [locale, t.hero.eyebrow, t.hero.headlineStart, t.hero.headlineHighlight, t.hero.description]);
 
   return (
     <div
-      className={`${arabicFont.variable} flex min-h-dvh flex-col bg-[#FAF9F4] text-[#0a1f1d] lg:rtl:[font-family:var(--font-arabic),sans-serif] lg:rtl:[&_*]:!tracking-normal lg:rtl:[&_h2]:!leading-snug dark:bg-[#0a1f1d] dark:text-[#FAF9F4]`}
+      className={`${arabicFont.variable} flex min-h-dvh flex-col bg-[#FAF9F4] text-[#0a1f1d] lg:rtl:[font-family:var(--font-arabic),sans-serif] dark:bg-[#0a1f1d] dark:text-[#FAF9F4] lg:rtl:[&_*]:!tracking-normal lg:rtl:[&_h2]:!leading-snug`}
     >
       <a
         href="#main-content"
@@ -260,7 +245,7 @@ export function LandingPageContent() {
 
           <div
             ref={heroAreaRef}
-            className="relative z-10 min-h-0 w-full flex-1 overflow-hidden px-6 py-4 rtl:pt-10 rtl:sm:pt-20 sm:flex-none sm:overflow-visible sm:px-12 sm:pt-20 sm:pb-32 lg:px-20 xl:px-24"
+            className="relative z-10 min-h-0 w-full flex-1 overflow-hidden px-6 py-4 sm:flex-none sm:overflow-visible sm:px-12 sm:pt-20 sm:pb-32 lg:px-20 xl:px-24 rtl:pt-10 rtl:sm:pt-20"
           >
             {/* text-start / items-start: شمال في الإنجليزي وباقي اللغات LTR، ويمين في العربي تلقائيًا */}
             <div
@@ -272,7 +257,7 @@ export function LandingPageContent() {
                 <span>{t.hero.eyebrow || "AI-Powered Learning"}</span>
               </div>
 
-              <h1 className="text-[length:calc(2.25rem*var(--hs,1))] leading-[1.15] font-extrabold tracking-tight text-[#0a1f1d] sm:text-5xl sm:leading-none lg:text-6xl lg:rtl:font-bold lg:rtl:leading-[1.35] dark:text-white">
+              <h1 className="text-[length:calc(2.25rem*var(--hs,1))] leading-[1.15] font-extrabold tracking-tight text-[#0a1f1d] sm:text-5xl sm:leading-none lg:text-6xl lg:rtl:leading-[1.35] lg:rtl:font-bold dark:text-white">
                 {t.hero.headlineStart || "Elevate Understanding"} <br />
                 <span className="text-emerald-500">
                   {t.hero.headlineHighlight || "with Learnix"}
@@ -372,8 +357,7 @@ export function LandingPageContent() {
 
             <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
               {t.about.pillars.map((pillar) => {
-                const Icon =
-                  ABOUT_ICONS[pillar.id as keyof typeof ABOUT_ICONS] ?? Layers;
+                const Icon = ABOUT_ICONS[pillar.id as keyof typeof ABOUT_ICONS] ?? Layers;
                 return (
                   <Card
                     key={pillar.id}
@@ -423,9 +407,7 @@ export function LandingPageContent() {
 
             <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {t.features.items.map((feature) => {
-                const Icon =
-                  FEATURE_ICONS[feature.id as keyof typeof FEATURE_ICONS] ??
-                  BookOpen;
+                const Icon = FEATURE_ICONS[feature.id as keyof typeof FEATURE_ICONS] ?? BookOpen;
                 return (
                   <Card
                     key={feature.id}
@@ -658,9 +640,7 @@ export function LandingPageContent() {
 
             <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {t.whyChoose.items.map((adv) => {
-                const Icon =
-                  ADVANTAGE_ICONS[adv.id as keyof typeof ADVANTAGE_ICONS] ??
-                  Sparkles;
+                const Icon = ADVANTAGE_ICONS[adv.id as keyof typeof ADVANTAGE_ICONS] ?? Sparkles;
                 return (
                   <Card
                     key={adv.id}
@@ -809,11 +789,8 @@ export function LandingPageContent() {
                 <CardContent>
                   <Form {...form} key={locale}>
                     <form
-                      onSubmit={form.handleSubmit(
-                        onSubmitContact,
-                        onInvalidContact,
-                      )}
-                      className="space-y-4 [&_input]:border-gray-300 [&_input]:bg-white [&_input]:text-[#0a1f1d] [&_input]:placeholder:text-gray-400 [&_label]:text-[#0a1f1d] [&_textarea]:border-gray-300 [&_textarea]:bg-white [&_textarea]:text-[#0a1f1d] [&_textarea]:placeholder:text-gray-400 dark:[&_input]:border-white/10 dark:[&_input]:bg-white/5 dark:[&_input]:text-[#FAF9F4] dark:[&_input]:placeholder:text-[#7A9993] dark:[&_label]:text-[#FAF9F4] dark:[&_textarea]:border-white/10 dark:[&_textarea]:bg-white/5 dark:[&_textarea]:text-[#FAF9F4] dark:[&_textarea]:placeholder:text-[#7A9993]"
+                      onSubmit={form.handleSubmit(onSubmitContact, onInvalidContact)}
+                      className="space-y-4 [&_input]:border-gray-300 [&_input]:bg-white [&_input]:text-[#0a1f1d] [&_input]:placeholder:text-gray-400 dark:[&_input]:border-white/10 dark:[&_input]:bg-white/5 dark:[&_input]:text-[#FAF9F4] dark:[&_input]:placeholder:text-[#7A9993] [&_label]:text-[#0a1f1d] dark:[&_label]:text-[#FAF9F4] [&_textarea]:border-gray-300 [&_textarea]:bg-white [&_textarea]:text-[#0a1f1d] [&_textarea]:placeholder:text-gray-400 dark:[&_textarea]:border-white/10 dark:[&_textarea]:bg-white/5 dark:[&_textarea]:text-[#FAF9F4] dark:[&_textarea]:placeholder:text-[#7A9993]"
                       noValidate
                     >
                       <div className="grid gap-4 sm:grid-cols-2">
@@ -862,10 +839,7 @@ export function LandingPageContent() {
                           <FormItem>
                             <FormLabel>{t.contact.form.subjectLabel}</FormLabel>
                             <FormControl>
-                              <Input
-                                placeholder={t.contact.form.subjectPlaceholder}
-                                {...field}
-                              />
+                              <Input placeholder={t.contact.form.subjectPlaceholder} {...field} />
                             </FormControl>
                             <FormMessage />
                           </FormItem>

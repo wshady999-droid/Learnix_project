@@ -4,16 +4,16 @@
 
 Configure these environment variables in your production host (Vercel / Docker / Windows Server) and **never** commit `.env.local` to Git.
 
-| Variable | Visibility | Required | Purpose |
-| --- | --- | --- | --- |
-| `NEXT_PUBLIC_SUPABASE_URL` | Public | Yes | Supabase project URL (`https://<project-ref>.supabase.co`) |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (or `NEXT_PUBLIC_SUPABASE_ANON_KEY`) | Public | Yes | Supabase publishable/anon client key |
-| `NEXT_PUBLIC_SITE_URL` | Public | Yes | Canonical production URL (e.g., `https://learnix.edu`) |
-| `SUPABASE_SERVICE_ROLE_KEY` (or `SUPABASE_SECRET_KEY`) | **Server-Only** | Recommended | Service-role key for Admin provisioning & bulk user import |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | **Supabase Dashboard** | Optional | Configured in Supabase Auth → Providers → Google for Google Sign-In |
-| `AI_PROVIDER` | **Supabase Edge Secrets / Server-Only** | Yes | Set to `groq` |
-| `GROQ_API_KEY` | **Supabase Edge Secrets / Server-Only** | Yes | Groq API key for Learnix AI Student/Teacher/Quiz/Grading |
-| `GROQ_MODEL` | **Supabase Edge Secrets / Server-Only** | Recommended | Defaults to `openai/gpt-oss-120b` |
+| Variable                                                                    | Visibility                              | Required    | Purpose                                                             |
+| --------------------------------------------------------------------------- | --------------------------------------- | ----------- | ------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`                                                  | Public                                  | Yes         | Supabase project URL (`https://<project-ref>.supabase.co`)          |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (or `NEXT_PUBLIC_SUPABASE_ANON_KEY`) | Public                                  | Yes         | Supabase publishable/anon client key                                |
+| `NEXT_PUBLIC_SITE_URL`                                                      | Public                                  | Yes         | Canonical production URL (e.g., `https://learnix.edu`)              |
+| `SUPABASE_SERVICE_ROLE_KEY` (or `SUPABASE_SECRET_KEY`)                      | **Server-Only**                         | Recommended | Service-role key for Admin provisioning & bulk user import          |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`                                 | **Supabase Dashboard**                  | Optional    | Configured in Supabase Auth → Providers → Google for Google Sign-In |
+| `AI_PROVIDER`                                                               | **Supabase Edge Secrets / Server-Only** | Yes         | Set to `groq`                                                       |
+| `GROQ_API_KEY`                                                              | **Supabase Edge Secrets / Server-Only** | Yes         | Groq API key for Learnix AI Student/Teacher/Quiz/Grading            |
+| `GROQ_MODEL`                                                                | **Supabase Edge Secrets / Server-Only** | Recommended | Defaults to `openai/gpt-oss-120b`                                   |
 
 > **Security Note:** `GROQ_API_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are read exclusively inside Supabase Edge Functions (`supabase/functions/learnix-ai/index.ts`) and server-only modules (`src/services/ai/engine.ts`, `src/services/admin/actions.ts`). They are never exposed to the browser bundle. Legacy `GEMINI_API_KEY` / `GEMINI_MODEL` secrets may be retained temporarily in Supabase Secrets until Groq production verification is complete.
 
@@ -60,6 +60,7 @@ npm run start
 ```
 
 For Vercel deployment:
+
 - Connect the Git repository, set the environment variables above, and deploy directly with Next.js 16 App Router support.
 
 ---
@@ -80,6 +81,7 @@ For Vercel deployment:
 ## 6. Future Windows Desktop App (Electron) Readiness
 
 Learnix is architected to support a future Windows Electron wrapper without duplicating business logic:
+
 - **Runtime Bridge**: `src/lib/platform/desktop-bridge.ts` provides a typed `window.learnixDesktop` interface (`isDesktopAppRuntime()`, `getDesktopBridge()`, `openSafeExternalLink()`).
 - **Recommended Electron Architecture**:
   - Load the hosted production HTTPS URL inside an isolated `BrowserWindow` (`contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`).

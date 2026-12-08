@@ -2,11 +2,7 @@
 
 import { useState } from "react";
 
-import {
-  AppSidebar,
-  AppTopbar,
-  MobileBottomNav,
-} from "@/components/navigation/app-navigation";
+import { AppSidebar, AppTopbar, MobileBottomNav } from "@/components/navigation/app-navigation";
 import { SidebarProvider } from "@/components/navigation/sidebar-provider";
 import { getFoundationNavSections } from "@/config/navigation";
 import { useLocale } from "@/components/i18n/locale-provider";

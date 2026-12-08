@@ -18,10 +18,15 @@ interface ProfileRow {
   email: string | null;
 }
 
-export async function POST(request: Request, { params }: { params: Promise<{ meetingId: string }> }) {
+export async function POST(
+  request: Request,
+  { params }: { params: Promise<{ meetingId: string }> },
+) {
   const { meetingId } = await params;
   const supabase = await createSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   // Use any for the query chain since meetings table is not in generated types
@@ -33,25 +38,27 @@ export async function POST(request: Request, { params }: { params: Promise<{ mee
     .single();
 
   if (meetingError || !meeting) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  if ((meeting as MeetingRow).status !== "live") return NextResponse.json({ error: "Meeting not available" }, { status: 403 });
+  if ((meeting as MeetingRow).status !== "live")
+    return NextResponse.json({ error: "Meeting not available" }, { status: 403 });
 
-  const { data: profile, error: profileError } = await supabase
+  const { data: profile, error: profileError } = (await supabase
     .from("profiles")
     .select("role, full_name, email")
     .eq("id", user.id)
-    .single() as { data: ProfileRow | null; error: Error | null };
+    .single()) as { data: ProfileRow | null; error: Error | null };
 
-  if (profileError || !profile) return NextResponse.json({ error: "Profile not found" }, { status: 404 });
+  if (profileError || !profile)
+    return NextResponse.json({ error: "Profile not found" }, { status: 404 });
 
   const isOwner = (meeting as MeetingRow).teacher_id === user.id || profile.role === "admin";
 
   if (!isOwner) {
-    const { data: enrollment } = await supabase
+    const { data: enrollment } = (await supabase
       .from("course_enrollments")
       .select("id")
       .eq("course_id", (meeting as MeetingRow).course_id)
       .eq("student_id", user.id)
-      .maybeSingle() as { data: { id: string } | null; error: Error | null };
+      .maybeSingle()) as { data: { id: string } | null; error: Error | null };
     if (!enrollment) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

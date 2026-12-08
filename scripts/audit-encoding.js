@@ -26,30 +26,30 @@ const OTHER_FILES = [
 
 // Known mojibake → correct mappings (based on observed patterns)
 const FIXES = {
-  "â€”": "\u2014",    // em dash
-  "â€¦": "\u2026",    // ellipsis
-  "أ¼": "\u00FC",     // ü
-  "أ¤": "\u00E4",     // ä
-  "أ©": "\u00E9",     // é
-  "أ ": "\u00E0",     // à
-  "أ¶": "\u00F6",     // ö
-  "أ¸": "\u00E7",     // ç
-  "أ¨": "\u00E8",     // è
-  "أ´": "\u00F4",     // ô
-  "أ²": "\u00B2",     // superscript 2
-  "â‚‚": "\u2082",    // subscript 2 (log₂) - context dependent
-  "Â·": "\u00B7",     // middle dot
-  "آ·": "\u00B7",     // middle dot (corrupted Â·)
-  "â‚¬": "\u20AC",    // euro sign
-  "أ®": "\u00EE",     // î
-  "أ‰": "\u00C9",     // É
-  "أ€": "\u00C0",     // À
-  "أھ": "\u00EA",     // ê
-  "أ„": "\u00C4",     // Ä
-  "أœ": "\u00DC",     // Ü
-  "أں": "\u00DF",     // ß
-  "أ¢": "\u00E2",     // â
-  "أ§": "\u00E7",     // ç
+  "â€”": "\u2014", // em dash
+  "â€¦": "\u2026", // ellipsis
+  "أ¼": "\u00FC", // ü
+  "أ¤": "\u00E4", // ä
+  "أ©": "\u00E9", // é
+  "أ ": "\u00E0", // à
+  "أ¶": "\u00F6", // ö
+  "أ¸": "\u00E7", // ç
+  "أ¨": "\u00E8", // è
+  "أ´": "\u00F4", // ô
+  "أ²": "\u00B2", // superscript 2
+  "â‚‚": "\u2082", // subscript 2 (log₂) - context dependent
+  "Â·": "\u00B7", // middle dot
+  "آ·": "\u00B7", // middle dot (corrupted Â·)
+  "â‚¬": "\u20AC", // euro sign
+  "أ®": "\u00EE", // î
+  "أ‰": "\u00C9", // É
+  "أ€": "\u00C0", // À
+  أھ: "\u00EA", // ê
+  "أ„": "\u00C4", // Ä
+  أœ: "\u00DC", // Ü
+  أں: "\u00DF", // ß
+  "أ¢": "\u00E2", // â
+  "أ§": "\u00E7", // ç
 };
 
 function findMojibake(text, filePath) {

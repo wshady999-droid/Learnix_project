@@ -1,191 +1,232 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Learnix PWA Icon Generator</title>
-  <style>
-    body { font-family: system-ui, sans-serif; max-width: 800px; margin: 2rem auto; padding: 0 1rem; }
-    .generator { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-top: 2rem; }
-    canvas { border: 1px solid #ddd; border-radius: 8px; background: #20B89A; }
-    .controls { display: flex; flex-direction: column; gap: 1rem; }
-    button { padding: 0.75rem 1.5rem; background: #20B89A; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; }
-    button:hover { background: #1a9e84; }
-    input[type="file"] { padding: 0.5rem; }
-    .preview { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; margin-top: 1rem; }
-    .preview-item { text-align: center; }
-    .preview-item canvas { width: 100%; max-width: 200px; }
-    label { font-weight: 500; }
-  </style>
-</head>
-<body>
-  <h1>Learnix PWA Icon Generator</h1>
-  <p>Upload the Learnix logo to generate all required PWA icon sizes.</p>
-  
-  <div class="controls">
-    <label>
-      Source Logo (PNG/SVG): <input type="file" id="logoInput" accept="image/png,image/svg+xml">
-    </label>
-    <label>
-      Background Color: <input type="color" id="bgColor" value="#20B89A">
-    </label>
-    <button onclick="generateIcons()">Generate All Icons</button>
-    <button onclick="downloadAll()" id="downloadBtn" disabled>Download All Icons</button>
-  </div>
-
-  <div class="generator">
-    <div>
-      <h3>Source Preview</h3>
-      <canvas id="sourceCanvas" width="512" height="512"></canvas>
-    </div>
-    <div>
-      <h3>Maskable Safe Zone Preview</h3>
-      <canvas id="maskableCanvas" width="512" height="512"></canvas>
-    </div>
-  </div>
-
-  <h3>Generated Icons</h3>
-  <div class="preview" id="preview"></div>
-
-  <script>
-    const generatedIcons = {};
-    const sizes = [
-      { name: 'icon-192x192.png', size: 192, maskable: false },
-      { name: 'icon-512x512.png', size: 512, maskable: false },
-      { name: 'icon-512x512-maskable.png', size: 512, maskable: true },
-      { name: 'apple-touch-icon.png', size: 180, maskable: false },
-    ];
-
-    const logoInput = document.getElementById('logoInput');
-    const bgColorInput = document.getElementById('bgColor');
-    const sourceCanvas = document.getElementById('sourceCanvas');
-    const maskableCanvas = document.getElementById('maskableCanvas');
-    const previewDiv = document.getElementById('preview');
-    const downloadBtn = document.getElementById('downloadBtn');
-
-    let sourceImage = null;
-
-    logoInput.addEventListener('change', (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      
-      const url = URL.createObjectURL(file);
-      const img = new Image();
-      img.onload = () => {
-        sourceImage = img;
-        drawSourcePreview();
-        drawMaskablePreview();
-      };
-      img.src = url;
-    });
-
-    function drawSourcePreview() {
-      const ctx = sourceCanvas.getContext('2d');
-      ctx.fillStyle = bgColorInput.value;
-      ctx.fillRect(0, 0, 512, 512);
-      
-      if (sourceImage) {
-        const maxDim = 400;
-        const scale = Math.min(maxDim / sourceImage.width, maxDim / sourceImage.height);
-        const w = sourceImage.width * scale;
-        const h = sourceImage.height * scale;
-        ctx.drawImage(sourceImage, (512 - w) / 2, (512 - h) / 2, w, h);
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Learnix PWA Icon Generator</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        max-width: 800px;
+        margin: 2rem auto;
+        padding: 0 1rem;
       }
-    }
-
-    function drawMaskablePreview() {
-      const ctx = maskableCanvas.getContext('2d');
-      ctx.fillStyle = bgColorInput.value;
-      ctx.fillRect(0, 0, 512, 512);
-      
-      // Draw safe zone circle (40% = 204px radius)
-      ctx.strokeStyle = 'rgba(255,255,255,0.5)';
-      ctx.lineWidth = 2;
-      ctx.setLineDash([10, 5]);
-      ctx.beginPath();
-      ctx.arc(256, 256, 204, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      
-      if (sourceImage) {
-        // Logo fits in 40% safe zone
-        const safeSize = 204 * 0.9;
-        const scale = Math.min(safeSize / sourceImage.width, safeSize / sourceImage.height);
-        const w = sourceImage.width * scale;
-        const h = sourceImage.height * scale;
-        ctx.drawImage(sourceImage, (512 - w) / 2, (512 - h) / 2, w, h);
+      .generator {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 2rem;
+        margin-top: 2rem;
       }
-    }
+      canvas {
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        background: #20b89a;
+      }
+      .controls {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+      }
+      button {
+        padding: 0.75rem 1.5rem;
+        background: #20b89a;
+        color: white;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        font-weight: 600;
+      }
+      button:hover {
+        background: #1a9e84;
+      }
+      input[type="file"] {
+        padding: 0.5rem;
+      }
+      .preview {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 1rem;
+        margin-top: 1rem;
+      }
+      .preview-item {
+        text-align: center;
+      }
+      .preview-item canvas {
+        width: 100%;
+        max-width: 200px;
+      }
+      label {
+        font-weight: 500;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Learnix PWA Icon Generator</h1>
+    <p>Upload the Learnix logo to generate all required PWA icon sizes.</p>
 
-    bgColorInput.addEventListener('input', () => {
-      drawSourcePreview();
-      drawMaskablePreview();
-    });
+    <div class="controls">
+      <label>
+        Source Logo (PNG/SVG): <input type="file" id="logoInput" accept="image/png,image/svg+xml" />
+      </label>
+      <label> Background Color: <input type="color" id="bgColor" value="#20B89A" /> </label>
+      <button onclick="generateIcons()">Generate All Icons</button>
+      <button onclick="downloadAll()" id="downloadBtn" disabled>Download All Icons</button>
+    </div>
 
-    function generateIcon(size, maskable) {
-      const canvas = document.createElement('canvas');
-      canvas.width = size;
-      canvas.height = size;
-      const ctx = canvas.getContext('2d');
-      
-      ctx.fillStyle = bgColorInput.value;
-      ctx.fillRect(0, 0, size, size);
-      
-      if (sourceImage) {
-        if (maskable) {
-          // Maskable: logo must fit in 40% center safe zone
-          const safeZone = size * 0.4;
-          const scale = Math.min(safeZone / sourceImage.width, safeZone / sourceImage.height) * 0.9;
-          const w = sourceImage.width * scale;
-          const h = sourceImage.height * scale;
-          ctx.drawImage(sourceImage, (size - w) / 2, (size - h) / 2, w, h);
-        } else {
-          // Standard: logo can be larger, up to ~80% of canvas
-          const maxDim = size * 0.8;
+    <div class="generator">
+      <div>
+        <h3>Source Preview</h3>
+        <canvas id="sourceCanvas" width="512" height="512"></canvas>
+      </div>
+      <div>
+        <h3>Maskable Safe Zone Preview</h3>
+        <canvas id="maskableCanvas" width="512" height="512"></canvas>
+      </div>
+    </div>
+
+    <h3>Generated Icons</h3>
+    <div class="preview" id="preview"></div>
+
+    <script>
+      const generatedIcons = {};
+      const sizes = [
+        { name: "icon-192x192.png", size: 192, maskable: false },
+        { name: "icon-512x512.png", size: 512, maskable: false },
+        { name: "icon-512x512-maskable.png", size: 512, maskable: true },
+        { name: "apple-touch-icon.png", size: 180, maskable: false },
+      ];
+
+      const logoInput = document.getElementById("logoInput");
+      const bgColorInput = document.getElementById("bgColor");
+      const sourceCanvas = document.getElementById("sourceCanvas");
+      const maskableCanvas = document.getElementById("maskableCanvas");
+      const previewDiv = document.getElementById("preview");
+      const downloadBtn = document.getElementById("downloadBtn");
+
+      let sourceImage = null;
+
+      logoInput.addEventListener("change", (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          sourceImage = img;
+          drawSourcePreview();
+          drawMaskablePreview();
+        };
+        img.src = url;
+      });
+
+      function drawSourcePreview() {
+        const ctx = sourceCanvas.getContext("2d");
+        ctx.fillStyle = bgColorInput.value;
+        ctx.fillRect(0, 0, 512, 512);
+
+        if (sourceImage) {
+          const maxDim = 400;
           const scale = Math.min(maxDim / sourceImage.width, maxDim / sourceImage.height);
           const w = sourceImage.width * scale;
           const h = sourceImage.height * scale;
-          ctx.drawImage(sourceImage, (size - w) / 2, (size - h) / 2, w, h);
+          ctx.drawImage(sourceImage, (512 - w) / 2, (512 - h) / 2, w, h);
         }
       }
-      
-      return canvas;
-    }
 
-    function generateIcons() {
-      if (!sourceImage) {
-        alert('Please upload a logo first!');
-        return;
+      function drawMaskablePreview() {
+        const ctx = maskableCanvas.getContext("2d");
+        ctx.fillStyle = bgColorInput.value;
+        ctx.fillRect(0, 0, 512, 512);
+
+        // Draw safe zone circle (40% = 204px radius)
+        ctx.strokeStyle = "rgba(255,255,255,0.5)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([10, 5]);
+        ctx.beginPath();
+        ctx.arc(256, 256, 204, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        if (sourceImage) {
+          // Logo fits in 40% safe zone
+          const safeSize = 204 * 0.9;
+          const scale = Math.min(safeSize / sourceImage.width, safeSize / sourceImage.height);
+          const w = sourceImage.width * scale;
+          const h = sourceImage.height * scale;
+          ctx.drawImage(sourceImage, (512 - w) / 2, (512 - h) / 2, w, h);
+        }
       }
-      
-      previewDiv.innerHTML = '';
-      Object.keys(generatedIcons).forEach(k => delete generatedIcons[k]);
-      
-      sizes.forEach(({ name, size, maskable }) => {
-        const canvas = generateIcon(size, maskable);
-        generatedIcons[name] = canvas;
-        
-        const div = document.createElement('div');
-        div.className = 'preview-item';
-        div.innerHTML = `
-          <canvas width="${size}" height="${size}"></canvas>
-          <p><strong>${name}</strong><br>${size}×${size}${maskable ? ' (maskable)' : ''}</p>
-        `;
-        div.querySelector('canvas').getContext('2d').drawImage(canvas, 0, 0);
-        previewDiv.appendChild(div);
-      });
-      
-      downloadBtn.disabled = false;
-    }
 
-    function downloadAll() {
-      Object.entries(generatedIcons).forEach(([name, canvas]) => {
-        const link = document.createElement('a');
-        link.download = name;
-        link.href = canvas.toDataURL('image/png');
-        link.click();
+      bgColorInput.addEventListener("input", () => {
+        drawSourcePreview();
+        drawMaskablePreview();
       });
-    }
-  </script>
-</body>
+
+      function generateIcon(size, maskable) {
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+
+        ctx.fillStyle = bgColorInput.value;
+        ctx.fillRect(0, 0, size, size);
+
+        if (sourceImage) {
+          if (maskable) {
+            // Maskable: logo must fit in 40% center safe zone
+            const safeZone = size * 0.4;
+            const scale =
+              Math.min(safeZone / sourceImage.width, safeZone / sourceImage.height) * 0.9;
+            const w = sourceImage.width * scale;
+            const h = sourceImage.height * scale;
+            ctx.drawImage(sourceImage, (size - w) / 2, (size - h) / 2, w, h);
+          } else {
+            // Standard: logo can be larger, up to ~80% of canvas
+            const maxDim = size * 0.8;
+            const scale = Math.min(maxDim / sourceImage.width, maxDim / sourceImage.height);
+            const w = sourceImage.width * scale;
+            const h = sourceImage.height * scale;
+            ctx.drawImage(sourceImage, (size - w) / 2, (size - h) / 2, w, h);
+          }
+        }
+
+        return canvas;
+      }
+
+      function generateIcons() {
+        if (!sourceImage) {
+          alert("Please upload a logo first!");
+          return;
+        }
+
+        previewDiv.innerHTML = "";
+        Object.keys(generatedIcons).forEach((k) => delete generatedIcons[k]);
+
+        sizes.forEach(({ name, size, maskable }) => {
+          const canvas = generateIcon(size, maskable);
+          generatedIcons[name] = canvas;
+
+          const div = document.createElement("div");
+          div.className = "preview-item";
+          div.innerHTML = `
+          <canvas width="${size}" height="${size}"></canvas>
+          <p><strong>${name}</strong><br>${size}×${size}${maskable ? " (maskable)" : ""}</p>
+        `;
+          div.querySelector("canvas").getContext("2d").drawImage(canvas, 0, 0);
+          previewDiv.appendChild(div);
+        });
+
+        downloadBtn.disabled = false;
+      }
+
+      function downloadAll() {
+        Object.entries(generatedIcons).forEach(([name, canvas]) => {
+          const link = document.createElement("a");
+          link.download = name;
+          link.href = canvas.toDataURL("image/png");
+          link.click();
+        });
+      }
+    </script>
+  </body>
 </html>

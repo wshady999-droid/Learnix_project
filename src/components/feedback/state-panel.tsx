@@ -57,7 +57,9 @@ export function StatePanel({
         <Icon aria-hidden="true" />
       </div>
       <div className="flex max-w-sm flex-col gap-1.5">
-        <h2 className={cn("font-semibold text-foreground", size === "md" ? "text-base" : "text-sm")}>
+        <h2
+          className={cn("font-semibold text-foreground", size === "md" ? "text-base" : "text-sm")}
+        >
           {title}
         </h2>
         {description ? (
@@ -68,7 +70,9 @@ export function StatePanel({
           )
         ) : null}
       </div>
-      {actions ? <div className="flex flex-wrap items-center justify-center gap-2">{actions}</div> : null}
+      {actions ? (
+        <div className="flex flex-wrap items-center justify-center gap-2">{actions}</div>
+      ) : null}
     </section>
   );
 }

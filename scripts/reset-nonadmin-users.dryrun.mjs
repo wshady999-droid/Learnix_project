@@ -66,8 +66,7 @@ async function count(supabase, table, column, value) {
 
 async function main() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key =
-    process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
   if (!url || !key) {
     throw new Error(
       "NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (or SUPABASE_SECRET_KEY) must be set.",
@@ -83,17 +82,13 @@ async function main() {
     .order("created_at", { ascending: true });
   if (error) throw error;
 
-  const admins = (profiles ?? []).filter(
-    (p) => p.role === "admin" && p.status === "active",
-  );
+  const admins = (profiles ?? []).filter((p) => p.role === "admin" && p.status === "active");
   const adminIds = new Set(admins.map((a) => a.id));
   const nonAdmins = (profiles ?? []).filter((p) => !adminIds.has(p.id));
 
   console.log("\n=== LEARNIX NON-ADMIN RESET — DRY RUN (no changes made) ===");
   console.log(`Total profiles: ${profiles?.length ?? 0}`);
-  console.log(
-    `Administrators PRESERVED (role=admin, status=active): ${admins.length}`,
-  );
+  console.log(`Administrators PRESERVED (role=admin, status=active): ${admins.length}`);
   for (const a of admins) console.log(`  [ADMIN KEEP] ${a.email} (${a.id})`);
   console.log(`\nNon-admin accounts that WOULD be removed: ${nonAdmins.length}`);
 
@@ -101,20 +96,21 @@ async function main() {
   for (const u of nonAdmins) {
     const scoped = {};
     for (const t of USER_SCOPED_TABLES) {
-      const col = t === "messages" || t === "conversation_participants"
-        ? (t === "messages" ? "sender_id" : "user_id")
-        : t === "notification_recipients"
-          ? "recipient_id"
-          : "student_id";
+      const col =
+        t === "messages" || t === "conversation_participants"
+          ? t === "messages"
+            ? "sender_id"
+            : "user_id"
+          : t === "notification_recipients"
+            ? "recipient_id"
+            : "student_id";
       scoped[t] = await count(supabase, t, col, u.id);
     }
     const restrict = {};
     for (const r of RESTRICT_TABLES) {
       restrict[r.label] = await count(supabase, r.table, r.column, u.id);
     }
-    const isBlocked = Object.values(restrict).some(
-      (v) => typeof v === "number" && v > 0,
-    );
+    const isBlocked = Object.values(restrict).some((v) => typeof v === "number" && v > 0);
     if (isBlocked) blocked++;
     console.log(`\n- ${u.role.toUpperCase()} ${u.email} (${u.id})`);
     console.log(`  status=${u.status} deletion_state=${u.deletion_state}`);
@@ -128,12 +124,8 @@ async function main() {
   console.log(`Non-admin total: ${nonAdmins.length}`);
   console.log(`  blocked by RESTRICT (need transfer/delete first): ${blocked}`);
   console.log(`  clear to delete: ${nonAdmins.length - blocked}`);
-  console.log(
-    "\nNo data was modified. Review this plan, take a database backup, then",
-  );
-  console.log(
-    "perform deletion through the Admin User Management UI (which preserves",
-  );
+  console.log("\nNo data was modified. Review this plan, take a database backup, then");
+  console.log("perform deletion through the Admin User Management UI (which preserves");
   console.log("admins and handles RESTRICT dependencies safely).");
 }
 

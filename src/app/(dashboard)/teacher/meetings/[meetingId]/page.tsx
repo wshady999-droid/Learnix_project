@@ -1,6 +1,6 @@
 import { JitsiMeetingRoom } from "@/components/meetings/jitsi-meeting-room";
 
-type PageProps = { params: Promise<{ meetingId: string }>; };
+type PageProps = { params: Promise<{ meetingId: string }> };
 
 export default async function StudentMeetingRoomPage({ params }: PageProps) {
   const { meetingId } = await params;

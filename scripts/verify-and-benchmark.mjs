@@ -97,7 +97,15 @@ async function main() {
   );
 
   // 2. Public Pages TTFB
-  for (const route of ["/", "/login", "/signup", "/forgot-password", "/privacy", "/terms", "/verify-certificate"]) {
+  for (const route of [
+    "/",
+    "/login",
+    "/signup",
+    "/forgot-password",
+    "/privacy",
+    "/terms",
+    "/verify-certificate",
+  ]) {
     // Warmup & measure
     await measureRequest(`${BASE_URL}${route}`);
     const res = await measureRequest(`${BASE_URL}${route}`);
@@ -109,7 +117,14 @@ async function main() {
   }
 
   // 3. Protected Routes Auth Guard (unauthenticated requests must redirect 307 to /login?reason=session_expired)
-  for (const protectedRoute of ["/admin", "/teacher", "/student", "/profile", "/calendar", "/messages"]) {
+  for (const protectedRoute of [
+    "/admin",
+    "/teacher",
+    "/student",
+    "/profile",
+    "/calendar",
+    "/messages",
+  ]) {
     const res = await measureRequest(`${BASE_URL}${protectedRoute}`);
     const location = res.headers?.get("location") || "";
     recordAssertion(
@@ -139,7 +154,12 @@ async function main() {
   const contactInvalidRes = await fetch(`${BASE_URL}/api/contact`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ fullName: "A", email: "invalid-email", subject: "Hi", message: "Short" }),
+    body: JSON.stringify({
+      fullName: "A",
+      email: "invalid-email",
+      subject: "Hi",
+      message: "Short",
+    }),
   });
   recordAssertion(
     "POST /api/contact rejects invalid payload with 400",
@@ -161,7 +181,9 @@ async function main() {
   await runLoadScenario("Protected Guard (/student)", "/student", 50, 200);
 
   const failed = assertions.filter((a) => !a.passed);
-  console.log(`\n=== Summary: ${assertions.length - failed.length}/${assertions.length} Functional Checks Passed ===`);
+  console.log(
+    `\n=== Summary: ${assertions.length - failed.length}/${assertions.length} Functional Checks Passed ===`,
+  );
   if (failed.length > 0) {
     process.exitCode = 1;
   }

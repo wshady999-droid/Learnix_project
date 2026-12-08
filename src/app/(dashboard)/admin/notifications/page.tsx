@@ -9,20 +9,14 @@ import { getAdminNotificationsData } from "@/services/admin/queries";
 
 export const metadata: Metadata = {
   title: "Notifications & Announcements",
-  description:
-    "Broadcast targeted notifications and scheduled announcements across Learnix.",
+  description: "Broadcast targeted notifications and scheduled announcements across Learnix.",
 };
 
 async function AdminNotificationsLoader() {
   await connection();
   const result = await getAdminNotificationsData();
   if (!result.ok) {
-    return (
-      <ErrorState
-        title="Unable to load Notification Center"
-        description={result.error}
-      />
-    );
+    return <ErrorState title="Unable to load Notification Center" description={result.error} />;
   }
 
   return <AdminNotificationsClient data={result.data} />;

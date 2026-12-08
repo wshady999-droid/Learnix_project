@@ -34,15 +34,8 @@ function getServerDarkSnapshot(): boolean {
   return false;
 }
 
-export function BrandLogo({
-  size = "md",
-  className,
-}: BrandLogoProps) {
-  const isDark = useSyncExternalStore(
-    subscribeToDarkClass,
-    getDarkSnapshot,
-    getServerDarkSnapshot,
-  );
+export function BrandLogo({ size = "md", className }: BrandLogoProps) {
+  const isDark = useSyncExternalStore(subscribeToDarkClass, getDarkSnapshot, getServerDarkSnapshot);
 
   const logoSrc = isDark ? "/logo-dark.png" : "/logo-light.png";
 
@@ -53,10 +46,7 @@ export function BrandLogo({
         alt="Learnix Logo"
         width={180}
         height={48}
-        className={cn(
-          "w-auto object-contain",
-          size === "md" ? "h-10" : "h-8",
-        )}
+        className={cn("w-auto object-contain", size === "md" ? "h-10" : "h-8")}
         priority
       />
     </span>
