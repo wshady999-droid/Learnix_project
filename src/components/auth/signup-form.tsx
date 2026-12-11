@@ -20,6 +20,15 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+// تأكد إن الملف ده موجود
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
 import { getAuthDictionary } from "@/i18n/auth-dictionaries";
 import { COUNTRY_CALLING_CODES, DEFAULT_COUNTRY_ISO2 } from "@/lib/auth/countries";
 import {
@@ -191,7 +200,6 @@ export function SignupForm() {
 
     setSubmitting(true);
 
-    // Trim normalized name and update display fields while preserving lowercase-verified email
     setFullName(fullNameCheck.fullName);
     setPhone(phoneCheck.formattedNational);
 
@@ -383,36 +391,50 @@ export function SignupForm() {
             </div>
           </div>
 
-          <div className="grid gap-2 sm:grid-cols-[9.5rem_1fr]">
-            <div className="grid gap-1">
+          {/* بداية التعديل: السيلكت الجديد */}
+          <div className="grid gap-2 sm:grid-cols-[minmax(0,120px)_1fr]">
+            <div className="grid min-w-0 gap-1">
               <Label
                 htmlFor="signup-country"
                 className="text-[11px] font-medium text-slate-700 dark:text-slate-200"
               >
                 {authT.signup.countryCodeLabel}
               </Label>
-              <select
-                id="signup-country"
-                value={countryIso2}
-                onChange={(e) => {
-                  const nextCountry = e.target.value;
-                  setCountryIso2(nextCountry);
-                  if (phone.trim()) {
-                    setPhone(formatNationalPhoneInput(phone, nextCountry));
-                  }
-                  if (errorMessage) setErrorMessage(null);
-                }}
-                className="rounded-lg border border-slate-300 bg-slate-50 px-2 py-1.5 text-xs transition-all focus:ring-2 focus:ring-emerald-500 focus:outline-none dark:border-slate-600/50 dark:bg-[#0f172a]/60 dark:text-white"
-              >
-                {COUNTRY_CALLING_CODES.map((c) => (
-                  <option key={c.iso2} value={c.iso2}>
-                    {c.iso2} ({c.dialCode}) — {c.name}
-                  </option>
-                ))}
-              </select>
+              
+                <Select
+                  value={countryIso2}
+                  onValueChange={(nextCountry) => {
+                    setCountryIso2(nextCountry);
+                    if (phone.trim()) {
+                      setPhone(formatNationalPhoneInput(phone, nextCountry));
+                    }
+                    if (errorMessage) setErrorMessage(null);
+                  }}
+                >
+                  <SelectTrigger 
+                    id="signup-country"
+                    className="w-full min-w-0 h-[34px] rounded-lg border-slate-300 bg-slate-50 px-2 py-1.5 text-xs transition-all focus:ring-2 focus:ring-emerald-500 focus:outline-none dark:border-slate-600/50 dark:bg-[#0f172a]/60 dark:text-white"
+                  >
+                    <SelectValue placeholder="Select Country">
+                      {(() => {
+                        const selected = COUNTRY_CALLING_CODES.find((c) => c.iso2 === countryIso2);
+                        return selected ? `${selected.iso2} (${selected.dialCode})` : undefined;
+                      })()}
+                    </SelectValue>
+                  </SelectTrigger>
+                  
+                  {/* التعديل هنا: شلنا position="popper" وضبطنا الخلفية والحدود */}
+                  <SelectContent className="max-h-60 min-w-[200px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-lg">
+                    {COUNTRY_CALLING_CODES.map((c) => (
+                      <SelectItem key={c.iso2} value={c.iso2} className="text-xs cursor-pointer">
+                        {c.iso2} ({c.dialCode}) — {c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
             </div>
 
-            <div className="grid gap-1">
+            <div className="grid min-w-0 gap-1">
               <Label
                 htmlFor="signup-phone"
                 className="text-[11px] font-medium text-slate-700 dark:text-slate-200"
@@ -456,6 +478,7 @@ export function SignupForm() {
               ) : null}
             </div>
           </div>
+          {/* نهاية التعديل */}
 
           {accountType === "teacher" ? (
             <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50/50 p-2 dark:border-slate-700 dark:bg-[#0f172a]/30">

@@ -16,33 +16,38 @@ interface AuthPageLayoutProps {
   maxWidthClass?: string;
 }
 
-type TextContent = { welcome: string; welcomeHighlight: string; sub: string };
+type TextContent = {
+  login: { welcome: string; welcomeHighlight: string; sub: string };
+  signup: { welcome: string; welcomeHighlight: string; sub: string };
+};
 
 const TEXTS: Record<string, TextContent> = {
   ar: {
-    welcome: "مرحباً",
-    welcomeHighlight: "بعودتك!",
-    sub: "استمر في التعلم واكتشف المزيد من المعرفة.",
+    login: { welcome: "مرحباً", welcomeHighlight: "بعودتك!", sub: "استمر في التعلم واكتشف المزيد من المعرفة." },
+    signup: { welcome: "انضم", welcomeHighlight: "إلينا اليوم!", sub: "أنشئ حسابك وابدأ رحلة التعلم." },
   },
   en: {
-    welcome: "Welcome",
-    welcomeHighlight: "Back!",
-    sub: "Keep learning and explore more knowledge.",
+    login: { welcome: "Welcome", welcomeHighlight: "Back!", sub: "Keep learning and explore more knowledge." },
+    signup: { welcome: "Join", welcomeHighlight: "Learnix Today!", sub: "Create your account and start exploring." },
   },
   de: {
-    welcome: "Willkommen",
-    welcomeHighlight: "zurück!",
-    sub: "Lerne weiter und entdecke mehr Wissen.",
+    login: { welcome: "Willkommen", welcomeHighlight: "zurück!", sub: "Lerne weiter und entdecke mehr Wissen." },
+    signup: { welcome: "Tritt", welcomeHighlight: "Learnix bei!", sub: "Erstelle dein Konto und starte deine Reise." },
   },
-  fr: { welcome: "Bon", welcomeHighlight: "retour !", sub: "Continuez à apprendre et à explorer." },
-  it: { welcome: "Bentornato", welcomeHighlight: "", sub: "Continua a imparare ed esplora." },
+  fr: {
+    login: { welcome: "Bon", welcomeHighlight: "retour !", sub: "Continuez à apprendre et à explorer." },
+    signup: { welcome: "Rejoignez", welcomeHighlight: "Learnix !", sub: "Créez votre compte et commencez." },
+  },
+  it: {
+    login: { welcome: "Bentornato", welcomeHighlight: "", sub: "Continua a imparare ed esplora." },
+    signup: { welcome: "Unisciti a", welcomeHighlight: "Learnix!", sub: "Crea il tuo account e inizia." },
+  },
 };
 
 export function AuthPageLayout({ children, maxWidthClass }: AuthPageLayoutProps) {
   const { t, dir, isRtl, locale } = useLocale();
   const pathname = usePathname();
 
-  // كبرنا العرض لـ 520px عشان الحقول تبقى أعرض
   const resolvedMaxWidth =
     maxWidthClass ?? (pathname?.startsWith("/signup") ? "max-w-[550px]" : "max-w-[440px]");
   const cardMotionStyle = {
@@ -50,10 +55,14 @@ export function AuthPageLayout({ children, maxWidthClass }: AuthPageLayoutProps)
   } as CSSProperties;
 
   const imageLang = locale === "ar" ? "ar" : "en";
-  const text = (TEXTS[locale] ?? TEXTS["en"]) as TextContent;
+  const pageText = TEXTS[locale] ?? TEXTS["en"]!;
+  const text = pathname?.startsWith("/signup") ? pageText.signup : pageText.login;
 
   return (
-    <div className="relative flex min-h-dvh flex-col overflow-x-clip bg-[#F8F8F7] text-foreground dark:bg-[#000000]">
+    // رجعنا min-h-dvh عشان الصفحة كلها تنزل
+    <div className="relative flex min-h-dvh flex-col bg-[#F8F8F7] text-foreground dark:bg-[#000000]">
+      
+      {/* الخلفية الثابتة */}
       <div className="fixed inset-0 z-0 h-full w-full overflow-hidden">
         <div className="absolute inset-0 h-full w-full">
           <Image
@@ -77,6 +86,7 @@ export function AuthPageLayout({ children, maxWidthClass }: AuthPageLayoutProps)
         </div>
       </div>
 
+      {/* الهيدر الثابت */}
       <header className="absolute top-0 z-30 w-full bg-transparent" dir="ltr">
         <div className="flex h-16 w-full items-center justify-between px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3">
@@ -104,15 +114,14 @@ export function AuthPageLayout({ children, maxWidthClass }: AuthPageLayoutProps)
         </div>
       </header>
 
-      {/* 
-        هنا التعديل: شيلنا pt-16 وخلينا pt-4، وضفنا max-h-[calc(100vh-4rem)] و overflow-y-auto
-        عشان لو الشاشة صغيرة، اليوزر يقدر يعمل سكرول جوه الفورم نفسه.
-      */}
+      {/* المحتوى الرئيسي اللي هيعمل سكرول مع الكلام */}
       <main
         dir="ltr"
         className="relative z-10 mx-auto flex w-full max-w-[95rem] flex-1 items-center px-4 pt-16 pb-4 sm:px-6 lg:px-12"
       >
         <div className="flex min-h-[calc(100dvh-5rem)] w-full flex-col items-center justify-between gap-8 md:flex-row">
+          
+          {/* قسم الكلام (هيتحرك مع السكرول) */}
           <div
             dir={dir}
             className={cn(
@@ -133,6 +142,7 @@ export function AuthPageLayout({ children, maxWidthClass }: AuthPageLayoutProps)
             </p>
           </div>
 
+          {/* قسم الفورم (بدون سكرول داخلي) */}
           <div
             dir={dir}
             className={cn(
@@ -150,6 +160,7 @@ export function AuthPageLayout({ children, maxWidthClass }: AuthPageLayoutProps)
               <div className="relative">{children}</div>
             </div>
           </div>
+          
         </div>
       </main>
     </div>

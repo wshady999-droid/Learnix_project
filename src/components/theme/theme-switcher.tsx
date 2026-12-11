@@ -32,7 +32,12 @@ export function ThemeSwitcher() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="icon-sm" aria-label={t.theme.toggleAria}>
+        {/* التعديل النهائي: استخدام !important و aspect-square عشان نجبره يبقى مربع */}
+        <Button
+          variant="outline"
+          className="!h-8 !w-8 !max-w-8 !min-w-8 aspect-square !p-0 flex items-center justify-center border-white/20 bg-transparent hover:bg-white/10 dark:border-white/10"
+          aria-label={t.theme.toggleAria}
+        >
           <Sun
             aria-hidden="true"
             className="size-4 scale-100 rotate-0 text-gold-foreground transition-all dark:scale-0 dark:-rotate-90"
