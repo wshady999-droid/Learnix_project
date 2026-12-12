@@ -297,7 +297,7 @@ export function StudentPerformanceClient({ data }: StudentPerformanceClientProps
       )}
 
       {/* KPI Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {kpiCards.map((item) => {
           const Icon = item.icon;
           return (
@@ -309,15 +309,15 @@ export function StudentPerformanceClient({ data }: StudentPerformanceClientProps
                 item.highlight && "border-[#C99A22]/50 shadow-[0_0_24px_rgba(201,154,34,0.12)]",
               )}
             >
-              <CardContent className="flex items-center justify-between p-4">
-                <div>
-                  <p className="text-xs font-medium text-muted-foreground transition-colors group-hover:text-gold-foreground">
+              <CardContent className="flex items-center justify-between gap-2 p-3 sm:p-4">
+                <div className="min-w-0">
+                  <p className="line-clamp-2 text-xs font-medium text-muted-foreground transition-colors group-hover:text-gold-foreground">
                     {item.label}
                   </p>
-                  <p className="mt-1 text-xl font-bold text-foreground">{item.value}</p>
+                  <p className="mt-1 text-lg font-bold text-foreground sm:text-xl">{item.value}</p>
                   <p className="mt-0.5 text-[11px] text-muted-foreground">{item.sub}</p>
                 </div>
-                <div className="rounded-lg border border-emerald-400/25 bg-emerald-500/15 p-2.5 text-gold-foreground transition-transform duration-300 group-hover:scale-110">
+                <div className="shrink-0 rounded-lg border border-emerald-400/25 bg-emerald-500/15 p-2 text-gold-foreground transition-transform duration-300 group-hover:scale-110 sm:p-2.5">
                   <Icon className="size-4" />
                 </div>
               </CardContent>

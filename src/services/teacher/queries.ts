@@ -477,6 +477,7 @@ export interface TeacherExamBuilderData {
     status: string;
     isPaused: boolean;
     pausedReason: string | null;
+    pausedAt: string | null;
     resumeStatus: string | null;
     violationsCount: number;
     submittedAt: string | null;
@@ -652,7 +653,7 @@ export async function getTeacherExamBuilderData(): Promise<ServiceResult<Teacher
       ? supabase
           .from("exam_attempts")
           .select(
-            "id, exam_id, student_id, status, is_paused, paused_reason, violations_count, submitted_at, started_at, resume_status",
+            "id, exam_id, student_id, status, is_paused, paused_reason, paused_at, violations_count, submitted_at, started_at, resume_status",
           )
           .in("exam_id", examIds)
           .order("started_at", { ascending: false })
@@ -664,6 +665,7 @@ export async function getTeacherExamBuilderData(): Promise<ServiceResult<Teacher
             status: string;
             is_paused: boolean;
             paused_reason: string | null;
+            paused_at: string | null;
             violations_count: number;
             submitted_at: string | null;
             started_at: string;
@@ -784,6 +786,7 @@ export async function getTeacherExamBuilderData(): Promise<ServiceResult<Teacher
     status: att.status,
     isPaused: att.is_paused,
     pausedReason: att.paused_reason ?? null,
+    pausedAt: att.paused_at ?? null,
     resumeStatus: att.resume_status ?? null,
     violationsCount: att.violations_count ?? 0,
     submittedAt: att.submitted_at ?? att.started_at,

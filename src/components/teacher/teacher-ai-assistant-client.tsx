@@ -99,7 +99,7 @@ const ANALYTICAL_QUICK_PROMPTS: Array<{
     label: "Individual Student Performance",
     mode: "performance_analyzer",
     prompt:
-      "Summarize individual student performance across this course, highlighting top performers and struggling learners.",
+      "Summarize individual student performance across all my courses, highlighting top performers and struggling learners.",
     icon: User,
   },
   {
@@ -113,28 +113,28 @@ const ANALYTICAL_QUICK_PROMPTS: Array<{
     label: "Missing Assignments",
     mode: "assignment_assistant",
     prompt:
-      "Identify students with missing or unsubmitted assignments in this course and suggest an outreach plan.",
+      "Identify students with missing or unsubmitted assignments across all my courses and suggest an outreach plan.",
     icon: FileText,
   },
   {
     label: "Course & Quiz Averages",
     mode: "performance_analyzer",
     prompt:
-      "Analyze course completion averages, quiz performance trends, and overall grade distribution.",
+      "Analyze completion averages, quiz performance trends, and grade distribution across all my courses, broken down by course.",
     icon: BarChart3,
   },
   {
     label: "Difficult Topics Detector",
     mode: "weakness_detector",
     prompt:
-      "Which topics or questions are students struggling with most in quizzes and assignments, and how should I reteach them?",
+      "Across all my courses, which topics or questions are students struggling with most in quizzes and assignments, and how should I reteach them?",
     icon: Lightbulb,
   },
   {
     label: "Course Analytics & Action Plan",
     mode: "learning_recommendations",
     prompt:
-      "Provide a data-backed course analytics summary and concrete teaching recommendations for next week.",
+      "Provide a data-backed summary of all my courses and concrete teaching recommendations for next week.",
     icon: Sparkles,
   },
 ];
@@ -362,19 +362,14 @@ export function TeacherAiAssistantClient({
   const [selectedCourseId, setSelectedCourseId] = useState<string>(
     coursesData.courses[0]?.id ?? "",
   );
-  const [selectedLessonId, setSelectedLessonId] = useState<string>("all");
   const [targetExamId, setTargetExamId] = useState<string>(gradingData.exams[0]?.id ?? "");
   const [mode, setMode] = useState<TeacherAiMode>("performance_analyzer");
-  const [questionCount, setQuestionCount] = useState("5");
-  const [difficultyMix, setDifficultyMix] = useState<"balanced" | "foundational" | "advanced">(
-    "balanced",
-  );
 
   const [selectedMaterialIds, setSelectedMaterialIds] = useState<string[]>([]);
 
   const [promptInput, setPromptInput] = useState("");
   const [loading, setLoading] = useState(false);
-  const [uploadingPdf, setUploadingPdf] = useState(false);
+  const [uploadingFiles, setUploadingFiles] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [approvedIndices, setApprovedIndices] = useState<number[]>([]);
@@ -388,6 +383,7 @@ export function TeacherAiAssistantClient({
 
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [localTurns, setLocalTurns] = useState<ChatTurn[]>([]);
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
   // Voice recording state for Teacher AI Assistant
   const [isRecordingVoice, setIsRecordingVoice] = useState(false);
@@ -438,6 +434,12 @@ export function TeacherAiAssistantClient({
         : null,
     [coursesData.courses, selectedCourseId],
   );
+
+  useEffect(() => {
+    if (localTurns.length > 0 || loading) {
+      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [localTurns.length, loading]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -497,36 +499,56 @@ export function TeacherAiAssistantClient({
     }
   }
 
-  async function handleUploadPdf(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file || !selectedCourseId) return;
+  async function handleUploadFiles(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? []);
+    if (files.length === 0) return;
+    if (!selectedCourseId) {
+      toast.error("Select a course before uploading files.");
+      e.target.value = "";
+      return;
+    }
 
-    setUploadingPdf(true);
+    setUploadingFiles(true);
+    let indexedCount = 0;
+    const failures: string[] = [];
     try {
-      const formData = new FormData();
-      formData.append("courseId", selectedCourseId);
-      formData.append("lessonId", selectedLessonId);
-      formData.append("file", file);
+      for (const file of files) {
+        const formData = new FormData();
+        formData.append("courseId", selectedCourseId);
+        formData.append("lessonId", "all");
+        formData.append("file", file);
 
-      const res = await fetch("/api/ai/ingest", {
-        method: "POST",
-        body: formData,
-      });
-      const json = (await res.json()) as {
-        ok: boolean;
-        error?: string;
-        data?: { fileName: string; chunksIndexed: number };
-      };
-      if (!res.ok || !json.ok) {
-        toast.error(json.error ?? "PDF upload failed.");
-        return;
+        try {
+          const res = await fetch("/api/ai/ingest", {
+            method: "POST",
+            body: formData,
+          });
+          const json = (await res.json()) as {
+            ok: boolean;
+            error?: string;
+            data?: { fileName: string; chunksIndexed: number };
+          };
+          if (!res.ok || !json.ok) {
+            failures.push(`${file.name}: ${json.error ?? `Upload failed (HTTP ${res.status}).`}`);
+            continue;
+          }
+          indexedCount += 1;
+        } catch (error) {
+          failures.push(
+            `${file.name}: ${error instanceof Error ? error.message : "Upload failed."}`,
+          );
+        }
       }
-      toast.success(
-        `Indexed "${json.data?.fileName}" (${json.data?.chunksIndexed} chunks) for AI question & plan generation.`,
-      );
-      router.refresh();
+
+      if (indexedCount > 0) {
+        toast.success(`Indexed ${indexedCount} of ${files.length} selected file(s).`);
+        router.refresh();
+      }
+      if (failures.length > 0) {
+        toast.error(failures.join("\n"));
+      }
     } finally {
-      setUploadingPdf(false);
+      setUploadingFiles(false);
       e.target.value = "";
     }
   }
@@ -832,13 +854,7 @@ export function TeacherAiAssistantClient({
 
     if (!prompt && !override?.prompt && !override?.audioAttachment) return;
 
-    const effectiveMaterialIds =
-      override?.materialIds ??
-      (selectedMaterialIds.length > 0
-        ? selectedMaterialIds
-        : selectedLessonId !== "all"
-          ? [selectedLessonId]
-          : []);
+    const effectiveMaterialIds = override?.materialIds ?? selectedMaterialIds;
 
     const needsFiles =
       effectiveMode === "exam_generator" ||
@@ -888,11 +904,11 @@ export function TeacherAiAssistantClient({
         body: JSON.stringify({
           conversationId: activeConversationId,
           courseId: selectedCourseId,
-          lessonId: selectedLessonId === "all" ? null : selectedLessonId,
+          lessonId: null,
           mode: effectiveMode,
           prompt,
-          questionCount: Number(questionCount) || 5,
-          difficultyMix,
+          questionCount: 5,
+          difficultyMix: "balanced",
           materialIds: effectiveMaterialIds,
           streamStages: useStreaming,
           questionTypes: ["single_choice", "true_false", "short_answer"],
@@ -981,7 +997,8 @@ export function TeacherAiAssistantClient({
     index: number,
     turnId: string,
   ) {
-    const resolvedExamId = targetExamId || courseExams[0]?.id;
+    const resolvedExamId =
+      courseExams.find((exam) => exam.id === targetExamId)?.id ?? courseExams[0]?.id;
     if (!resolvedExamId) {
       toast.error("Create a quiz for this course first before importing approved AI questions.");
       return;
@@ -1015,18 +1032,18 @@ export function TeacherAiAssistantClient({
   return (
     <div
       className={cn(
-        "flex h-[calc(100dvh-7.5rem)] min-h-[560px] w-full flex-col overflow-hidden rounded-2xl border",
+        "flex h-[calc(100dvh-11.5rem)] min-h-0 w-full flex-col overflow-hidden rounded-2xl border md:h-[calc(100dvh-7.5rem)] md:min-h-[560px]",
         DARK_GLASS_SHELL,
       )}
     >
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-4 py-3 backdrop-blur-md sm:px-6">
-        <div className="flex items-center gap-2.5">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-emerald-400/25 bg-emerald-500/15 text-emerald-400 shadow-2xs">
+      <header className="flex shrink-0 flex-col gap-2 border-b border-border bg-card px-3 py-2.5 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-6 sm:py-3">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-xl border border-emerald-400/25 bg-emerald-500/15 text-emerald-400 shadow-2xs sm:size-9">
             <Sparkles className="size-4" aria-hidden="true" />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h1 className="text-base font-bold tracking-tight text-foreground sm:text-lg">
+              <h1 className="text-sm leading-tight font-bold tracking-tight text-foreground sm:text-lg">
                 AI Teacher Assistant
               </h1>
               <Badge
@@ -1036,14 +1053,14 @@ export function TeacherAiAssistantClient({
                 Authorized Teacher Scope
               </Badge>
             </div>
-            <p className="truncate text-xs text-muted-foreground">
-              Structured intelligence workbench for exam generation, PDF synthesis, and performance
-              diagnostics.
+            <p className="line-clamp-1 text-[11px] leading-tight text-muted-foreground sm:line-clamp-2 sm:text-xs">
+              Structured intelligence workbench for exam generation, course material analysis, and
+              performance diagnostics.
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center justify-end gap-2 sm:justify-start">
           <Button type="button" variant="gold" size="sm" onClick={startNewConversation}>
             <MessageSquarePlus className="size-3.5" />
             <span>New Session</span>
@@ -1148,20 +1165,20 @@ export function TeacherAiAssistantClient({
       <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6">
         <div className="mx-auto flex min-h-full w-full max-w-4xl flex-col">
           {localTurns.length === 0 ? (
-            <div className="my-auto flex flex-col items-center justify-center py-8 text-center">
-              <div className="mb-4 flex size-14 items-center justify-center rounded-2xl border border-emerald-400/35 bg-emerald-500/15 text-emerald-400 shadow-[0_0_24px_rgba(16,185,129,0.16)]">
+            <div className="my-auto flex flex-col items-center justify-center py-5 text-center sm:py-8">
+              <div className="mb-3 flex size-12 items-center justify-center rounded-2xl border border-emerald-400/35 bg-emerald-500/15 text-emerald-400 shadow-[0_0_24px_rgba(16,185,129,0.16)] sm:mb-4 sm:size-14">
                 <Sparkles className="size-7" aria-hidden="true" />
               </div>
 
-              <h2 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+              <h2 className="text-xl leading-tight font-bold tracking-tight text-foreground sm:text-3xl">
                 How can I assist your teaching today?
               </h2>
-              <p className="mt-2 max-w-lg text-sm text-muted-foreground">
+              <p className="mt-1.5 max-w-lg text-xs leading-relaxed text-muted-foreground sm:mt-2 sm:text-sm">
                 Generate quizzes, analyze student performance, or detect difficult topics based on
-                your course data.
+                your selected course data.
               </p>
 
-              <div className="mt-8 grid w-full max-w-3xl gap-3 sm:grid-cols-2">
+              <div className="mt-5 grid w-full max-w-3xl gap-3 sm:mt-8 sm:grid-cols-2">
                 {ANALYTICAL_QUICK_PROMPTS.map((card, index) => {
                   const Icon = card.icon;
                   return (
@@ -1266,7 +1283,11 @@ export function TeacherAiAssistantClient({
                                     className={cn(
                                       "h-8 rounded-lg border border-border bg-popover px-2 text-xs text-foreground",
                                     )}
-                                    value={targetExamId || courseExams[0]?.id || ""}
+                                    value={
+                                      courseExams.some((exam) => exam.id === targetExamId)
+                                        ? targetExamId
+                                        : (courseExams[0]?.id ?? "")
+                                    }
                                     onChange={(e) => setTargetExamId(e.target.value)}
                                   >
                                     {courseExams.map((ex) => (
@@ -1380,19 +1401,22 @@ export function TeacherAiAssistantClient({
                 );
               })}
 
-              {loading && currentStage && (
+              {loading && (
                 <div className="flex justify-start gap-3.5">
                   <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl border border-emerald-400/35 bg-emerald-500/15 text-emerald-400">
                     <Loader2 className="size-4 animate-spin" />
                   </div>
-                  <div className="max-w-[85%] space-y-1.5 rounded-2xl border border-border bg-card px-4 py-3.5 shadow-2xs backdrop-blur-md">
-                    <p className="text-sm font-semibold text-foreground">{currentStage.label}</p>
-                    {currentStage.detail && (
-                      <p className="text-xs text-muted-foreground">{currentStage.detail}</p>
-                    )}
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="max-w-[85%] space-y-1.5 rounded-2xl border border-border bg-card px-4 py-3.5 text-sm text-muted-foreground shadow-2xs backdrop-blur-md"
+                  >
+                    <p>{currentStage?.label ?? "Analyzing your message across all courses..."}</p>
+                    {currentStage?.detail && <p className="text-xs">{currentStage.detail}</p>}
                   </div>
                 </div>
               )}
+              <div ref={messagesEndRef} />
             </div>
           )}
         </div>
@@ -1409,8 +1433,10 @@ export function TeacherAiAssistantClient({
           )}
 
           {/* اختيار الملفات */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-medium text-muted-foreground">Files:</span>
+          <div className="flex max-h-20 flex-wrap items-center gap-1.5 overflow-y-auto sm:max-h-24">
+            <span className="text-[11px] font-medium text-muted-foreground">
+              Question materials:
+            </span>
             {courseLessons.map((les) => {
               const active = selectedMaterialIds.includes(les.id);
               return (
@@ -1419,7 +1445,7 @@ export function TeacherAiAssistantClient({
                   type="button"
                   onClick={() => toggleMaterial(les.id)}
                   className={cn(
-                    "max-w-[200px] rounded-lg border px-2.5 py-0.5 text-[11px] break-words whitespace-normal transition-colors",
+                    "min-h-8 max-w-[200px] rounded-lg border px-2.5 py-1 text-[11px] break-words whitespace-normal transition-colors sm:min-h-0 sm:py-0.5",
                     active
                       ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-300"
                       : "border-border bg-card text-muted-foreground hover:border-emerald-400/35 hover:text-foreground",
@@ -1447,7 +1473,7 @@ export function TeacherAiAssistantClient({
                     type="button"
                     onClick={() => toggleMaterial(key)}
                     className={cn(
-                      "max-w-[200px] rounded-lg border px-2.5 py-0.5 text-[11px] break-words whitespace-normal transition-colors",
+                      "min-h-8 max-w-[200px] rounded-lg border px-2.5 py-1 text-[11px] break-words whitespace-normal transition-colors sm:min-h-0 sm:py-0.5",
                       active
                         ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-300"
                         : "border-border bg-card text-muted-foreground hover:border-emerald-400/35 hover:text-foreground",
@@ -1461,7 +1487,7 @@ export function TeacherAiAssistantClient({
             )}
             {courseLessons.length === 0 && courseDocs.length === 0 && (
               <span className="text-[11px] text-muted-foreground">
-                No lessons or files yet — upload a PDF below.
+                No materials selected — upload files to generate questions.
               </span>
             )}
           </div>
@@ -1470,7 +1496,7 @@ export function TeacherAiAssistantClient({
             <textarea
               value={promptInput}
               onChange={(e) => setPromptInput(e.target.value)}
-              placeholder="Ask about student performance, generate exam questions, or upload a PDF..."
+              placeholder="Ask about all your courses, student performance, or generate exam questions..."
               rows={2}
               className="w-full resize-none bg-transparent px-2 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
               dir="auto"
@@ -1486,10 +1512,14 @@ export function TeacherAiAssistantClient({
                       type="button"
                       variant="outline"
                       size="sm"
-                      className={cn("h-7 px-2 text-[11px]", DARK_GLASS_PILL)}
+                      aria-label={`AI mode: ${mode.replace(/_/g, " ")}`}
+                      className={cn(
+                        "h-10 min-w-11 px-3 text-xs sm:h-7 sm:min-w-0 sm:px-2 sm:text-[11px]",
+                        DARK_GLASS_PILL,
+                      )}
                     >
                       <Sparkles className="size-3 text-emerald-400" />
-                      {mode.replace(/_/g, " ")}
+                      <span className="hidden sm:inline">{mode.replace(/_/g, " ")}</span>
                       <ChevronDown className="size-3" />
                     </Button>
                   </DropdownMenuTrigger>
@@ -1531,116 +1561,30 @@ export function TeacherAiAssistantClient({
                   </DropdownMenuContent>
                 </DropdownMenu>
 
-                {/* Question count */}
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className={cn("h-7 px-2 text-[11px]", DARK_GLASS_PILL)}
-                    >
-                      {questionCount} Qs
-                      <ChevronDown className="size-3" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start">
-                    <DropdownMenuLabel>Question Count</DropdownMenuLabel>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuRadioGroup value={questionCount} onValueChange={setQuestionCount}>
-                      {["1", "3", "5", "10", "15", "20", "30"].map((n) => (
-                        <DropdownMenuRadioItem key={n} value={n}>
-                          {n} questions
-                        </DropdownMenuRadioItem>
-                      ))}
-                    </DropdownMenuRadioGroup>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-
-                {/* Difficulty */}
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className={cn("h-7 px-2 text-[11px]", DARK_GLASS_PILL)}
-                    >
-                      {difficultyMix}
-                      <ChevronDown className="size-3" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start">
-                    <DropdownMenuLabel>Difficulty</DropdownMenuLabel>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuRadioGroup
-                      value={difficultyMix}
-                      onValueChange={(v) =>
-                        setDifficultyMix(v as "balanced" | "foundational" | "advanced")
-                      }
-                    >
-                      <DropdownMenuRadioItem value="balanced">Balanced</DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="foundational">
-                        Foundational
-                      </DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="advanced">Advanced</DropdownMenuRadioItem>
-                    </DropdownMenuRadioGroup>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-
-                {/* Lesson selector */}
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className={cn("h-7 px-2 text-[11px]", DARK_GLASS_PILL)}
-                    >
-                      <BookOpen className="size-3 text-emerald-400" />
-                      {selectedLessonId === "all"
-                        ? "All Lessons"
-                        : (courseLessons.find((l) => l.id === selectedLessonId)?.title ?? "Lesson")}
-                      <ChevronDown className="size-3" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start">
-                    <DropdownMenuLabel>Lesson Context</DropdownMenuLabel>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuRadioGroup
-                      value={selectedLessonId}
-                      onValueChange={setSelectedLessonId}
-                    >
-                      <DropdownMenuRadioItem value="all">All Lessons</DropdownMenuRadioItem>
-                      {courseLessons.map((les) => (
-                        <DropdownMenuRadioItem key={les.id} value={les.id}>
-                          {les.title}
-                        </DropdownMenuRadioItem>
-                      ))}
-                    </DropdownMenuRadioGroup>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-
-                {/* Upload PDF */}
+                {/* Upload course documents */}
                 <label
+                  aria-label="Upload course files"
+                  title="Upload course files"
                   className={cn(
-                    "inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border px-2 text-[11px] transition-colors",
+                    "inline-flex h-10 min-h-[44px] cursor-pointer items-center gap-1 rounded-md border px-3 text-xs transition-colors sm:h-7 sm:min-h-0 sm:px-2 sm:text-[11px]",
                     DARK_GLASS_PILL,
-                    uploadingPdf && "pointer-events-none opacity-50",
+                    uploadingFiles && "pointer-events-none opacity-50",
                   )}
                 >
-                  {uploadingPdf ? (
+                  {uploadingFiles ? (
                     <Loader2 className="size-3 animate-spin" />
                   ) : (
                     <Upload className="size-3" />
                   )}
-                  Upload PDF
+                  <span className="hidden sm:inline">Upload files</span>
                   <input
                     type="file"
-                    accept=".pdf,.docx,.pptx,.txt,.md"
-                    onChange={handleUploadPdf}
+                    aria-label="Upload course files"
+                    accept=".pdf,.docx,.pptx,.xlsx,.txt,.md,.csv"
+                    multiple
+                    onChange={handleUploadFiles}
                     className="hidden"
-                    disabled={uploadingPdf}
+                    disabled={uploadingFiles || !selectedCourseId}
                   />
                 </label>
               </div>
@@ -1656,7 +1600,7 @@ export function TeacherAiAssistantClient({
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="h-7 px-2 text-[11px]"
+                      className="h-10 px-3 text-xs sm:h-7 sm:px-2 sm:text-[11px]"
                       onClick={cancelVoiceRecording}
                     >
                       <X className="size-3" />
@@ -1666,7 +1610,7 @@ export function TeacherAiAssistantClient({
                       type="button"
                       variant="gold"
                       size="sm"
-                      className="h-7 px-2 text-[11px]"
+                      className="h-10 px-3 text-xs sm:h-7 sm:px-2 sm:text-[11px]"
                       onClick={() => void finishAndSendVoicePrompt()}
                     >
                       <Send className="size-3" />
@@ -1679,7 +1623,7 @@ export function TeacherAiAssistantClient({
                       type="button"
                       variant="outline"
                       size="icon"
-                      className="size-7"
+                      className="size-10 sm:size-7"
                       onClick={() => void startVoiceRecording()}
                       disabled={loading}
                       title="Record voice message"
@@ -1690,7 +1634,7 @@ export function TeacherAiAssistantClient({
                       type="button"
                       variant="gold"
                       size="sm"
-                      className="h-7 px-3 text-[11px]"
+                      className="h-10 px-3 text-xs sm:h-7 sm:px-3 sm:text-[11px]"
                       onClick={() => void handleGenerate()}
                       disabled={loading || !selectedCourseId}
                     >

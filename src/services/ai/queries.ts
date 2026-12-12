@@ -14,6 +14,7 @@ export interface AiWorkspaceHistoryData {
     chunksCount: number;
   }>;
   hasActiveOfficialExam: boolean;
+  hasPausedOfficialExam: boolean;
 }
 
 export async function getAiWorkspaceHistoryData(
@@ -43,12 +44,12 @@ export async function getAiWorkspaceHistoryData(
     roleContext === "student"
       ? supabase
           .from("exam_attempts")
-          .select("id")
+          .select("id, is_paused")
           .eq("student_id", userId)
           .eq("status", "in_progress")
           .gt("expires_at", new Date().toISOString())
-          .limit(1)
-      : Promise.resolve({ data: [] as Array<{ id: string }>, error: null }),
+          .limit(20)
+      : Promise.resolve({ data: [] as Array<{ id: string; is_paused: boolean }>, error: null }),
   ]);
 
   const conversations = convsRes.data ?? [];
@@ -89,7 +90,8 @@ export async function getAiWorkspaceHistoryData(
       conversations,
       messages: messagesRes.data ?? [],
       indexedDocuments: Array.from(docMap.values()),
-      hasActiveOfficialExam: (activeExamRes.data ?? []).length > 0,
+      hasActiveOfficialExam: (activeExamRes.data ?? []).some((attempt) => !attempt.is_paused),
+      hasPausedOfficialExam: (activeExamRes.data ?? []).some((attempt) => attempt.is_paused),
     },
   };
 }

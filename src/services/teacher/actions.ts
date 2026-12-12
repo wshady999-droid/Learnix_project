@@ -2635,9 +2635,9 @@ export async function teacherCancelExamAttemptAction(
   });
 
   if (resultErr) {
-    // If grading RPC fails (e.g. attempt not gradable), insert a zero result directly.
-    const { error: insertErr } = await supabase.from("results").insert({
-      attempt_id: attempt.id,
+    // If grading RPC fails (e.g. the attempt is invalidated), ensure an unpublished result is
+    // overwritten with the instructor's zero decision instead of inserting a duplicate.
+    const zeroResult = {
       exam_id: exam.id,
       course_id: exam.course_id,
       student_id: attempt.student_id,
@@ -2647,8 +2647,11 @@ export async function teacherCancelExamAttemptAction(
       passed: false,
       is_published: true,
       feedback: `Exam cancelled by instructor. ${parsed.data.cancellationReason}`,
-    });
-    if (insertErr) return { ok: false, error: insertErr.message };
+    };
+    const { error: resultSaveErr } = existingResult
+      ? await supabase.from("results").update(zeroResult).eq("attempt_id", attempt.id)
+      : await supabase.from("results").insert({ ...zeroResult, attempt_id: attempt.id });
+    if (resultSaveErr) return { ok: false, error: resultSaveErr.message };
   }
 
   // Notify the student.

@@ -310,3 +310,9 @@
   }
 }
 /* (whiteboard CSS removed) */
+
+@media (max-width: 767px) {
+  .toaster[data-sonner-toaster][data-y-position="bottom"] {
+    bottom: calc(4.5rem + env(safe-area-inset-bottom)) !important;
+  }
+}

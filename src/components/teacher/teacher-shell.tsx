@@ -335,7 +335,7 @@ export function TeacherShell({
 
           <main
             id="main-content"
-            className="mx-auto w-full max-w-[1600px] flex-1 px-4 pt-6 pb-24 sm:px-6 md:pb-12 lg:px-8"
+            className="mx-auto w-full max-w-[1600px] min-w-0 flex-1 px-4 pt-6 pb-24 sm:px-6 md:pb-12 lg:px-8"
           >
             {children}
           </main>

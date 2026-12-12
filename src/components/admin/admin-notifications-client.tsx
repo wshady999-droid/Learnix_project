@@ -134,8 +134,8 @@ export function AdminNotificationsClient({ data }: AdminNotificationsClientProps
       </div>
 
       {activeTab === "announcements" ? (
-        <div className="grid gap-6 lg:grid-cols-[0.95fr_1.35fr]">
-          <Card variant="premium">
+        <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.35fr)]">
+          <Card variant="premium" className="min-w-0">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <Megaphone className="size-4 text-emerald-500" aria-hidden="true" />
@@ -277,7 +277,7 @@ export function AdminNotificationsClient({ data }: AdminNotificationsClientProps
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="min-w-0">
             <CardHeader>
               <CardTitle className="text-base">{adminT.notifications.historyTitle}</CardTitle>
               <CardDescription>
@@ -285,7 +285,7 @@ export function AdminNotificationsClient({ data }: AdminNotificationsClientProps
                 receipt counts.
               </CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="min-w-0">
               {data.notifications.length === 0 ? (
                 <EmptyState
                   icon={Bell}
@@ -334,12 +334,12 @@ export function AdminNotificationsClient({ data }: AdminNotificationsClientProps
           </Card>
         </div>
       ) : (
-        <Card>
+        <Card className="min-w-0">
           <CardHeader>
             <CardTitle className="text-base">Public Contact Form Submissions</CardTitle>
             <CardDescription>Messages submitted via the public Contact page.</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="min-w-0">
             {data.contactMessages.length === 0 ? (
               <EmptyState
                 icon={Inbox}

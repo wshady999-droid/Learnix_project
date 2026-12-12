@@ -120,7 +120,7 @@ export async function logAiUsage(params: {
 
 /**
  * Enforces AI Exam Restrictions:
- * 1. Checks if the student currently has an active in-progress official exam attempt.
+ * 1. Checks if the student currently has an unpaused in-progress official exam attempt.
  * 2. Checks if the prompt attempts to solicit official exam answers, answer keys, or bypass proctoring.
  */
 export async function checkStudentActiveExamRestriction(params: {
@@ -135,6 +135,7 @@ export async function checkStudentActiveExamRestriction(params: {
     .select("id, exam_id, expires_at")
     .eq("student_id", params.studentId)
     .eq("status", "in_progress")
+    .eq("is_paused", false)
     .gt("expires_at", nowIso)
     .limit(1);
 

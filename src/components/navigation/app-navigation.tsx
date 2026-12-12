@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, PanelLeftClose, PanelLeftOpen } from "lucide-react";
@@ -347,8 +348,49 @@ export function AppTopbar({
   endActions,
   mobileActions,
 }: AppTopbarProps) {
+  const [isVisible, setIsVisible] = useState(true);
+  const [isAtTop, setIsAtTop] = useState(true);
+  const lastScrollYRef = useRef(0);
+
+  useEffect(() => {
+    function handleScroll() {
+      const currentScrollY = window.scrollY;
+      const scrollDelta = currentScrollY - lastScrollYRef.current;
+
+      setIsAtTop(currentScrollY <= 8);
+      if (currentScrollY <= 48 || scrollDelta < -6) {
+        setIsVisible(true);
+      } else if (scrollDelta > 6) {
+        setIsVisible(false);
+      }
+
+      lastScrollYRef.current = currentScrollY;
+    }
+
+    lastScrollYRef.current = window.scrollY;
+    const initialScrollFrame = window.requestAnimationFrame(() => {
+      const currentScrollY = window.scrollY;
+      lastScrollYRef.current = currentScrollY;
+      setIsAtTop(currentScrollY <= 8);
+      setIsVisible(currentScrollY <= 48);
+    });
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => {
+      window.cancelAnimationFrame(initialScrollFrame);
+      window.removeEventListener("scroll", handleScroll);
+    };
+  }, []);
+
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 bg-transparent px-4 sm:px-6 lg:px-8">
+    <header
+      className={cn(
+        "sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b px-4 transition-[transform,background-color,border-color,box-shadow] duration-300 ease-in-out sm:px-6 lg:px-8",
+        isAtTop
+          ? "backdrop-blur-0 border-transparent bg-transparent shadow-none"
+          : "border-border/70 bg-background/95 shadow-md backdrop-blur-xl dark:bg-[#050908]/95",
+        isVisible ? "translate-y-0" : "-translate-y-full",
+      )}
+    >
       <div className="flex min-w-0 flex-1 items-center gap-2">
         <MobileNavDrawer
           sections={sections}
@@ -367,7 +409,7 @@ export function AppTopbar({
         </div>
         {mobileActions}
       </div>
-      <div className="flex items-center gap-2 [&_button]:!rounded-full">
+      <div className="hidden items-center gap-2 md:flex [&_button]:!rounded-full">
         {actions}
         <ThemeSwitcher />
         {endActions}

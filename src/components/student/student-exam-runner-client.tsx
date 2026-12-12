@@ -226,6 +226,7 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
   const pauseInFlightRef = useRef(false);
   const exitBeaconSentRef = useRef(false);
   const hadFullscreenRef = useRef(false);
+  const cameraLossStrikesRef = useRef(0);
   const isPausedRef = useRef(isPaused);
   const awaitingReVerifyRef = useRef(awaitingCameraReVerify);
   const activeAttemptRef = useRef(activeAttempt);
@@ -282,6 +283,39 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
     }
     setCameraActive(false);
     setVideoReady(false);
+  }, []);
+
+  const ensureCameraVideoReady = useCallback(async (): Promise<boolean> => {
+    const video = videoRef.current;
+    const stream = mediaStreamRef.current;
+    if (!video || !stream) {
+      toast.error("No active camera stream was found. Please verify your camera again.");
+      return false;
+    }
+
+    if (video.srcObject !== stream) {
+      video.srcObject = stream;
+    }
+    if (video.paused) {
+      try {
+        await video.play();
+      } catch (error) {
+        console.error("Failed to play camera video:", error);
+        toast.error("The camera could not be started. Please try again.");
+        return false;
+      }
+    }
+
+    const start = Date.now();
+    while (Date.now() - start < 2000) {
+      if (video.readyState >= 2 && video.videoWidth > 0) {
+        return true;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+
+    toast.error("The camera is not producing video. Check your camera and try again.");
+    return false;
   }, []);
 
   const buildCurrentDraftAnswer = useCallback(() => {
@@ -390,6 +424,14 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
 
   const handleUnexpectedCameraLoss = useCallback(
     (reason: "camera_permission_revoked" | "camera_disconnected", message: string) => {
+      if (reason === "camera_disconnected") {
+        const stream = mediaStreamRef.current;
+        const video = videoRef.current;
+        if (isLiveCameraStreamHealthy(stream, video, Boolean(video))) {
+          cameraLossStrikesRef.current = 0;
+          return;
+        }
+      }
       stopCameraStream();
       setCameraVerified(false);
       setCameraError(message);
@@ -480,7 +522,7 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
     streamActivatedAtRef.current = Date.now();
     setCameraActive(true);
 
-    // Attach immediate track termination & mute listeners to every video track
+    // Attach immediate listeners only for tracks that have actually ended.
     const tracks = stream.getVideoTracks();
     const onTrackEnded = () => {
       if (mediaStreamRef.current !== stream) return;
@@ -489,27 +531,12 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
         "Camera stream ended or camera permission was revoked. Restore camera access to continue.",
       );
     };
-    const onTrackMuted = () => {
-      if (mediaStreamRef.current !== stream) return;
-      // Verify after 400ms whether track remained muted/dead
-      setTimeout(() => {
-        if (mediaStreamRef.current === stream && !isLiveCameraStreamHealthy(stream, null, false)) {
-          handleUnexpectedCameraLoss(
-            "camera_disconnected",
-            "Camera feed was interrupted or muted. Restore camera access to continue.",
-          );
-        }
-      }, 400);
-    };
-
     for (const tr of tracks) {
       tr.addEventListener("ended", onTrackEnded);
-      tr.addEventListener("mute", onTrackMuted);
     }
     trackCleanupRef.current = () => {
       for (const tr of tracks) {
         tr.removeEventListener("ended", onTrackEnded);
-        tr.removeEventListener("mute", onTrackMuted);
       }
     };
 
@@ -669,10 +696,18 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
       if (stream) {
         const healthy = isLiveCameraStreamHealthy(stream, video, graceElapsed && Boolean(video));
         if (!healthy) {
-          handleUnexpectedCameraLoss(
-            "camera_disconnected",
-            "Camera stream stopped or disconnected. Camera access is mandatory for examinations.",
-          );
+          if (graceElapsed) {
+            cameraLossStrikesRef.current += 1;
+          }
+          if (cameraLossStrikesRef.current >= 5) {
+            cameraLossStrikesRef.current = 0;
+            handleUnexpectedCameraLoss(
+              "camera_disconnected",
+              "Camera stream stopped or disconnected. Camera access is mandatory for examinations.",
+            );
+          }
+        } else {
+          cameraLossStrikesRef.current = 0;
         }
       }
     }, 1000);
@@ -711,6 +746,45 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
       cancelled = true;
     };
   }, [activeAttempt, awaitingCameraReVerify, isPaused, recordViolation, requestCameraStream]);
+
+  // Re-attach the existing live stream as soon as the active-exam video element mounts.
+  // This avoids relying on the one-second watchdog after switching from pre-exam/re-verify UI.
+  useEffect(() => {
+    if (!activeAttempt || isPaused || awaitingCameraReVerify) return;
+
+    const stream = mediaStreamRef.current;
+    const video = videoRef.current;
+    if (!stream || !video) return;
+
+    if (video.srcObject !== stream) {
+      video.srcObject = stream;
+    }
+
+    let cancelled = false;
+    const verifyFrame = async () => {
+      if (video.paused) {
+        try {
+          await video.play();
+        } catch {
+          // The watchdog will keep retrying if browser autoplay is still blocked.
+        }
+      }
+      if (!cancelled && isLiveCameraStreamHealthy(stream, video, true)) {
+        setVideoReady(true);
+        setCameraVerified(true);
+      }
+    };
+
+    void verifyFrame();
+    const interval = window.setInterval(() => {
+      void verifyFrame();
+    }, 500);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, [activeAttempt, awaitingCameraReVerify, isPaused]);
 
   useEffect(() => {
     if (isPaused && !awaitingCameraReVerify) {
@@ -1195,6 +1269,8 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
       return;
     }
 
+    if (!(await ensureCameraVideoReady())) return;
+
     startTransition(async () => {
       const res = await studentStartExamAttemptAction({
         examId: data.exam.id,
@@ -1210,7 +1286,7 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
     });
   }
 
-  function handleResumeAfterCameraVerify() {
+  async function handleResumeAfterCameraVerify() {
     if (!activeAttempt) return;
     if (
       !cameraVerified ||
@@ -1225,6 +1301,8 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
       toast.error("Please verify your live camera and confirm consent before resuming.");
       return;
     }
+
+    if (!(await ensureCameraVideoReady())) return;
 
     startTransition(async () => {
       const res = await studentConfirmExamResumeAction({
@@ -1306,17 +1384,14 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
                 Your examination timer remains paused until live camera verification is completed.
               </div>
 
+              {/* MODIFIED: Removed 'hidden' class to ensure video element is always rendered for play() */}
               <video
                 key={cameraActive ? "cam-on" : "cam-off"}
                 ref={videoRef}
                 autoPlay
                 muted
                 playsInline
-                className={
-                  cameraActive
-                    ? "aspect-video max-h-44 w-full rounded-lg border border-border bg-black object-cover"
-                    : "hidden"
-                }
+                className="aspect-video max-h-44 w-full rounded-lg border border-border bg-black object-cover"
               />
 
               {cameraError && <p className="text-xs text-destructive">{cameraError}</p>}

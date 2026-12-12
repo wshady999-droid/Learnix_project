@@ -938,7 +938,8 @@ export function StudentAiAssistantClient({ data, history }: StudentAiAssistantCl
         method: "POST",
         body: formData,
       });
-      const json = (await res.json()) as {
+      const responseText = await res.text();
+      let json: {
         ok: boolean;
         error?: string;
         data?: {
@@ -949,8 +950,15 @@ export function StudentAiAssistantClient({ data, history }: StudentAiAssistantCl
           citations: AiCitation[];
         };
       };
+      try {
+        json = JSON.parse(responseText) as typeof json;
+      } catch {
+        throw new Error(
+          `AI backend returned an invalid response (HTTP ${res.status}). Check the development server logs.`,
+        );
+      }
       if (!res.ok || !json.ok || !json.data) {
-        throw new Error(json.error ?? "AI request failed.");
+        throw new Error(json.error ?? `AI request failed (HTTP ${res.status}).`);
       }
       const result = json.data;
 
@@ -969,8 +977,13 @@ export function StudentAiAssistantClient({ data, history }: StudentAiAssistantCl
         },
       ]);
       router.refresh();
-    } catch {
-      setErrorBanner("Unable to reach Learnix AI backend. Please try again.");
+    } catch (error) {
+      console.error("[student-ai] request failed", error);
+      setErrorBanner(
+        error instanceof Error
+          ? error.message
+          : "Unable to reach Learnix AI backend. Please try again.",
+      );
     } finally {
       setSending(false);
     }
@@ -993,19 +1006,19 @@ export function StudentAiAssistantClient({ data, history }: StudentAiAssistantCl
   return (
     <div
       className={cn(
-        "flex h-[calc(100dvh-7.5rem)] min-h-[560px] w-full flex-col overflow-hidden rounded-2xl border",
+        "flex h-[calc(100dvh-11.5rem)] min-h-0 w-full flex-col overflow-hidden rounded-2xl border md:h-[calc(100dvh-7.5rem)] md:min-h-[560px]",
         DARK_GLASS_SHELL,
       )}
     >
       {/* A. Chat Header */}
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/60 px-4 py-3 backdrop-blur-md sm:px-6">
-        <div className="flex items-center gap-2.5">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-emerald-400/25 bg-emerald-500/15 text-gold-foreground shadow-2xs">
+      <header className="flex shrink-0 flex-col gap-2 border-b border-border bg-muted/60 px-3 py-2.5 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-6 sm:py-3">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-xl border border-emerald-400/25 bg-emerald-500/15 text-gold-foreground shadow-2xs sm:size-9">
             <Sparkles className="size-4" aria-hidden="true" />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h1 className="text-base font-bold tracking-tight text-foreground sm:text-lg">
+              <h1 className="text-sm leading-tight font-bold tracking-tight text-foreground sm:text-lg">
                 AI Study Assistant
               </h1>
               <Badge
@@ -1015,7 +1028,7 @@ export function StudentAiAssistantClient({ data, history }: StudentAiAssistantCl
                 {selectedCourse ? "Grounded Course RAG" : "Personal AI Tutor"}
               </Badge>
             </div>
-            <p className="mt-0.5 text-xs break-words text-muted-foreground">
+            <p className="line-clamp-1 text-[11px] leading-tight text-muted-foreground sm:mt-0.5 sm:line-clamp-2 sm:text-xs">
               {selectedCourse
                 ? `${selectedCourse.code} — ${selectedCourse.title}`
                 : "General AI Assistant • Multimodal Text, Documents, Images & Voice"}
@@ -1023,7 +1036,7 @@ export function StudentAiAssistantClient({ data, history }: StudentAiAssistantCl
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center justify-end gap-2 sm:justify-start">
           <Button type="button" variant="gold" size="sm" onClick={startNewConversation}>
             <MessageSquarePlus className="size-3.5" />
             <span>New Chat</span>
@@ -1128,36 +1141,45 @@ export function StudentAiAssistantClient({ data, history }: StudentAiAssistantCl
         </div>
       </header>
 
-      {/* Active Official Exam Lock Banner */}
-      {history.hasActiveOfficialExam && (
-        <div className="flex shrink-0 items-center gap-3 border-b border-destructive/50 bg-destructive/15 px-4 py-2.5 text-xs text-foreground sm:px-6">
+      {/* Official Exam Status Banner */}
+      {(history.hasActiveOfficialExam || history.hasPausedOfficialExam) && (
+        <div className="flex shrink-0 items-start gap-2 border-b border-destructive/50 bg-destructive/15 px-3 py-2 text-[11px] leading-snug text-foreground sm:items-center sm:gap-3 sm:px-6 sm:py-2.5 sm:text-xs">
           <Lock className="size-4 shrink-0 text-destructive" />
-          <p>
-            <strong>Official Exam Lock Active:</strong> You currently have an in-progress official
-            examination. AI Study Assistant is restricted until you submit your exam.
+          <p className="min-w-0">
+            {history.hasActiveOfficialExam ? (
+              <>
+                <strong>Official Exam in Progress:</strong> The AI Study Assistant is unavailable
+                while you are taking the exam.
+              </>
+            ) : (
+              <>
+                <strong>Exam paused — awaiting your instructor:</strong> Ask AI about other course
+                topics below. Exam answers remain blocked.
+              </>
+            )}
           </p>
         </div>
       )}
 
       {/* B & C. Main Scrollable Chat Viewport */}
-      <div className="flex-1 overflow-y-auto px-4 py-6 pb-20 sm:px-6">
+      <div className="flex-1 overflow-y-auto px-3 py-4 sm:px-6 sm:py-6">
         <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col">
           {localTurns.length === 0 ? (
             /* B. Welcome Screen */
-            <div className="my-auto flex flex-col items-center justify-center py-8 text-center">
-              <div className="mb-4 flex size-14 items-center justify-center rounded-2xl border border-emerald-400/35 bg-emerald-500/15 text-gold-foreground shadow-[0_0_24px_rgba(16,185,129,0.16)]">
+            <div className="my-auto flex flex-col items-center justify-center py-5 text-center sm:py-8">
+              <div className="mb-3 flex size-12 items-center justify-center rounded-2xl border border-emerald-400/35 bg-emerald-500/15 text-gold-foreground shadow-[0_0_24px_rgba(16,185,129,0.16)] sm:mb-4 sm:size-14">
                 <Sparkles className="size-7" aria-hidden="true" />
               </div>
 
-              <h2 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+              <h2 className="text-xl leading-tight font-bold tracking-tight text-foreground sm:text-3xl">
                 How can I help you study today?
               </h2>
-              <p className="mt-2 max-w-lg text-sm text-muted-foreground">
+              <p className="mt-1.5 max-w-lg text-xs leading-relaxed text-muted-foreground sm:mt-2 sm:text-sm">
                 Ask questions about your courses, lessons, study materials, or academic progress.
               </p>
 
               {/* 5 Suggestion Prompts */}
-              <div className="mt-8 grid w-full max-w-2xl gap-3 sm:grid-cols-2">
+              <div className="mt-5 grid w-full max-w-2xl gap-3 sm:mt-8 sm:grid-cols-2">
                 {SUGGESTION_CARDS.map((card, index) => {
                   const Icon = card.icon;
                   return (
@@ -1172,7 +1194,7 @@ export function StudentAiAssistantClient({ data, history }: StudentAiAssistantCl
                         })
                       }
                       className={cn(
-                        "group flex items-start gap-3.5 rounded-xl border p-4 text-start disabled:pointer-events-none disabled:opacity-50",
+                        "group flex items-start gap-3.5 rounded-xl border p-3 text-start disabled:pointer-events-none disabled:opacity-50 sm:p-4",
                         DARK_GLASS_CARD,
                         index === SUGGESTION_CARDS.length - 1 && "sm:col-span-2",
                       )}
@@ -1587,7 +1609,11 @@ export function StudentAiAssistantClient({ data, history }: StudentAiAssistantCl
                     void submitChatTurn();
                   }
                 }}
-                placeholder="Ask anything about your courses, lessons, or study materials..."
+                placeholder={
+                  history.hasPausedOfficialExam && !history.hasActiveOfficialExam
+                    ? "Exam paused: ask AI about a course topic..."
+                    : "Ask anything about your courses, lessons, or study materials..."
+                }
                 className="max-h-40 min-h-[48px] w-full resize-none bg-transparent px-2 py-1 text-sm text-foreground outline-none placeholder:text-muted-foreground/80 disabled:cursor-not-allowed disabled:opacity-60"
               />
 
@@ -1658,13 +1684,18 @@ export function StudentAiAssistantClient({ data, history }: StudentAiAssistantCl
                           "h-11 max-w-52 min-w-[44px] gap-1.5 rounded-xl px-3 text-xs sm:max-w-64",
                           DARK_GLASS_PILL,
                         )}
+                        aria-label={
+                          selectedCourse
+                            ? `Course context: ${selectedCourse.title}`
+                            : "Course context: General AI Assistant"
+                        }
                       >
                         {selectedCourse ? (
                           <BookOpen className="size-3.5 shrink-0 text-gold-foreground" />
                         ) : (
                           <Sparkles className="size-3.5 shrink-0 text-gold-foreground" />
                         )}
-                        <span className="truncate">
+                        <span className="hidden truncate sm:inline">
                           {selectedCourse
                             ? selectedCourse.title // <-- تم التعديل هنا: عرض الاسم فقط
                             : "General AI Assistant"}

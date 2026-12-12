@@ -8,7 +8,7 @@ import { requireRole } from "@/services/db/utils";
 const MAX_UPLOAD_BYTES = 15 * 1024 * 1024; // 15 MB
 
 export async function POST(request: Request) {
-  const auth = await requireRole(["student", "teacher", "admin"]);
+  const auth = await requireRole(["teacher", "admin"]);
   if (!auth.ok) {
     return NextResponse.json({ ok: false, error: auth.error }, { status: 401 });
   }
@@ -32,9 +32,49 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: "Target courseId is required." }, { status: 400 });
   }
 
+  const supabase = await createSupabaseServerClient();
+  const { data: course, error: courseError } = await supabase
+    .from("courses")
+    .select("id, teacher_id, deleted_at")
+    .eq("id", courseId)
+    .maybeSingle();
+
+  if (courseError) {
+    return NextResponse.json({ ok: false, error: courseError.message }, { status: 500 });
+  }
+  if (
+    !course ||
+    course.deleted_at ||
+    (auth.data.role !== "admin" && course.teacher_id !== auth.data.userId)
+  ) {
+    return NextResponse.json(
+      { ok: false, error: "You do not have permission to add files to this course." },
+      { status: 403 },
+    );
+  }
+
+  if (lessonId) {
+    const { data: lesson, error: lessonError } = await supabase
+      .from("lessons")
+      .select("id")
+      .eq("id", lessonId)
+      .eq("course_id", courseId)
+      .maybeSingle();
+
+    if (lessonError) {
+      return NextResponse.json({ ok: false, error: lessonError.message }, { status: 500 });
+    }
+    if (!lesson) {
+      return NextResponse.json(
+        { ok: false, error: "The selected lesson does not belong to this course." },
+        { status: 403 },
+      );
+    }
+  }
+
   if (!(file instanceof File)) {
     return NextResponse.json(
-      { ok: false, error: "A PDF, TXT, or Markdown file is required." },
+      { ok: false, error: "A supported course document is required." },
       { status: 400 },
     );
   }
@@ -63,12 +103,13 @@ export async function POST(request: Request) {
     !lowerName.endsWith(".pptx") &&
     !lowerName.endsWith(".xlsx") &&
     !lowerName.endsWith(".txt") &&
-    !lowerName.endsWith(".md")
+    !lowerName.endsWith(".md") &&
+    !lowerName.endsWith(".csv")
   ) {
     return NextResponse.json(
       {
         ok: false,
-        error: "Only PDF, DOCX, PPTX, XLSX, TXT, and Markdown educational files are supported.",
+        error: "Supported files are PDF, DOCX, PPTX, XLSX, TXT, Markdown, and CSV.",
       },
       { status: 400 },
     );
@@ -99,7 +140,6 @@ export async function POST(request: Request) {
     );
   }
 
-  const supabase = await createSupabaseServerClient();
   const rows = chunks.map((content, idx) => ({
     course_id: courseId,
     lesson_id: lessonId,

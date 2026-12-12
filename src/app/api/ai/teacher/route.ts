@@ -28,6 +28,7 @@ import {
   verifyAndSanitizeSourceReference,
   type ExtractedDocumentSuccess,
 } from "@/services/ai/file-extractor";
+import { executeTeacherHybridRagPipeline } from "@/services/ai/teacher-rag";
 import { requireRole } from "@/services/db/utils";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -62,6 +63,15 @@ const teacherAiRequestSchema = z.object({
   existingQuestionPrompt: z.string().max(1500).optional(),
   avoidPrompts: z.array(z.string().max(1500)).max(50).optional(),
   materialIds: z.array(z.string().trim().min(1).max(300)).default([]),
+  externalFiles: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1).max(200),
+        mimeType: z.string().trim().min(1).max(120),
+        storagePath: z.string().trim().min(1).max(500),
+      }),
+    )
+    .default([]),
   streamStages: z.boolean().optional().default(false),
   audioAttachment: z
     .object({
@@ -105,6 +115,7 @@ export type ExamGenerationStreamEvent =
           filesProcessed: string[];
           totalWords: number;
           usedOcr: boolean;
+          filesFailed?: Array<{ name: string; errorCode: string; error: string }>;
         };
       };
     }
@@ -362,18 +373,19 @@ export async function POST(request: Request) {
     );
   }
 
-  // Strict requirement for file-based exam generation
+  // Strict requirement for file-based exam generation (course materials or external files)
+  const hasSelectedSource = reqData.materialIds.length > 0 || reqData.externalFiles.length > 0;
   const isStrictFileExamMode =
     reqData.mode === "exam_generator" ||
-    (reqData.mode === "question_replacement" && reqData.materialIds.length > 0);
+    (reqData.mode === "question_replacement" && hasSelectedSource);
 
-  if (reqData.mode === "exam_generator" && reqData.materialIds.length === 0) {
+  if (reqData.mode === "exam_generator" && !hasSelectedSource) {
     return NextResponse.json(
       {
         ok: false,
         errorCode: "NO_FILE_SELECTED",
         error:
-          "Please select at least one course file (PDF, DOCX, PPTX, or TXT) to generate exam questions from.",
+          "Please select at least one source file: an existing course material or an external file upload.",
       },
       { status: 422 },
     );
@@ -438,6 +450,7 @@ export async function POST(request: Request) {
             filesProcessed: string[];
             totalWords: number;
             usedOcr: boolean;
+            filesFailed?: Array<{ name: string; errorCode: string; error: string }>;
           };
         };
       }
@@ -832,6 +845,58 @@ export async function POST(request: Request) {
         ...docRes,
         fileName: sourceTitle,
       });
+    }
+
+    // 5. Process externally uploaded files (temporary uploads combined with course materials)
+    const externalFiles = reqData.externalFiles ?? [];
+    const externalFileFailures: Array<{ name: string; errorCode: string; error: string }> = [];
+    for (const ext of externalFiles) {
+      const normalizedPath = ext.storagePath.replace(/^\/+/, "");
+      // Defense-in-depth path ownership check: course files live under `<courseId>/...`
+      if (
+        normalizedPath.includes("..") ||
+        !normalizedPath.toLowerCase().startsWith(`${reqData.courseId.toLowerCase()}/`)
+      ) {
+        return {
+          ok: false,
+          status: 403,
+          errorCode: "FORBIDDEN_STORAGE_PATH",
+          error: `Access denied for external file "${ext.name}".`,
+        };
+      }
+
+      const candidateBucket =
+        ext.mimeType === "application/pdf"
+          ? "course-pdfs"
+          : ext.mimeType.includes("presentation")
+            ? "course-presentations"
+            : "course-materials";
+      const fileRes = await downloadAndExtractStorageFile({
+        candidateBuckets: Array.from(
+          new Set([candidateBucket, "course-materials", "course-pdfs", "course-presentations"]),
+        ),
+        storagePath: normalizedPath,
+        displayName: ext.name,
+        mimeType: ext.mimeType,
+      });
+      if (!fileRes.ok) {
+        // Handle extraction failures individually: keep processing the other files.
+        externalFileFailures.push({
+          name: ext.name,
+          errorCode: fileRes.errorCode ?? "EXTRACTION_FAILED",
+          error: fileRes.error,
+        });
+        continue;
+      }
+      extractedDocs.push(fileRes.doc);
+    }
+
+    if (externalFileFailures.length > 0) {
+      emitStage(
+        "extracting_content",
+        "Extracting content...",
+        `${externalFileFailures.length} of ${externalFiles.length} external file(s) could not be processed`,
+      );
     }
 
     if (extractedDocs.length === 0) {
@@ -1367,13 +1432,18 @@ export async function POST(request: Request) {
           filesProcessed: extractedDocs.map((d) => d.fileName),
           totalWords,
           usedOcr: extractedDocs.some((d) => d.usedOcr),
+          filesFailed: externalFileFailures,
         },
       },
     };
   };
 
-  // Use the strict file-grounded pipeline whenever materialIds are selected OR in exam_generator mode
-  if (isStrictFileExamMode || (isQuestionMode && reqData.materialIds.length > 0)) {
+  // Use the strict file-grounded pipeline whenever materialIds or externalFiles are selected OR in exam_generator mode
+  if (
+    isStrictFileExamMode ||
+    (isQuestionMode && reqData.materialIds.length > 0) ||
+    reqData.externalFiles.length > 0
+  ) {
     if (reqData.streamStages) {
       const encoder = new TextEncoder();
       const stream = new ReadableStream<Uint8Array>({
@@ -1490,6 +1560,63 @@ export async function POST(request: Request) {
         },
       });
     }
+  }
+
+  if (!isQuestionMode && auth.data.role === "teacher") {
+    const outcome = await executeTeacherHybridRagPipeline({
+      supabase,
+      authenticatedTeacherId: userId,
+      prompt: reqData.prompt,
+      mode: reqData.mode,
+      mediaParts,
+    });
+
+    if (!outcome.ok) {
+      return NextResponse.json(
+        {
+          ok: false,
+          errorCode: "TEACHER_RAG_FAILED",
+          error: outcome.error,
+        },
+        { status: outcome.status },
+      );
+    }
+
+    const savedTurn = await persistAiConversationTurn({
+      conversationId: reqData.conversationId ?? null,
+      userId,
+      roleContext: "teacher",
+      courseId: outcome.resolvedCourseIdForConversation,
+      mode: reqData.mode,
+      userMessage: reqData.prompt,
+      assistantMessage: outcome.answer,
+      citations: outcome.citations,
+      structuredPayload: { intent: outcome.intent, scope: "all_teacher_courses" },
+    });
+
+    await logAiUsage({
+      userId,
+      roleContext: "teacher",
+      feature: `teacher:${reqData.mode}`,
+      provider: outcome.provider,
+      courseId: outcome.resolvedCourseIdForConversation,
+      promptChars: reqData.prompt.length,
+      responseChars: outcome.answer.length,
+      status: "success",
+    });
+
+    return NextResponse.json({
+      ok: true,
+      data: {
+        conversationId: savedTurn.conversationId,
+        messageId: savedTurn.assistantMessageId,
+        content: outcome.answer,
+        citations: outcome.citations,
+        draftQuestions: [],
+        provider: outcome.provider,
+        requiresTeacherReview: false,
+      },
+    });
   }
 
   const [grounded, resultsRes, enrollmentsRes, assignmentsRes] = await Promise.all([

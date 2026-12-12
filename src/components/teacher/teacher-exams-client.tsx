@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import {
   AlertTriangle,
@@ -90,13 +90,21 @@ import {
   teacherReviewPhoneDetectionAction,
   teacherSaveExamAction,
   teacherSaveGeneratedQuizAction,
-  teacherSaveLearningResourceAction,
   teacherSaveQuestionAction,
 } from "@/services/teacher/actions";
 import type { TeacherExamBuilderData } from "@/services/teacher/queries";
 
 interface TeacherExamsClientProps {
   data: TeacherExamBuilderData;
+}
+
+interface ExternalSourceFile {
+  id: string;
+  name: string;
+  size: number;
+  mimeType: string;
+  bucket: "course-pdfs" | "course-presentations" | "course-materials";
+  storagePath: string;
 }
 
 const EXAM_LOADING_STAGES: ReadonlyArray<{
@@ -123,6 +131,7 @@ async function consumeTeacherAiStream(
       filesProcessed: string[];
       totalWords: number;
       usedOcr: boolean;
+      filesFailed?: Array<{ name: string; errorCode: string; error: string }>;
     };
   };
 }> {
@@ -139,6 +148,7 @@ async function consumeTeacherAiStream(
             filesProcessed: string[];
             totalWords: number;
             usedOcr: boolean;
+            filesFailed?: Array<{ name: string; errorCode: string; error: string }>;
           };
         };
       };
@@ -164,6 +174,7 @@ async function consumeTeacherAiStream(
         filesProcessed: string[];
         totalWords: number;
         usedOcr: boolean;
+        filesFailed?: Array<{ name: string; errorCode: string; error: string }>;
       };
     };
   } | null = null;
@@ -244,6 +255,7 @@ function currentEpochMs(): number {
 
 export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { locale } = useLocale();
   const t = getTeacherDictionary(locale);
   const [isPending, startTransition] = useTransition();
@@ -263,10 +275,16 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
     description: "",
   });
 
+  const notificationExamId = searchParams.get("examId");
+  const notificationAttemptId = searchParams.get("attemptId");
   const [activeTab, setActiveTab] = useState<
     "exams" | "ai-generator" | "builder" | "roster" | "bank"
-  >("exams");
-  const [selectedExamId, setSelectedExamId] = useState<string>(data.exams[0]?.id ?? "");
+  >(() => (searchParams.get("tab") === "roster" ? "roster" : "exams"));
+  const [selectedExamId, setSelectedExamId] = useState<string>(() =>
+    data.exams.some((exam) => exam.id === notificationExamId)
+      ? notificationExamId!
+      : (data.exams[0]?.id ?? ""),
+  );
   const [bankDifficultyFilter, setBankDifficultyFilter] = useState<string>("all");
 
   const [genCourseId, setGenCourseId] = useState<string>(data.courses[0]?.id ?? "");
@@ -285,6 +303,8 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
   const [genMaxAttempts, setGenMaxAttempts] = useState("1");
   const [genTopicFocus, setGenTopicFocus] = useState("");
   const [selectedMaterialIds, setSelectedMaterialIds] = useState<string[]>([]);
+  const [externalSourceFiles, setExternalSourceFiles] = useState<ExternalSourceFile[]>([]);
+  const [selectedExternalFileIds, setSelectedExternalFileIds] = useState<string[]>([]);
   const [generatingAiQuiz, setGeneratingAiQuiz] = useState(false);
   const [replacingIndex, setReplacingIndex] = useState<number | null>(null);
   const [activeLoadingStage, setActiveLoadingStage] = useState<ExamLoadingStageId | null>(null);
@@ -295,6 +315,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
     filesProcessed: string[];
     totalWords: number;
     usedOcr: boolean;
+    filesFailed?: Array<{ name: string; errorCode: string; error: string }>;
   } | null>(null);
   const [uploadingSourceFile, setUploadingSourceFile] = useState(false);
   const generationLockRef = useRef(false);
@@ -422,10 +443,16 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
   }, [activeExam, data.enrollments, data.examAttemptsSummary]);
 
   const reviewRequiredAttempts = useMemo(() => {
-    return data.examAttemptsSummary.filter(
+    const attempts = data.examAttemptsSummary.filter(
       (a) => a.isPaused && a.status === "in_progress" && a.resumeStatus !== "approved",
     );
-  }, [data.examAttemptsSummary]);
+    if (!notificationAttemptId) return attempts;
+    return [...attempts].sort((a, b) => {
+      if (a.attemptId === notificationAttemptId) return -1;
+      if (b.attemptId === notificationAttemptId) return 1;
+      return 0;
+    });
+  }, [data.examAttemptsSummary, notificationAttemptId]);
 
   function openReviewDialog(att: (typeof reviewRequiredAttempts)[number]) {
     const exam = data.exams.find((e) => e.id === att.examId);
@@ -434,7 +461,8 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
     setReviewStudentName(student?.fullName ?? "Student");
     setReviewExamTitle(exam?.title ?? "Examination");
     setReviewViolationReason(att.pausedReason ?? "Proctoring event");
-    setReviewViolationTime(att.submittedAt ? new Date(att.submittedAt).toLocaleString() : "");
+    const pausedAt = att.pausedAt ?? att.submittedAt;
+    setReviewViolationTime(pausedAt ? new Date(pausedAt).toLocaleString() : "");
     setReviewDialogOpen(true);
   }
 
@@ -458,6 +486,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
       }
       setReviewDialogOpen(false);
       toast.success("Student approved to continue. Camera re-verification is required on resume.");
+      router.refresh();
     });
   }
 
@@ -476,6 +505,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
       setCancelAttemptId(null);
       setCancelReason("");
       toast.success("Exam cancelled and zero score assigned.");
+      router.refresh();
     });
   }
 
@@ -487,6 +517,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
       subtitle?: string;
       kindLabel: string;
       supported: boolean;
+      uploadedAt?: string | null;
     }> = [];
 
     for (const l of data.lessons) {
@@ -508,6 +539,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
         subtitle: cleanFile && cleanFile !== l.title ? cleanFile : undefined,
         kindLabel: hasAttachment ? `Lesson (${extLabel})` : "Lesson Notes",
         supported: true,
+        uploadedAt: l.created_at ?? null,
       });
     }
 
@@ -524,6 +556,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
         subtitle: fileLabel && fileLabel !== r.title ? fileLabel : undefined,
         kindLabel: extLabel,
         supported: !isExternalOnly,
+        uploadedAt: r.created_at ?? null,
       });
     }
 
@@ -535,6 +568,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
         title: m.file_name,
         kindLabel: `Assignment (${extLabel})`,
         supported: true,
+        uploadedAt: m.created_at ?? null,
       });
     }
 
@@ -566,6 +600,11 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
     genCourseId,
   ]);
 
+  const selectedExternalFiles = useMemo(
+    () => externalSourceFiles.filter((f) => selectedExternalFileIds.includes(f.id)),
+    [externalSourceFiles, selectedExternalFileIds],
+  );
+
   function toggleGenType(
     type: "single_choice" | "multiple_choice" | "true_false" | "short_answer" | "essay",
   ) {
@@ -573,13 +612,19 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
   }
 
   async function handleQuickUploadSourceFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
+    const files = Array.from(e.target.files ?? []);
     e.target.value = "";
-    if (!file) return;
+    for (const file of files) {
+      await addExternalSourceFile(file);
+    }
+  }
 
+  async function addExternalSourceFile(file: File): Promise<boolean> {
     if (!genCourseId) {
-      toast.error("Select a course first before uploading a file.");
-      return;
+      const msg = "Select a course first before uploading a file.";
+      setAiGenError(msg);
+      toast.error(msg);
+      return false;
     }
 
     const ext = (file.name.split(".").pop() ?? "").toLowerCase();
@@ -587,23 +632,19 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
       string,
       {
         mime: string;
-        bucket: "course-pdfs" | "course-presentations" | "course-materials";
-        resourceType: "pdf" | "file" | "presentation";
+        bucket: ExternalSourceFile["bucket"];
       }
     > = {
-      pdf: { mime: "application/pdf", bucket: "course-pdfs", resourceType: "pdf" },
+      pdf: { mime: "application/pdf", bucket: "course-pdfs" },
       docx: {
         mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         bucket: "course-materials",
-        resourceType: "file",
       },
       pptx: {
         mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
         bucket: "course-presentations",
-        resourceType: "presentation",
       },
-      txt: { mime: "text/plain", bucket: "course-materials", resourceType: "file" },
-      md: { mime: "text/markdown", bucket: "course-materials", resourceType: "file" },
+      txt: { mime: "text/plain", bucket: "course-materials" },
     };
 
     const meta = supportedMap[ext];
@@ -614,21 +655,34 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
           : `Unsupported file type (.${ext || "unknown"}). Please upload a PDF, DOCX, PPTX, or TXT file.`;
       setAiGenError(msg);
       toast.error(msg);
-      return;
+      return false;
+    }
+
+    const supportedMimes = new Set([
+      "application/pdf",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      "text/plain",
+    ]);
+    if (file.type && !supportedMimes.has(file.type)) {
+      const msg = `Unsupported MIME type ("${file.type}") for "${file.name}".`;
+      setAiGenError(msg);
+      toast.error(msg);
+      return false;
     }
 
     if (file.size <= 0) {
       const msg = `The file "${file.name}" is empty (0 bytes).`;
       setAiGenError(msg);
       toast.error(msg);
-      return;
+      return false;
     }
 
     if (file.size > 50 * 1024 * 1024) {
       const msg = "File size exceeds 50 MB limit.";
       setAiGenError(msg);
       toast.error(msg);
-      return;
+      return false;
     }
 
     setLoadingState({
@@ -651,7 +705,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
     try {
       const supabase = createSupabaseBrowserClient();
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-      const storagePath = `${genCourseId}/${Date.now()}_${safeName}`;
+      const storagePath = `${genCourseId}/external-uploads/${Date.now()}_${safeName}`;
 
       const { error: uploadErr } = await supabase.storage
         .from(meta.bucket)
@@ -663,42 +717,38 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
       if (uploadErr) {
         setAiGenError(uploadErr.message);
         toast.error(uploadErr.message);
-        return;
+        return false;
       }
 
-      const saveRes = await teacherSaveLearningResourceAction({
-        courseId: genCourseId,
-        title: file.name.replace(/\.[^.]+$/, "").slice(0, 150) || file.name,
-        resourceType: meta.resourceType,
-        storageBucket: meta.bucket,
-        storagePath,
-        fileName: file.name,
-        fileSizeBytes: file.size,
+      // Temporary external upload: stored in Supabase Storage for this quiz
+      // generation only. It is intentionally NOT added to the course library.
+      const entry: ExternalSourceFile = {
+        id: storagePath,
+        name: file.name,
+        size: file.size,
         mimeType: meta.mime,
-        isPublished: true,
-      });
-
-      if (!saveRes.ok) {
-        setAiGenError(saveRes.error);
-        toast.error(saveRes.error);
-        return;
-      }
-
-      setSelectedMaterialIds((prev) =>
-        prev.includes(saveRes.data.id) ? prev : [...prev, saveRes.data.id],
-      );
-      toast.success(`Uploaded and selected "${file.name}".`);
-      router.refresh();
+        bucket: meta.bucket,
+        storagePath,
+      };
+      setExternalSourceFiles((prev) => [...prev, entry]);
+      toast.success(`Uploaded "${file.name}". It is available for this quiz generation only.`);
+      return true;
     } catch {
-      const msg = "Network error while uploading course file.";
+      const msg = "Network error while uploading file.";
       setAiGenError(msg);
       toast.error(msg);
+      return false;
     } finally {
       clearInterval(interval);
       setLoadingState((prev) => ({ ...prev, progress: 100, isCompleted: true }));
       setTimeout(() => setLoadingState((prev) => ({ ...prev, isOpen: false })), 1000);
       setUploadingSourceFile(false);
     }
+  }
+
+  function removeExternalSourceFile(id: string) {
+    setExternalSourceFiles((prev) => prev.filter((f) => f.id !== id));
+    setSelectedExternalFileIds((prev) => prev.filter((fid) => fid !== id));
   }
 
   function recordLiveStage(stage: ExamLoadingStageId, _label: string, detail?: string) {
@@ -723,9 +773,9 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
       toast.error(msg);
       return;
     }
-    if (selectedMaterialIds.length === 0) {
+    if (selectedMaterialIds.length === 0 && selectedExternalFileIds.length === 0) {
       const msg =
-        "Please select at least one uploaded course file (PDF, DOCX, PPTX, or TXT) to generate questions from.";
+        "Please select at least one source file: an existing course material or an external file upload.";
       setAiGenError(msg);
       toast.error(msg);
       return;
@@ -760,6 +810,11 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
           questionTypes: genTypes,
           examLanguage: genLanguage,
           materialIds: selectedMaterialIds,
+          externalFiles: selectedExternalFiles.map((f) => ({
+            name: f.name,
+            mimeType: f.mimeType,
+            storagePath: f.storagePath,
+          })),
           streamStages: true,
         }),
       });
@@ -779,7 +834,20 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
           prompt: dq.prompt.replace(/^\[Draft for Teacher Review\]\s*/i, ""),
         })),
       );
+      setGenDeadline(
+        (current) =>
+          current ||
+          isoToDateTimeLocalString(new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()),
+      );
       setSourceSummary(outcome.data.sourceSummary ?? null);
+      const failedExternal = outcome.data.sourceSummary?.filesFailed ?? [];
+      if (failedExternal.length > 0) {
+        toast.warning(
+          `Some selected files could not be processed: ${failedExternal
+            .map((f) => f.name)
+            .join(", ")}.`,
+        );
+      }
 
       if (!genTitle.trim()) {
         const fileBase = outcome.data.sourceSummary?.filesProcessed?.[0]
@@ -814,7 +882,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
     const current = draftQuestions[index];
     if (!current || !genCourseId) return;
 
-    if (selectedMaterialIds.length === 0) {
+    if (selectedMaterialIds.length === 0 && selectedExternalFileIds.length === 0) {
       const msg =
         "Select at least one source file above so the regenerated question stays grounded in your document.";
       setAiGenError(msg);
@@ -841,6 +909,11 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
           questionTypes: [current.questionType],
           examLanguage: genLanguage,
           materialIds: selectedMaterialIds,
+          externalFiles: selectedExternalFiles.map((f) => ({
+            name: f.name,
+            mimeType: f.mimeType,
+            storagePath: f.storagePath,
+          })),
           existingQuestionPrompt: current.prompt,
           avoidPrompts: draftQuestions.map((q) => q.prompt),
           streamStages: false,
@@ -966,7 +1039,9 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
     setExamMaxAttempts("1");
     setExamRandomCount("0");
     setExamVersionCount("1");
-    setExamAvailableUntil("");
+    setExamAvailableUntil(
+      isoToDateTimeLocalString(new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()),
+    );
     setExamEffectiveStartIso(null);
     setExamFieldErrors({});
     setShuffleQuestions(true);
@@ -1694,100 +1769,174 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                 </div>
               </div>
 
-              <div className="space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <Label>Select Uploaded Course Materials *</Label>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      Select an uploaded course file (PDF, DOCX, PPTX, or TXT). Questions are
-                      generated strictly from the actual text inside the selected file.
-                    </p>
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <Label>Select Uploaded Course Materials *</Label>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        Select one or more files. Questions are generated strictly from the actual
+                        text inside each selected file.
+                      </p>
+                    </div>
+                    <label
+                      className={cn(
+                        "inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-border px-3 text-xs font-medium text-foreground transition-colors hover:border-emerald-500/50 hover:bg-emerald-500/5",
+                        (uploadingSourceFile || generatingAiQuiz) &&
+                          "pointer-events-none opacity-50",
+                      )}
+                    >
+                      {uploadingSourceFile ? (
+                        <Loader2 className="size-3.5 animate-spin text-emerald-500" />
+                      ) : (
+                        <Upload className="size-3.5 text-emerald-500" />
+                      )}
+                      Upload File (PDF/DOCX/PPTX/TXT)
+                      <input
+                        type="file"
+                        multiple
+                        accept=".pdf,.docx,.pptx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain"
+                        className="sr-only"
+                        disabled={uploadingSourceFile || generatingAiQuiz}
+                        onChange={(e) => void handleQuickUploadSourceFile(e)}
+                      />
+                    </label>
                   </div>
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs font-medium text-foreground transition hover:border-emerald-500/50 hover:bg-emerald-500/10">
-                    {uploadingSourceFile ? (
-                      <Loader2 className="size-3.5 animate-spin text-emerald-500" />
-                    ) : (
-                      <Upload className="size-3.5 text-emerald-500" />
-                    )}
-                    <span>
-                      {uploadingSourceFile ? "Uploading..." : "Upload File (PDF/DOCX/PPTX/TXT)"}
-                    </span>
-                    <input
-                      type="file"
-                      accept=".pdf,.docx,.pptx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain,text/markdown"
-                      className="hidden"
-                      disabled={uploadingSourceFile || generatingAiQuiz}
-                      onChange={(e) => void handleQuickUploadSourceFile(e)}
-                    />
-                  </label>
-                </div>
-
-                <div className="max-h-56 space-y-1 overflow-y-auto rounded-lg border border-border bg-muted/30 p-2">
-                  {selectableCourseMaterials.map((item) => {
-                    const isSelected = selectedMaterialIds.includes(item.id);
-                    return (
-                      <label
-                        key={item.id}
-                        className={cn(
-                          "flex items-center justify-between gap-2 rounded-md p-2 transition select-none",
-                          item.supported
-                            ? "cursor-pointer hover:bg-emerald-500/10"
-                            : "cursor-not-allowed opacity-60",
-                          isSelected && "bg-emerald-500/10 ring-1 ring-emerald-500/40",
-                        )}
-                      >
-                        <div className="flex min-w-0 items-center gap-2.5">
-                          <input
-                            type="checkbox"
-                            disabled={!item.supported || generatingAiQuiz}
-                            checked={isSelected}
-                            onChange={(e) => {
-                              setAiGenError(null);
-                              if (e.target.checked) {
-                                setSelectedMaterialIds((prev) =>
-                                  prev.includes(item.id) ? prev : [...prev, item.id],
-                                );
-                              } else {
-                                setSelectedMaterialIds((prev) =>
-                                  prev.filter((id) => id !== item.id),
-                                );
-                              }
-                            }}
-                            className="size-4 accent-emerald-500"
-                          />
-                          <FileText className="size-3.5 shrink-0 text-emerald-500" />
-                          <div className="min-w-0">
-                            <p className="truncate text-xs font-medium text-foreground">
-                              {item.title}
-                            </p>
-                            {item.subtitle && (
-                              <p className="truncate text-[11px] text-muted-foreground">
-                                {item.subtitle}
+                  <div className="max-h-56 min-h-20 space-y-1 overflow-y-auto rounded-lg border border-border bg-muted/30 p-2">
+                    {selectableCourseMaterials.map((item) => {
+                      const isSelected = selectedMaterialIds.includes(item.id);
+                      return (
+                        <label
+                          key={item.id}
+                          className={cn(
+                            "flex items-center justify-between gap-2 rounded-md p-2 transition select-none",
+                            item.supported
+                              ? "cursor-pointer hover:bg-emerald-500/10"
+                              : "cursor-not-allowed opacity-60",
+                            isSelected && "bg-emerald-500/10 ring-1 ring-emerald-500/40",
+                          )}
+                        >
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <input
+                              type="checkbox"
+                              disabled={!item.supported || generatingAiQuiz}
+                              checked={isSelected}
+                              onChange={(e) => {
+                                setAiGenError(null);
+                                if (e.target.checked) {
+                                  setSelectedMaterialIds((prev) =>
+                                    prev.includes(item.id) ? prev : [...prev, item.id],
+                                  );
+                                } else {
+                                  setSelectedMaterialIds((prev) =>
+                                    prev.filter((id) => id !== item.id),
+                                  );
+                                }
+                              }}
+                              className="size-4 accent-emerald-500"
+                            />
+                            <FileText className="size-3.5 shrink-0 text-emerald-500" />
+                            <div className="min-w-0">
+                              <p className="truncate text-xs font-medium text-foreground">
+                                {item.title}
                               </p>
+                              {item.subtitle && (
+                                <p className="truncate text-[11px] text-muted-foreground">
+                                  {item.subtitle}
+                                </p>
+                              )}
+                              {item.uploadedAt && (
+                                <p className="truncate text-[11px] text-muted-foreground">
+                                  Uploaded: {new Date(item.uploadedAt).toLocaleDateString()}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2">
+                            <Badge variant="outline" className="text-[10px]">
+                              {item.kindLabel}
+                            </Badge>
+                            {isSelected && (
+                              <button
+                                type="button"
+                                aria-label={`Remove ${item.title}`}
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  setSelectedMaterialIds((prev) =>
+                                    prev.filter((id) => id !== item.id),
+                                  );
+                                }}
+                                className="rounded p-0.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                              >
+                                <X className="size-3.5" />
+                              </button>
                             )}
                           </div>
+                        </label>
+                      );
+                    })}
+                    {externalSourceFiles.map((file) => {
+                      const isSelected = selectedExternalFileIds.includes(file.id);
+                      return (
+                        <div
+                          key={file.id}
+                          className={cn(
+                            "flex items-center justify-between gap-2 rounded-md p-2",
+                            isSelected && "bg-emerald-500/10 ring-1 ring-emerald-500/40",
+                          )}
+                        >
+                          <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
+                            <input
+                              type="checkbox"
+                              disabled={generatingAiQuiz}
+                              checked={isSelected}
+                              onChange={(e) => {
+                                setAiGenError(null);
+                                setSelectedExternalFileIds((prev) =>
+                                  e.target.checked
+                                    ? prev.includes(file.id)
+                                      ? prev
+                                      : [...prev, file.id]
+                                    : prev.filter((id) => id !== file.id),
+                                );
+                              }}
+                              className="size-4 accent-emerald-500"
+                            />
+                            <FileText className="size-3.5 shrink-0 text-emerald-500" />
+                            <span className="truncate text-xs font-medium text-foreground">
+                              {file.name}
+                            </span>
+                            <Badge variant="outline" className="shrink-0 text-[10px]">
+                              {file.bucket === "course-pdfs"
+                                ? "PDF"
+                                : file.bucket === "course-presentations"
+                                  ? "PPTX"
+                                  : file.mimeType.includes("wordprocessingml")
+                                    ? "DOCX"
+                                    : "TXT"}
+                            </Badge>
+                          </label>
+                          <button
+                            type="button"
+                            aria-label={`Remove ${file.name}`}
+                            onClick={() => removeExternalSourceFile(file.id)}
+                            className="rounded p-0.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                          >
+                            <X className="size-3.5" />
+                          </button>
                         </div>
-                        <Badge variant="outline" className="shrink-0 text-[10px]">
-                          {item.kindLabel}
-                        </Badge>
-                      </label>
-                    );
-                  })}
-                  {selectableCourseMaterials.length === 0 && (
-                    <p className="py-5 text-center text-xs text-muted-foreground">
-                      No course files uploaded for this course yet. Click{" "}
-                      <span className="font-semibold text-foreground">
-                        Upload File (PDF/DOCX/PPTX/TXT)
-                      </span>{" "}
-                      above or add files inside your course lessons.
-                    </p>
-                  )}
+                      );
+                    })}
+                    {selectableCourseMaterials.length === 0 && externalSourceFiles.length === 0 && (
+                      <p className="py-5 text-center text-xs text-muted-foreground">
+                        No course files uploaded for this course yet. Click{" "}
+                        <span className="font-semibold text-foreground">Upload File</span> above or
+                        add files inside your course lessons.
+                      </p>
+                    )}
+                  </div>
                 </div>
-                {selectedMaterialIds.length > 0 && (
-                  <p className="text-xs font-medium text-emerald-500">
-                    {selectedMaterialIds.length} source file(s) selected for strict AI grounding
-                  </p>
-                )}
               </div>
 
               {aiGenError && (
@@ -2415,68 +2564,6 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
         </Card>
       )}
 
-      {reviewRequiredAttempts.length > 0 && (
-        <Card className="border-destructive/50 bg-destructive/10">
-          <CardHeader className="flex flex-row items-center justify-between gap-3">
-            <div>
-              <CardTitle className="flex items-center gap-2 text-sm">
-                <AlertTriangle className="size-4 text-destructive" />
-                <span>Students Requiring Exam Resume Authorization</span>
-              </CardTitle>
-              <CardDescription>
-                The following attempts were paused due to a proctoring or session-exit event and
-                require your explicit authorization before resuming.
-              </CardDescription>
-            </div>
-            <Badge variant="destructive">{reviewRequiredAttempts.length}</Badge>
-          </CardHeader>
-          <CardContent className="space-y-3 text-xs">
-            {reviewRequiredAttempts.map((att) => {
-              const exam = data.exams.find((e) => e.id === att.examId);
-              const student = data.assignedStudents.find((s) => s.id === att.studentId);
-              return (
-                <div
-                  key={att.attemptId}
-                  className="flex flex-col justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 sm:flex-row sm:items-center"
-                >
-                  <div className="flex flex-col gap-1">
-                    <p className="truncate font-semibold text-foreground">
-                      {student?.fullName ?? "Student"}
-                    </p>
-                    <p className="truncate text-[11px] text-muted-foreground">
-                      {exam?.title ?? "Examination"} • {att.pausedReason ?? "Proctoring event"}
-                    </p>
-                    <p className="text-[11px] text-muted-foreground">
-                      Violations: {att.violationsCount}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="gold"
-                      size="sm"
-                      onClick={() => openReviewDialog(att)}
-                    >
-                      <UserCheck className="mr-1 size-3" />
-                      <span>Allow Continue</span>
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      size="sm"
-                      onClick={() => openCancelDialog(att.attemptId ?? null)}
-                    >
-                      <UserX className="mr-1 size-3" />
-                      <span>Cancel – Zero</span>
-                    </Button>
-                  </div>
-                </div>
-              );
-            })}
-          </CardContent>
-        </Card>
-      )}
-
       {activeTab === "roster" && (
         <Card>
           <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -2500,6 +2587,70 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
           </CardHeader>
 
           <CardContent className="space-y-6 text-xs">
+            {reviewRequiredAttempts.length > 0 && (
+              <div className="space-y-3 rounded-xl border border-destructive/40 bg-destructive/5 p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                      <AlertTriangle className="size-4 text-destructive" />
+                      Students Requiring Exam Review
+                    </h3>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Paused attempts need your decision before the student can continue.
+                    </p>
+                  </div>
+                  <Badge variant="destructive">{reviewRequiredAttempts.length}</Badge>
+                </div>
+                {reviewRequiredAttempts.map((att) => {
+                  const exam = data.exams.find((e) => e.id === att.examId);
+                  const student = data.assignedStudents.find((s) => s.id === att.studentId);
+                  return (
+                    <div
+                      key={att.attemptId}
+                      className={cn(
+                        "flex flex-col justify-between gap-3 rounded-lg border bg-background/50 p-3 sm:flex-row sm:items-center",
+                        att.attemptId === notificationAttemptId
+                          ? "border-emerald-500/60 ring-1 ring-emerald-500/30"
+                          : "border-destructive/30",
+                      )}
+                    >
+                      <div className="flex min-w-0 flex-col gap-1">
+                        <p className="truncate font-semibold text-foreground">
+                          {student?.fullName ?? "Student"}
+                        </p>
+                        <p className="truncate text-[11px] text-muted-foreground">
+                          {exam?.title ?? "Examination"} • {att.pausedReason ?? "Proctoring event"}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">
+                          Violations: {att.violationsCount}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="gold"
+                          size="sm"
+                          onClick={() => openReviewDialog(att)}
+                        >
+                          <UserCheck className="mr-1 size-3" />
+                          <span>Allow Continue</span>
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          size="sm"
+                          onClick={() => openCancelDialog(att.attemptId)}
+                        >
+                          <UserX className="mr-1 size-3" />
+                          <span>Cancel – Zero</span>
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
             <div className="space-y-2">
               <h4 className="font-semibold tracking-wide text-foreground uppercase">
                 Students Who Attempted / Completed ({examStudentRoster.completed.length})

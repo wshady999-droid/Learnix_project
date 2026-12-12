@@ -201,21 +201,26 @@ export function TeacherAnalyticsClient({ data }: TeacherAnalyticsClientProps) {
       </div>
 
       {/* KPI Summary Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        {kpis.map((item) => {
+      <div className="grid grid-cols-6 gap-3 sm:gap-4 lg:grid-cols-5">
+        {kpis.map((item, index) => {
           const Icon = item.icon;
           return (
             <Card
               key={item.label}
-              className="border-border/60 bg-white/30 backdrop-blur-md dark:bg-[#121a19]"
+              className={cn(
+                "border-border/60 bg-white/30 backdrop-blur-md dark:bg-[#121a19]",
+                index < 2 ? "col-span-3 lg:col-span-1" : "col-span-2 lg:col-span-1",
+              )}
             >
-              <CardContent className="flex items-center justify-between p-4">
+              <CardContent className="flex items-center justify-between gap-2 p-3 sm:p-4">
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground">{item.label}</p>
-                  <p className="mt-1 text-xl font-bold text-foreground">{item.value}</p>
+                  <p className="text-[11px] font-medium text-muted-foreground sm:text-xs">
+                    {item.label}
+                  </p>
+                  <p className="mt-1 text-lg font-bold text-foreground sm:text-xl">{item.value}</p>
                 </div>
-                <div className="rounded-full bg-emerald-500/15 p-2.5 text-emerald-500">
-                  <Icon className="size-4" />
+                <div className="shrink-0 rounded-full bg-emerald-500/15 p-2 text-emerald-500 sm:p-2.5">
+                  <Icon className="size-3.5 sm:size-4" />
                 </div>
               </CardContent>
             </Card>

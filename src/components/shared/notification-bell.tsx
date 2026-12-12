@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Bell, CheckCheck, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -43,7 +44,6 @@ export function NotificationBell() {
   const [items, setItems] = useState<BellItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [isPending, startTransition] = useTransition();
-  const [deleteAllConfirm, setDeleteAllConfirm] = useState(false);
   const userIdRef = useRef<string | null>(null);
   const channelRef = useRef<RealtimeChannel | null>(null);
   const channelNameRef = useRef<string | null>(null);
@@ -150,7 +150,11 @@ export function NotificationBell() {
 
   function handleMarkAllRead() {
     startTransition(async () => {
-      await sharedMarkNotificationReadAction({ markAll: true });
+      const result = await sharedMarkNotificationReadAction({ markAll: true });
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
       await loadNotifications();
     });
   }
@@ -158,21 +162,32 @@ export function NotificationBell() {
   function handleDeleteItem(e: React.MouseEvent, recipientId: string) {
     e.stopPropagation();
     startTransition(async () => {
-      await sharedDeleteNotificationAction({ recipientId });
+      const result = await sharedDeleteNotificationAction({ recipientId });
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
       await loadNotifications();
       router.refresh();
     });
   }
 
   function handleDeleteAll() {
-    setDeleteAllConfirm(true);
-  }
-
-  function confirmDeleteAll() {
+    if (
+      !window.confirm(
+        "Delete all notifications permanently? This only removes them from your inbox.",
+      )
+    ) {
+      return;
+    }
     startTransition(async () => {
-      await sharedDeleteNotificationAction({ deleteAll: true });
+      const result = await sharedDeleteNotificationAction({ deleteAll: true });
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
       await loadNotifications();
-      setDeleteAllConfirm(false);
+      toast.success("All notifications deleted.");
       router.refresh();
     });
   }
@@ -218,7 +233,7 @@ export function NotificationBell() {
                 variant="ghost"
                 size="sm"
                 className="h-7 px-2 text-[11px]"
-                disabled={isPending || deleteAllConfirm}
+                disabled={isPending}
                 onClick={handleMarkAllRead}
               >
                 <CheckCheck className="mr-1 size-3" />
@@ -230,10 +245,10 @@ export function NotificationBell() {
                 variant="outline"
                 size="sm"
                 className="h-7 border-destructive/35 bg-destructive/10 px-2 text-[11px] text-destructive hover:bg-destructive/20"
-                disabled={isPending || deleteAllConfirm}
+                disabled={isPending}
                 onClick={handleDeleteAll}
               >
-                {deleteAllConfirm ? notifT.deleteAllConfirm : notifT.deleteAll}
+                {notifT.deleteAll}
               </Button>
             )}
           </div>

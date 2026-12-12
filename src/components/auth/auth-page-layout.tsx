@@ -147,6 +147,7 @@ export function AuthPageLayout({ children, maxWidthClass }: AuthPageLayoutProps)
             dir={dir}
             className={cn(
               "flex w-full justify-center",
+              pathname?.startsWith("/login") && "mt-[8.5rem] md:mt-0",
               isRtl ? "order-1 md:justify-start" : "order-2 md:justify-end",
               resolvedMaxWidth,
             )}
@@ -160,7 +161,6 @@ export function AuthPageLayout({ children, maxWidthClass }: AuthPageLayoutProps)
               <div className="relative">{children}</div>
             </div>
           </div>
-          
         </div>
       </main>
     </div>

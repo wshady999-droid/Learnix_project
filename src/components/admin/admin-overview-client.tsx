@@ -447,23 +447,27 @@ export function AdminOverviewClient({ data }: { data: AdminOverviewData }) {
       </div>
 
       {/* KPI Metric Cards - 6 columns on XL, 3 on LG, 2 on MD, 1 on mobile */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
         {kpiCards.map((kpi, index) => {
           const Icon = kpi.icon;
           return (
             <Card
               key={index}
               className={cn(
-                "group relative overflow-hidden border-border/50 bg-white/30 backdrop-blur-md transition-all duration-300 ease-in-out hover:-translate-y-1 hover:shadow-lg dark:bg-[#121a19] dark:backdrop-blur-none",
+                "group relative min-w-0 overflow-hidden border-border/50 bg-white/30 backdrop-blur-md transition-all duration-300 ease-in-out hover:-translate-y-1 hover:shadow-lg dark:bg-[#121a19] dark:backdrop-blur-none",
               )}
             >
-              <CardContent className="flex items-start justify-between p-4">
+              <CardContent className="flex items-start justify-between gap-2 p-3 sm:p-4">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-medium text-muted-foreground">{kpi.label}</p>
-                  <p className="mt-1.5 text-2xl font-bold text-foreground">{kpi.value}</p>
+                  <p className="line-clamp-2 text-xs font-medium text-muted-foreground">
+                    {kpi.label}
+                  </p>
+                  <p className="mt-1.5 text-xl font-bold text-foreground sm:text-2xl">
+                    {kpi.value}
+                  </p>
                 </div>
-                <div className="shrink-0 rounded-xl bg-emerald-500/10 p-3 text-emerald-500 transition-all duration-300 group-hover:scale-110 dark:bg-emerald-500/20 dark:text-emerald-400">
-                  <Icon className="size-5" aria-hidden="true" />
+                <div className="shrink-0 rounded-xl bg-emerald-500/10 p-2 text-emerald-500 transition-all duration-300 group-hover:scale-110 sm:p-3 dark:bg-emerald-500/20 dark:text-emerald-400">
+                  <Icon className="size-4 sm:size-5" aria-hidden="true" />
                 </div>
               </CardContent>
             </Card>
@@ -472,9 +476,9 @@ export function AdminOverviewClient({ data }: { data: AdminOverviewData }) {
       </div>
 
       {/* Charts Row - Platform Distribution & Enrollment Breakdown */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid min-w-0 gap-6 lg:grid-cols-2">
         {/* Platform Account Distribution - Bar Chart */}
-        <Card className="border-border/50 bg-white/30 backdrop-blur-md dark:bg-[#121a19] dark:backdrop-blur-none">
+        <Card className="min-w-0 border-border/50 bg-white/30 backdrop-blur-md dark:bg-[#121a19] dark:backdrop-blur-none">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <BarChart3 className="size-4 text-emerald-500" aria-hidden="true" />
@@ -482,7 +486,7 @@ export function AdminOverviewClient({ data }: { data: AdminOverviewData }) {
             </CardTitle>
             <CardDescription>{t.overview.activityChartDescription}</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="min-w-0">
             {platformDistribution.length === 0 ? (
               <EmptyState
                 icon={Users}
@@ -507,7 +511,7 @@ export function AdminOverviewClient({ data }: { data: AdminOverviewData }) {
                       type="category"
                       dataKey="name"
                       fontSize={12}
-                      width={100}
+                      width={132}
                       tick={{ fill: "currentColor" }}
                     />
                     <Tooltip cursor={{ fill: "rgba(16, 185, 129, 0.1)" }} />
@@ -524,7 +528,7 @@ export function AdminOverviewClient({ data }: { data: AdminOverviewData }) {
         </Card>
 
         {/* Enrollment & Completion Breakdown - Bar Chart */}
-        <Card className="border-border/50 bg-white/30 backdrop-blur-md dark:bg-[#121a19] dark:backdrop-blur-none">
+        <Card className="min-w-0 border-border/50 bg-white/30 backdrop-blur-md dark:bg-[#121a19] dark:backdrop-blur-none">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <Award className="size-4 text-emerald-500" aria-hidden="true" />
@@ -532,7 +536,7 @@ export function AdminOverviewClient({ data }: { data: AdminOverviewData }) {
             </CardTitle>
             <CardDescription>{t.overview.completionChartDescription}</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="min-w-0">
             {enrollmentBreakdown.length === 0 ? (
               <EmptyState
                 icon={Award}
@@ -557,7 +561,7 @@ export function AdminOverviewClient({ data }: { data: AdminOverviewData }) {
                       type="category"
                       dataKey="name"
                       fontSize={12}
-                      width={100}
+                      width={132}
                       tick={{ fill: "currentColor" }}
                     />
                     <Tooltip cursor={{ fill: "rgba(16, 185, 129, 0.1)" }} />
@@ -612,7 +616,7 @@ export function AdminOverviewClient({ data }: { data: AdminOverviewData }) {
                       type="category"
                       dataKey="name"
                       fontSize={12}
-                      width={100}
+                      width={132}
                       tick={{ fill: "currentColor" }}
                     />
                     <Tooltip cursor={{ fill: "rgba(16, 185, 129, 0.1)" }} />
