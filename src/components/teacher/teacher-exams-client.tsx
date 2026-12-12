@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
@@ -462,7 +462,13 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
 
   const reviewRequiredAttempts = useMemo(() => {
     const attempts = data.examAttemptsSummary.filter(
-      (a) => a.isPaused && a.status === "in_progress" && a.resumeStatus !== "approved",
+      (a) =>
+        a.isPaused &&
+        a.resumeStatus !== "approved" &&
+        a.resumeStatus !== "rejected" &&
+        (a.status === "in_progress" ||
+          a.status === "camera_violation" ||
+          a.status === "flagged"),
     );
     if (!notificationAttemptId) return attempts;
     return [...attempts].sort((a, b) => {
@@ -483,6 +489,30 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
     setReviewViolationTime(pausedAt ? new Date(pausedAt).toLocaleString() : "");
     setReviewDialogOpen(true);
   }
+
+  useEffect(() => {
+    if (!notificationAttemptId || reviewDialogOpen) return;
+    const attempt = reviewRequiredAttempts.find((att) => att.attemptId === notificationAttemptId);
+    if (!attempt) return;
+    const exam = data.exams.find((exam) => exam.id === attempt.examId);
+    const student = data.assignedStudents.find((student) => student.id === attempt.studentId);
+    const pausedAt = attempt.pausedAt ?? attempt.submittedAt;
+    const timer = window.setTimeout(() => {
+      setReviewAttemptId(attempt.attemptId ?? null);
+      setReviewStudentName(student?.fullName ?? "Student");
+      setReviewExamTitle(exam?.title ?? "Examination");
+      setReviewViolationReason(attempt.pausedReason ?? "Proctoring event");
+      setReviewViolationTime(pausedAt ? new Date(pausedAt).toLocaleString() : "");
+      setReviewDialogOpen(true);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [
+    notificationAttemptId,
+    reviewRequiredAttempts,
+    reviewDialogOpen,
+    data.assignedStudents,
+    data.exams,
+  ]);
 
   function openCancelDialog(attemptId: string | null) {
     setCancelAttemptId(attemptId);
