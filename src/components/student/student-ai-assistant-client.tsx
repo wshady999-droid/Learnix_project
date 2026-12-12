@@ -132,13 +132,13 @@ const DARK_GLASS_SHELL =
   "border-border bg-card text-foreground backdrop-blur-xl shadow-[0_10px_34px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)]";
 
 const DARK_GLASS_CARD =
-  "border-border bg-muted/60 backdrop-blur-md transition-all duration-200 hover:border-emerald-400/40 hover:bg-muted";
+  "border-border bg-card backdrop-blur-md transition-all duration-200 hover:border-emerald-400/40 hover:bg-card";
 
 const DARK_GLASS_COMPOSER =
-  "rounded-2xl border border-border bg-muted p-2.5 backdrop-blur-xl shadow-[0_8px_28px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.08)] transition-all duration-200 focus-within:border-emerald-400/50 focus-within:bg-muted focus-within:shadow-[0_10px_32px_rgba(16,185,129,0.14),inset_0_1px_0_rgba(110,231,183,0.16)]";
+  "rounded-2xl border border-border bg-card p-2.5 backdrop-blur-xl shadow-[0_8px_28px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.08)] transition-all duration-200 focus-within:border-emerald-400/50 focus-within:bg-card focus-within:shadow-[0_10px_32px_rgba(16,185,129,0.14),inset_0_1px_0_rgba(110,231,183,0.16)]";
 
 const DARK_GLASS_PILL =
-  "border-border bg-muted/60 text-foreground hover:border-emerald-400/40 hover:bg-muted";
+  "border-border bg-card text-foreground hover:border-emerald-400/40 hover:bg-card";
 
 const SUGGESTION_CARDS: ReadonlyArray<{
   title: string;
@@ -214,7 +214,7 @@ function renderInlineMarkdown(text: string): React.ReactNode[] {
       return (
         <code
           key={idx}
-          className="rounded bg-muted px-1.5 py-0.5 font-mono text-[12px] text-gold-foreground"
+          className="rounded bg-muted px-1.5 py-0.5 font-mono text-[12px] text-emerald-400"
         >
           {token.slice(1, -1)}
         </code>
@@ -1011,9 +1011,9 @@ export function StudentAiAssistantClient({ data, history }: StudentAiAssistantCl
       )}
     >
       {/* A. Chat Header */}
-      <header className="flex shrink-0 flex-col gap-2 border-b border-border bg-muted/60 px-3 py-2.5 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-6 sm:py-3">
+      <header className="flex shrink-0 flex-col gap-2 border-b border-border bg-card px-3 py-2.5 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-6 sm:py-3">
         <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-xl border border-emerald-400/25 bg-emerald-500/15 text-gold-foreground shadow-2xs sm:size-9">
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-xl border border-emerald-400/25 bg-emerald-500/15 text-emerald-400 shadow-2xs sm:size-9">
             <Sparkles className="size-4" aria-hidden="true" />
           </div>
           <div className="min-w-0">
@@ -1023,7 +1023,7 @@ export function StudentAiAssistantClient({ data, history }: StudentAiAssistantCl
               </h1>
               <Badge
                 variant="outline"
-                className="hidden border-emerald-400/30 bg-emerald-500/10 text-[10px] text-gold-foreground sm:inline-flex"
+                className="hidden border-emerald-400/30 bg-emerald-500/10 text-[10px] text-emerald-400 sm:inline-flex"
               >
                 {selectedCourse ? "Grounded Course RAG" : "Personal AI Tutor"}
               </Badge>
@@ -1045,12 +1045,12 @@ export function StudentAiAssistantClient({ data, history }: StudentAiAssistantCl
           <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
             <SheetTrigger asChild>
               <Button type="button" variant="outline" size="sm" className={DARK_GLASS_PILL}>
-                <History className="size-3.5 text-gold-foreground" />
+                <History className="size-3.5 text-emerald-400" />
                 <span className="hidden sm:inline">History</span>
                 {history.conversations.length > 0 && (
                   <Badge
                     variant="outline"
-                    className="ms-0.5 border-border bg-muted/50 px-1.5 py-0 text-[10px]"
+                    className="ms-0.5 border-border bg-white/5 px-1.5 py-0 text-[10px]"
                   >
                     {history.conversations.length}
                   </Badge>
@@ -1064,7 +1064,7 @@ export function StudentAiAssistantClient({ data, history }: StudentAiAssistantCl
               <SheetHeader className="border-b border-border px-5 py-4 text-start">
                 <div className="flex items-center justify-between pe-6">
                   <SheetTitle className="flex items-center gap-2 text-base">
-                    <History className="size-4 text-gold-foreground" />
+                    <History className="size-4 text-emerald-400" />
                     <span>Conversation History</span>
                   </SheetTitle>
                 </div>
@@ -1103,7 +1103,7 @@ export function StudentAiAssistantClient({ data, history }: StudentAiAssistantCl
                           "group relative flex w-full cursor-pointer flex-col rounded-xl border p-3 text-start text-xs transition-colors",
                           isActive
                             ? "border-emerald-400/50 bg-emerald-500/15 font-medium text-foreground"
-                            : "border-border bg-muted/60 text-muted-foreground hover:border-emerald-400/35 hover:bg-muted hover:text-foreground",
+                            : "border-border bg-card text-muted-foreground hover:border-emerald-400/35 hover:bg-card hover:text-foreground",
                         )}
                       >
                         <div className="flex items-start justify-between gap-2">
@@ -1167,7 +1167,7 @@ export function StudentAiAssistantClient({ data, history }: StudentAiAssistantCl
           {localTurns.length === 0 ? (
             /* B. Welcome Screen */
             <div className="my-auto flex flex-col items-center justify-center py-5 text-center sm:py-8">
-              <div className="mb-3 flex size-12 items-center justify-center rounded-2xl border border-emerald-400/35 bg-emerald-500/15 text-gold-foreground shadow-[0_0_24px_rgba(16,185,129,0.16)] sm:mb-4 sm:size-14">
+              <div className="mb-3 flex size-12 items-center justify-center rounded-2xl border border-emerald-400/35 bg-emerald-500/15 text-emerald-400 shadow-[0_0_24px_rgba(16,185,129,0.16)] sm:mb-4 sm:size-14">
                 <Sparkles className="size-7" aria-hidden="true" />
               </div>
 
@@ -1199,7 +1199,7 @@ export function StudentAiAssistantClient({ data, history }: StudentAiAssistantCl
                         index === SUGGESTION_CARDS.length - 1 && "sm:col-span-2",
                       )}
                     >
-                      <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border border-emerald-400/25 bg-emerald-500/15 text-gold-foreground transition-colors group-hover:bg-emerald-500/25">
+                      <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border border-emerald-400/25 bg-emerald-500/15 text-emerald-400 transition-colors group-hover:bg-emerald-500/25">
                         <Icon className="size-4" aria-hidden="true" />
                       </div>
                       <div className="min-w-0 flex-1">
@@ -1224,7 +1224,7 @@ export function StudentAiAssistantClient({ data, history }: StudentAiAssistantCl
                     className={cn("flex gap-3.5", isUser ? "justify-end" : "justify-start")}
                   >
                     {!isUser && (
-                      <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl border border-emerald-400/35 bg-emerald-500/15 text-gold-foreground">
+                      <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl border border-emerald-400/35 bg-emerald-500/15 text-emerald-400">
                         <Sparkles className="size-4" aria-hidden="true" />
                       </div>
                     )}
@@ -1233,8 +1233,8 @@ export function StudentAiAssistantClient({ data, history }: StudentAiAssistantCl
                       className={cn(
                         "max-w-[88%] rounded-2xl px-4 py-3.5 sm:max-w-[82%]",
                         isUser
-                          ? "space-y-2.5 border border-emerald-400/25 bg-accent text-sm text-foreground shadow-2xs backdrop-blur-md"
-                          : "w-full space-y-3 border border-border bg-muted/75 text-foreground shadow-2xs backdrop-blur-md",
+                          ? "space-y-2.5 border border-emerald-400/25 bg-emerald-950/60 text-sm text-foreground shadow-2xs backdrop-blur-md"
+                          : "w-full space-y-3 border border-border bg-card text-foreground shadow-2xs backdrop-blur-md",
                       )}
                     >
                       {turn.attachments && turn.attachments.length > 0 && (
@@ -1244,7 +1244,7 @@ export function StudentAiAssistantClient({ data, history }: StudentAiAssistantCl
                               return (
                                 <div
                                   key={idx}
-                                  className="overflow-hidden rounded-xl border border-border bg-muted/60"
+                                  className="overflow-hidden rounded-xl border border-border bg-card"
                                 >
                                   {/* eslint-disable-next-line @next/next/no-img-element */}
                                   <img
@@ -1264,11 +1264,11 @@ export function StudentAiAssistantClient({ data, history }: StudentAiAssistantCl
                               return (
                                 <div
                                   key={idx}
-                                  className="space-y-1.5 rounded-xl border border-border bg-muted/60 p-2.5"
+                                  className="space-y-1.5 rounded-xl border border-border bg-card p-2.5"
                                 >
                                   <div className="flex items-center justify-between gap-2 text-xs">
                                     <span className="flex items-center gap-1.5 truncate font-medium text-foreground">
-                                      <FileAudio className="size-3.5 shrink-0 text-gold-foreground" />
+                                      <FileAudio className="size-3.5 shrink-0 text-emerald-400" />
                                       <span className="truncate">
                                         {att.isVoiceRecording ? "Voice Recording" : att.fileName}
                                       </span>
@@ -1291,10 +1291,10 @@ export function StudentAiAssistantClient({ data, history }: StudentAiAssistantCl
                             return (
                               <div
                                 key={idx}
-                                className="flex items-center justify-between gap-2 rounded-xl border border-border bg-muted/60 px-3 py-2 text-xs"
+                                className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs"
                               >
                                 <span className="flex items-center gap-2 truncate font-medium text-foreground">
-                                  <FileText className="size-3.5 shrink-0 text-gold-foreground" />
+                                  <FileText className="size-3.5 shrink-0 text-emerald-400" />
                                   <span className="truncate">{att.fileName}</span>
                                 </span>
                                 <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
@@ -1316,7 +1316,7 @@ export function StudentAiAssistantClient({ data, history }: StudentAiAssistantCl
 
                       {!isUser && turn.citations && turn.citations.length > 0 && (
                         <div className="space-y-1.5 border-t border-border pt-2.5">
-                          <p className="text-[11px] font-semibold text-gold-foreground">
+                          <p className="text-[11px] font-semibold text-emerald-400">
                             Cited Sources:
                           </p>
                           <div className="flex flex-wrap gap-1.5">
@@ -1324,9 +1324,9 @@ export function StudentAiAssistantClient({ data, history }: StudentAiAssistantCl
                               <Badge
                                 key={idx}
                                 variant="outline"
-                                className="border-border bg-muted/60 text-[10px]"
+                                className="border-border bg-card text-[10px]"
                               >
-                                <FileText className="mr-1 size-2.5 text-gold-foreground" />
+                                <FileText className="mr-1 size-2.5 text-emerald-400" />
                                 {cit.sourceTitle}
                               </Badge>
                             ))}
@@ -1371,10 +1371,10 @@ export function StudentAiAssistantClient({ data, history }: StudentAiAssistantCl
 
               {sending && (
                 <div className="flex items-start gap-3.5">
-                  <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl border border-emerald-400/35 bg-emerald-500/15 text-gold-foreground">
+                  <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl border border-emerald-400/35 bg-emerald-500/15 text-emerald-400">
                     <Loader2 className="size-4 animate-spin" />
                   </div>
-                  <div className="rounded-2xl border border-border bg-muted/75 px-4 py-3 text-xs text-muted-foreground backdrop-blur-md">
+                  <div className="rounded-2xl border border-border bg-card px-4 py-3 text-xs text-muted-foreground backdrop-blur-md">
                     {recordingState === "processing"
                       ? "Transcribing voice & generating response..."
                       : selectedCourse
@@ -1391,7 +1391,7 @@ export function StudentAiAssistantClient({ data, history }: StudentAiAssistantCl
       </div>
 
       {/* D. Bottom Chat Input Area */}
-      <div className="pb-safe shrink-0 border-t border-border bg-muted/60 px-4 py-3 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl sm:px-6">
+      <div className="pb-safe shrink-0 border-t border-border bg-card px-4 py-3 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl sm:px-6">
         <div className="mx-auto w-full max-w-3xl space-y-2.5">
           {errorBanner && (
             <div className="flex items-center justify-between gap-2 rounded-xl border border-destructive/50 bg-destructive/15 px-3.5 py-2 text-xs text-destructive">
@@ -1420,9 +1420,9 @@ export function StudentAiAssistantClient({ data, history }: StudentAiAssistantCl
                 <Badge
                   key={doc.sourceTitle}
                   variant="outline"
-                  className="max-w-48 truncate border-border bg-muted/60 text-[10px]"
+                  className="max-w-48 truncate border-border bg-card text-[10px]"
                 >
-                  <FileText className="mr-1 size-2.5 shrink-0 text-gold-foreground" />
+                  <FileText className="mr-1 size-2.5 shrink-0 text-emerald-400" />
                   <span className="truncate">{doc.sourceTitle}</span>
                 </Badge>
               ))}
@@ -1467,7 +1467,7 @@ export function StudentAiAssistantClient({ data, history }: StudentAiAssistantCl
           />
 
           {stagedAttachments.length > 0 && recordingState === "idle" && (
-            <div className="flex flex-wrap gap-2.5 rounded-xl border border-border bg-muted/75 p-2.5 backdrop-blur-md">
+            <div className="flex flex-wrap gap-2.5 rounded-xl border border-border bg-card p-2.5 backdrop-blur-md">
               {stagedAttachments.map((att) => (
                 <div
                   key={att.id}
@@ -1481,15 +1481,15 @@ export function StudentAiAssistantClient({ data, history }: StudentAiAssistantCl
                       className="size-11 shrink-0 rounded-md border border-border object-cover"
                     />
                   ) : att.kind === "audio" ? (
-                    <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-emerald-500/15 text-gold-foreground">
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-emerald-500/15 text-emerald-400">
                       <FileAudio className="size-5" />
                     </div>
                   ) : att.fileName.toLowerCase().endsWith(".xlsx") ? (
-                    <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-emerald-500/15 text-gold-foreground">
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-emerald-500/15 text-emerald-400">
                       <FileSpreadsheet className="size-5" />
                     </div>
                   ) : (
-                    <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-emerald-500/15 text-gold-foreground">
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-emerald-500/15 text-emerald-400">
                       <FileText className="size-5" />
                     </div>
                   )}
@@ -1534,7 +1534,7 @@ export function StudentAiAssistantClient({ data, history }: StudentAiAssistantCl
                   <span className="text-xs font-semibold tracking-wide text-foreground uppercase">
                     {recordingState === "sending" ? "Finalizing Audio..." : "Recording Live"}
                   </span>
-                  <span className="rounded-md border border-border bg-card px-2 py-0.5 font-mono text-xs font-bold text-gold-foreground">
+                  <span className="rounded-md border border-border bg-card px-2 py-0.5 font-mono text-xs font-bold text-emerald-400">
                     {formatDurationClock(recordingSeconds)}
                   </span>
                 </div>
@@ -1559,7 +1559,7 @@ export function StudentAiAssistantClient({ data, history }: StudentAiAssistantCl
                     size="sm"
                     disabled={recordingState === "sending"}
                     onClick={handleCancelRecording}
-                    className="h-11 min-w-[44px] gap-1.5 rounded-xl border-destructive/50 bg-muted/60 text-destructive hover:bg-destructive/15"
+                    className="h-11 min-w-[44px] gap-1.5 rounded-xl border-destructive/50 bg-card text-destructive hover:bg-destructive/15"
                   >
                     <X className="size-3.5" />
                     <span>Cancel</span>
@@ -1588,7 +1588,7 @@ export function StudentAiAssistantClient({ data, history }: StudentAiAssistantCl
                   dir="auto"
                   className="mt-2 truncate border-t border-border pt-1.5 text-xs text-muted-foreground"
                 >
-                  <span className="font-semibold text-gold-foreground">Live Speech: </span>
+                  <span className="font-semibold text-emerald-400">Live Speech: </span>
                   {liveSpeechPreview}
                 </p>
               )}
@@ -1632,7 +1632,7 @@ export function StudentAiAssistantClient({ data, history }: StudentAiAssistantCl
                         )}
                         aria-label="Attach files"
                       >
-                        <Paperclip className="size-3.5 text-gold-foreground" />
+                        <Paperclip className="size-3.5 text-emerald-400" />
                         <span className="hidden sm:inline">Attach</span>
                         <ChevronDown className="size-3 opacity-60" />
                       </Button>
@@ -1644,7 +1644,7 @@ export function StudentAiAssistantClient({ data, history }: StudentAiAssistantCl
                       <DropdownMenuLabel>Attach Study File</DropdownMenuLabel>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem onClick={() => docInputRef.current?.click()}>
-                        <FileText className="size-4 text-gold-foreground" />
+                        <FileText className="size-4 text-emerald-400" />
                         <div className="flex flex-col">
                           <span className="text-xs font-medium">Upload Document</span>
                           <span className="text-[10px] text-muted-foreground">
@@ -1653,7 +1653,7 @@ export function StudentAiAssistantClient({ data, history }: StudentAiAssistantCl
                         </div>
                       </DropdownMenuItem>
                       <DropdownMenuItem onClick={() => imageInputRef.current?.click()}>
-                        <ImageIcon className="size-4 text-gold-foreground" />
+                        <ImageIcon className="size-4 text-emerald-400" />
                         <div className="flex flex-col">
                           <span className="text-xs font-medium">Upload Image</span>
                           <span className="text-[10px] text-muted-foreground">
@@ -1662,7 +1662,7 @@ export function StudentAiAssistantClient({ data, history }: StudentAiAssistantCl
                         </div>
                       </DropdownMenuItem>
                       <DropdownMenuItem onClick={() => audioInputRef.current?.click()}>
-                        <FileAudio className="size-4 text-gold-foreground" />
+                        <FileAudio className="size-4 text-emerald-400" />
                         <div className="flex flex-col">
                           <span className="text-xs font-medium">Upload Audio</span>
                           <span className="text-[10px] text-muted-foreground">
@@ -1691,9 +1691,9 @@ export function StudentAiAssistantClient({ data, history }: StudentAiAssistantCl
                         }
                       >
                         {selectedCourse ? (
-                          <BookOpen className="size-3.5 shrink-0 text-gold-foreground" />
+                          <BookOpen className="size-3.5 shrink-0 text-emerald-400" />
                         ) : (
-                          <Sparkles className="size-3.5 shrink-0 text-gold-foreground" />
+                          <Sparkles className="size-3.5 shrink-0 text-emerald-400" />
                         )}
                         <span className="hidden truncate sm:inline">
                           {selectedCourse
@@ -1743,7 +1743,7 @@ export function StudentAiAssistantClient({ data, history }: StudentAiAssistantCl
                       DARK_GLASS_PILL,
                     )}
                   >
-                    <Mic className="size-4 text-gold-foreground" />
+                    <Mic className="size-4 text-emerald-400" />
                     <span className="hidden sm:inline">Voice</span>
                   </Button>
 

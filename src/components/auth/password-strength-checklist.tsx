@@ -29,9 +29,7 @@ export function PasswordStrengthChecklist({ password, labels }: PasswordStrength
       className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-[#0f172a]/50"
     >
       {/* العنوان */}
-      <p className="mb-2.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
-        {labels.heading}
-      </p>
+      <p className="mb-2.5 text-xs font-semibold text-foreground">{labels.heading}</p>
 
       {/* تصميم الشبكة: عمودين */}
       <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
@@ -54,8 +52,8 @@ export function PasswordStrengthChecklist({ password, labels }: PasswordStrength
               className={cn(
                 "text-[11px] leading-snug transition-colors sm:text-xs",
                 item.passed
-                  ? "font-medium text-emerald-600 dark:text-emerald-400"
-                  : "text-slate-500 dark:text-slate-400",
+                  ? "font-medium text-emerald-700 dark:text-emerald-400"
+                  : "text-muted-foreground",
               )}
             >
               {item.label}

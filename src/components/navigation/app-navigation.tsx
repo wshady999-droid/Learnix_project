@@ -49,10 +49,10 @@ function NavItemLink({ item, active, compact = false, onSelect }: NavItemLinkPro
       onClick={() => onSelect?.(item)}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "group relative flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-all duration-150",
+        "group relative mx-1 flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-all duration-150",
         "compact:justify-center compact:px-0",
         active
-          ? "gold-sheen bg-gold-metallic font-semibold text-primary-foreground shadow-gold"
+          ? "gold-sheen rounded-full bg-gold-metallic font-semibold text-primary-foreground shadow-gold"
           : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
       )}
     >
@@ -119,7 +119,7 @@ export function AppSidebar({ sections, activeItemId, onSelectItem, footerSlot }:
       <aside
         aria-label="Primary sidebar"
         className={cn(
-          "sticky top-0 hidden h-dvh shrink-0 flex-col border-e border-sidebar-border bg-background/60 text-sidebar-foreground backdrop-blur-md md:flex dark:bg-[#0a1f1d]/70 dark:backdrop-blur-md",
+          "sticky top-3 mx-6 my-3 hidden h-[calc(100dvh-1.5rem)] shrink-0 flex-col rounded-3xl border border-sidebar-border bg-sidebar/70 text-sidebar-foreground shadow-xl backdrop-blur-2xl md:flex",
           "w-64 transition-[width] duration-200 ease-standard compact:w-17",
         )}
       >
@@ -149,7 +149,7 @@ export function AppSidebar({ sections, activeItemId, onSelectItem, footerSlot }:
 
         <nav
           aria-label="Main navigation"
-          className="flex flex-1 flex-col gap-6 overflow-y-auto px-3 py-4 compact:px-2"
+          className="flex flex-1 flex-col gap-4 overflow-y-auto px-3 py-4 compact:px-2"
         >
           {sections.map((section) => (
             <div key={section.id} className="flex flex-col gap-1">

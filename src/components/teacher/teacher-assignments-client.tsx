@@ -956,7 +956,7 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
                                 <TableCell className="font-mono text-xs">
                                   {s.is_grade_published ? gradePct : "Pending"}
                                 </TableCell>
-                                <TableCell className="font-mono text-xs text-emerald-500">
+                                <TableCell className="font-mono text-xs text-emerald-700 dark:text-emerald-400">
                                   {aiLabel}
                                 </TableCell>
                                 <TableCell>
@@ -1226,7 +1226,9 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
                     <Upload
                       className={cn(
                         "size-3.5",
-                        assignMaterialsError ? "text-destructive" : "text-emerald-500",
+                        assignMaterialsError
+                          ? "text-destructive"
+                          : "text-emerald-700 dark:text-emerald-400",
                       )}
                     />
                   )}
@@ -1378,7 +1380,7 @@ export function TeacherAssignmentsClient({ data }: TeacherAssignmentsClientProps
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">AI Suggested Score</p>
-                <p className="font-mono font-semibold text-emerald-500">
+                <p className="font-mono font-semibold text-emerald-700 dark:text-emerald-400">
                   {gradingSubmission?.aiSuggestedGrade !== null &&
                   gradingSubmission?.aiSuggestedGrade !== undefined
                     ? `${gradingSubmission.aiSuggestedGrade} / ${gradingSubmission.maxPoints}`

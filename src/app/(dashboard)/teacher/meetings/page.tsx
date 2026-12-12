@@ -62,6 +62,7 @@ export default function TeacherMeetingsPage() {
   const startMeeting = async () => {
     if (!selectedCourse) return;
     setError(false);
+    setMessage(null);
     try {
       const res = await fetch("/api/meetings", {
         method: "POST",

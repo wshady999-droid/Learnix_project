@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useLocale } from "@/components/i18n/locale-provider";
+import { fetchMeetingCredentials } from "@/lib/meetings/client";
 
 export function DailyMeetingRoom({ meetingId }: { meetingId: string }) {
   const { t } = useLocale();
@@ -14,9 +15,7 @@ export function DailyMeetingRoom({ meetingId }: { meetingId: string }) {
     let active = true;
     (async () => {
       try {
-        const res = await fetch(`/api/meetings/${meetingId}/join`, { method: "POST" });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Failed to join");
+        const data = await fetchMeetingCredentials(meetingId);
         if (active) {
           setRoomUrl(data.roomUrl);
           setToken(data.token);

@@ -62,14 +62,24 @@ export async function POST(
     if (!enrollment) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const token = signJaasJwt({
-    room: (meeting as MeetingRow).room_name,
-    userId: user.id,
-    userName: profile.full_name || user.email || "Participant",
-    email: profile.email || user.email || undefined,
-    moderator: isOwner,
-    expSeconds: 60 * 60,
-  });
+  let token: string;
+  try {
+    token = signJaasJwt({
+      room: (meeting as MeetingRow).room_name,
+      userId: user.id,
+      userName: profile.full_name || user.email || "Participant",
+      email: profile.email || user.email || undefined,
+      moderator: isOwner,
+      expSeconds: 60 * 60,
+    });
+  } catch (error) {
+    console.error("Failed to generate JaaS meeting credentials", error);
+    const message =
+      error instanceof Error && error.message === "Missing JaaS configuration"
+        ? "Meeting credentials are not configured on the server."
+        : "Unable to generate meeting credentials. Check the JaaS server configuration.";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
 
   return NextResponse.json({ token, roomUrl: (meeting as MeetingRow).room_url });
 }

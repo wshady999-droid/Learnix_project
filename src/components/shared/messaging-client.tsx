@@ -102,7 +102,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
       const match = data.conversations.find((c) => !c.isGroup && c.peerUserId === byUser);
       if (match) return match.id;
     }
-    return data.conversations[0]?.id || "";
+    return "";
   });
   const [selectedAnnouncementId, setSelectedAnnouncementId] = useState<string>(
     data.announcements[0]?.id || "",
@@ -143,7 +143,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
   const autoOpenedUserRef = useRef<string | null>(null);
 
   const activeConv = useMemo(
-    () => data.conversations.find((c) => c.id === selectedConvId) ?? data.conversations[0] ?? null,
+    () => data.conversations.find((c) => c.id === selectedConvId) ?? null,
     [data.conversations, selectedConvId],
   );
 
@@ -676,8 +676,8 @@ export function MessagingClient({ data }: MessagingClientProps) {
                 className={cn(
                   "flex-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors",
                   sidebarTab === "chats"
-                    ? "bg-emerald-500 text-white shadow-xs"
-                    : "bg-muted text-muted-foreground hover:text-foreground",
+                    ? "bg-emerald-700 text-white shadow-xs"
+                    : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700",
                 )}
               >
                 Chats
@@ -689,8 +689,8 @@ export function MessagingClient({ data }: MessagingClientProps) {
                 className={cn(
                   "flex-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors",
                   sidebarTab === "contacts"
-                    ? "bg-emerald-500 text-white shadow-xs"
-                    : "bg-muted text-muted-foreground hover:text-foreground",
+                    ? "bg-emerald-700 text-white shadow-xs"
+                    : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700",
                 )}
               >
                 {contactsLabel} ({data.authorizedContacts.length})
@@ -702,8 +702,8 @@ export function MessagingClient({ data }: MessagingClientProps) {
                   className={cn(
                     "flex-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors",
                     sidebarTab === "announcements"
-                      ? "bg-emerald-500 text-white shadow-xs"
-                      : "bg-muted text-muted-foreground hover:text-foreground",
+                      ? "bg-emerald-700 text-white shadow-xs"
+                      : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700",
                   )}
                 >
                   Notices
@@ -719,7 +719,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={`Search ${sidebarTab === "contacts" ? contactsLabel.toLowerCase() : "chats & groups"}...`}
-                  className="h-9 border-border bg-muted pl-8 text-xs backdrop-blur-md"
+                  className="h-9 border-slate-300 bg-slate-100 pl-8 text-xs font-medium text-slate-900 placeholder:text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-400"
                 />
               </div>
               {canCreateGroup && (
@@ -731,8 +731,8 @@ export function MessagingClient({ data }: MessagingClientProps) {
                   title="Create Group Chat"
                   onClick={() => setGroupDialogOpen(true)}
                 >
-                  <Plus className="size-3.5 text-emerald-400" />
-                  <Users className="size-3.5 text-emerald-400" />
+                  <Plus className="size-3.5 text-emerald-700 dark:text-emerald-400" />
+                  <Users className="size-3.5 text-emerald-700 dark:text-emerald-400" />
                 </Button>
               )}
             </div>
@@ -765,12 +765,12 @@ export function MessagingClient({ data }: MessagingClientProps) {
                           className={cn(
                             "flex w-full items-start gap-3 rounded-xl border p-3 text-left transition-colors",
                             isSelected
-                              ? "border-emerald-500/45 bg-card"
-                              : "border-transparent hover:border-border hover:bg-muted",
+                              ? "border-slate-300 bg-slate-100 shadow-xs dark:border-slate-700 dark:bg-slate-800"
+                              : "border-transparent hover:border-slate-300 hover:bg-slate-50 dark:hover:border-slate-700 dark:hover:bg-slate-800/60",
                           )}
                         >
                           {conv.isGroup ? (
-                            <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-emerald-500/40 bg-emerald-500/15 text-emerald-400">
+                            <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
                               <Users className="size-4" />
                             </span>
                           ) : conv.peerAvatarUrl ? (
@@ -780,20 +780,27 @@ export function MessagingClient({ data }: MessagingClientProps) {
                               className="size-10 shrink-0 rounded-full border border-emerald-500/30 object-cover"
                             />
                           ) : (
-                            <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-emerald-500/30 bg-emerald-500/10 font-bold text-emerald-400">
+                            <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-emerald-500/30 bg-emerald-500/10 font-bold text-emerald-700 dark:text-emerald-400">
                               {conv.peerName.charAt(0).toUpperCase()}
                             </span>
                           )}
                           <div className="min-w-0 flex-1">
-                            <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center justify-between gap-2 pr-8">
                               <div className="flex min-w-0 items-center gap-1.5">
-                                <p className="truncate font-semibold text-foreground">
+                                <p
+                                  className={cn(
+                                    "truncate",
+                                    isSelected
+                                      ? "font-bold text-slate-900 dark:text-slate-100"
+                                      : "font-semibold text-foreground",
+                                  )}
+                                >
                                   {conv.peerName}
                                 </p>
                                 {conv.isGroup && (
                                   <Badge
                                     variant="outline"
-                                    className="shrink-0 border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0 text-[9px] text-emerald-400"
+                                    className="shrink-0 border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0 text-[9px] text-emerald-700 dark:text-emerald-400"
                                   >
                                     Group
                                   </Badge>
@@ -804,16 +811,30 @@ export function MessagingClient({ data }: MessagingClientProps) {
                               </span>
                             </div>
                             {conv.courseTitle && (
-                              <p className="truncate text-[10px] font-medium text-emerald-400">
+                              <p
+                                className={cn(
+                                  "truncate text-[10px]",
+                                  isSelected
+                                    ? "font-semibold text-slate-700 dark:text-slate-300"
+                                    : "font-medium text-emerald-700 dark:text-emerald-400",
+                                )}
+                              >
                                 {conv.courseTitle}
                               </p>
                             )}
                             <div className="mt-1 flex items-center justify-between gap-2">
-                              <p className="truncate text-[11px] text-muted-foreground">
+                              <p
+                                className={cn(
+                                  "truncate text-[11px]",
+                                  isSelected
+                                    ? "font-semibold text-slate-700 dark:text-slate-300"
+                                    : "text-muted-foreground",
+                                )}
+                              >
                                 {conv.lastMessagePreview}
                               </p>
                               {conv.unreadCount > 0 && (
-                                <span className="inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+                                <span className="inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-emerald-700 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
                                   {conv.unreadCount}
                                 </span>
                               )}
@@ -871,7 +892,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
                           className="size-10 shrink-0 rounded-full border border-emerald-500/30 object-cover"
                         />
                       ) : (
-                        <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-emerald-500/30 bg-emerald-500/10 font-bold text-emerald-400">
+                        <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-emerald-500/30 bg-emerald-500/10 font-bold text-emerald-700 dark:text-emerald-400">
                           {contact.fullName.charAt(0).toUpperCase()}
                         </span>
                       )}
@@ -883,7 +904,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
                       </div>
                       <Badge
                         variant="outline"
-                        className="border-emerald-500/30 bg-emerald-500/10 text-emerald-400 capitalize"
+                        className="border-emerald-500/30 bg-emerald-500/10 text-emerald-700 capitalize dark:text-emerald-400"
                       >
                         Chat
                       </Badge>
@@ -916,7 +937,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
                   >
                     <div className="flex items-center justify-between gap-2 pe-6">
                       <span className="truncate font-semibold text-foreground">{ann.title}</span>
-                      {!ann.isRead && <Badge className="bg-emerald-500 text-white">New</Badge>}
+                      {!ann.isRead && <Badge className="bg-emerald-700 text-white">New</Badge>}
                     </div>
                     <button
                       type="button"
@@ -948,7 +969,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Badge className="bg-emerald-500 text-white">
+                    <Badge className="bg-emerald-700 text-white">
                       <Megaphone className="mr-1 size-3.5" />
                       Official Platform Announcement
                     </Badge>
@@ -990,7 +1011,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
               <CardHeader className="flex flex-row items-center justify-between gap-3 border-b border-border py-3.5">
                 <div className="flex min-w-0 items-center gap-3">
                   {activeConv.isGroup ? (
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-emerald-500/40 bg-emerald-500/15 text-emerald-400">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
                       <Users className="size-5" />
                     </span>
                   ) : activeConv.peerAvatarUrl ? (
@@ -1000,7 +1021,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
                       className="size-10 shrink-0 rounded-full border border-emerald-500/30 object-cover"
                     />
                   ) : (
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-emerald-500/30 bg-emerald-500/10 font-bold text-emerald-400">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-emerald-500/30 bg-emerald-500/10 font-bold text-emerald-700 dark:text-emerald-400">
                       {activeConv.peerName.charAt(0).toUpperCase()}
                     </span>
                   )}
@@ -1010,7 +1031,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
                       {activeConv.isGroup && (
                         <Badge
                           variant="outline"
-                          className="border-emerald-500/30 bg-emerald-500/10 text-[10px] text-emerald-400"
+                          className="border-emerald-500/30 bg-emerald-500/10 text-[10px] text-emerald-700 dark:text-emerald-400"
                         >
                           Group Chat
                         </Badge>
@@ -1027,7 +1048,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
                 </div>
                 <Badge
                   variant="outline"
-                  className="shrink-0 border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+                  className="shrink-0 border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
                 >
                   Realtime Active
                 </Badge>
@@ -1059,12 +1080,12 @@ export function MessagingClient({ data }: MessagingClientProps) {
                             className={cn(
                               "max-w-[82%] rounded-2xl p-3 shadow-2xs",
                               isMine
-                                ? "ml-auto bg-emerald-600/90 text-white"
+                                ? "ml-auto bg-emerald-700 text-white"
                                 : "mr-auto border border-border bg-card text-foreground backdrop-blur-md",
                             )}
                           >
                             {!isMine && (
-                              <p className="mb-0.5 text-[10px] font-semibold text-emerald-400">
+                              <p className="mb-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
                                 {msg.senderName}
                               </p>
                             )}
@@ -1153,7 +1174,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
                             <div
                               className={cn(
                                 "mt-1.5 flex items-center justify-end gap-1 font-mono text-[10px]",
-                                isMine ? "text-white/80" : "text-muted-foreground",
+                                isMine ? "text-white" : "text-muted-foreground",
                               )}
                             >
                               <span>
@@ -1166,11 +1187,11 @@ export function MessagingClient({ data }: MessagingClientProps) {
                                 !activeConv.isGroup &&
                                 (msg.isReadByPeer ? (
                                   <CheckCheck
-                                    className="size-3.5 text-emerald-300"
+                                    className="size-3.5 text-emerald-700 dark:text-emerald-300"
                                     aria-label="Read"
                                   />
                                 ) : (
-                                  <Check className="size-3.5 text-white/70" aria-label="Sent" />
+                                  <Check className="size-3.5 text-white" aria-label="Sent" />
                                 ))}
                             </div>
                           </div>
@@ -1219,7 +1240,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
                   {pendingAttachment && (
                     <div className="flex items-center justify-between rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs">
                       <span className="inline-flex items-center gap-1.5 truncate font-medium">
-                        <Paperclip className="size-3.5 text-emerald-400" />
+                        <Paperclip className="size-3.5 text-emerald-700 dark:text-emerald-400" />
                         {pendingAttachment.fileName}
                       </span>
                       <button
@@ -1235,7 +1256,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
 
                   {isRecordingVoice || sendingVoice ? (
                     <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2.5">
-                      <div className="flex items-center gap-2.5 text-xs font-semibold text-emerald-300">
+                      <div className="flex items-center gap-2.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
                         <span className="size-2.5 animate-pulse rounded-full bg-rose-500" />
                         <span>
                           {sendingVoice
@@ -1260,7 +1281,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
                           size="sm"
                           disabled={sendingVoice}
                           onClick={() => void finishAndSendVoiceMessage()}
-                          className="h-8 bg-emerald-500 px-3 text-xs text-white hover:bg-emerald-600"
+                          className="h-8 bg-emerald-700 px-3 text-xs text-white hover:bg-emerald-800"
                         >
                           {sendingVoice ? (
                             <Loader2 className="size-3.5 animate-spin" />
@@ -1274,10 +1295,10 @@ export function MessagingClient({ data }: MessagingClientProps) {
                   ) : (
                     <div className="flex items-end gap-2">
                       <label
-                        className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-muted px-3 text-muted-foreground backdrop-blur-md transition-colors hover:border-emerald-500/50 hover:text-foreground"
+                        className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-300 bg-slate-100 px-3 text-slate-700 transition-colors hover:border-slate-400 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:bg-slate-700"
                         title="Attach document, image, audio, or ZIP (max 25 MB)"
                       >
-                        <Paperclip className="size-4 text-emerald-400" />
+                        <Paperclip className="size-4 text-emerald-700 dark:text-emerald-400" />
                         <input
                           type="file"
                           accept=".pdf,.docx,.pptx,.xlsx,.png,.jpg,.jpeg,.webp,.txt,.zip,.mp3,.wav,.m4a,.ogg,.webm"
@@ -1291,10 +1312,10 @@ export function MessagingClient({ data }: MessagingClientProps) {
                         type="button"
                         disabled={isPending || uploadingAttachment}
                         onClick={() => void startVoiceRecording()}
-                        className="inline-flex h-10 shrink-0 items-center justify-center rounded-lg border border-border bg-muted px-3 text-muted-foreground backdrop-blur-md transition-colors hover:border-emerald-500/50 hover:text-foreground disabled:opacity-50"
+                        className="inline-flex h-10 shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-slate-100 px-3 text-slate-700 transition-colors hover:border-slate-400 hover:bg-slate-200 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:bg-slate-700"
                         title="Record voice message"
                       >
-                        <Mic className="size-4 text-emerald-400" />
+                        <Mic className="size-4 text-emerald-700 dark:text-emerald-400" />
                       </button>
 
                       <Textarea
@@ -1312,11 +1333,11 @@ export function MessagingClient({ data }: MessagingClientProps) {
                             ? "Uploading attachment..."
                             : "Type a message or click the mic to send a voice note..."
                         }
-                        className="min-h-10 flex-1 resize-none border-border bg-muted backdrop-blur-md"
+                        className="min-h-10 flex-1 resize-none border-slate-300 bg-slate-100 font-medium text-slate-900 placeholder:text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-400"
                       />
 
                       <Button
-                        className="h-10 shrink-0 bg-emerald-500 text-white hover:bg-emerald-600"
+                        className="h-10 shrink-0 bg-emerald-700 text-white hover:bg-emerald-800"
                         disabled={
                           isPending ||
                           uploadingAttachment ||
@@ -1341,7 +1362,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
           <DialogContent className="border-border bg-popover text-foreground backdrop-blur-xl sm:max-w-lg">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
-                <Users className="size-5 text-emerald-400" />
+                <Users className="size-5 text-emerald-700 dark:text-emerald-400" />
                 <span>Create Course Group Chat</span>
               </DialogTitle>
               <DialogDescription>
@@ -1391,7 +1412,7 @@ export function MessagingClient({ data }: MessagingClientProps) {
                     <button
                       type="button"
                       onClick={() => setGroupMemberIds(groupCandidateContacts.map((c) => c.id))}
-                      className="text-[11px] font-semibold text-emerald-400 hover:underline"
+                      className="text-[11px] font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
                     >
                       Select All
                     </button>

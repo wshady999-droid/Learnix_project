@@ -189,12 +189,15 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
           ) : (
             <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               {data.enrolledCourses.slice(0, 6).map((course) => (
-                <Card key={course.id} className={cn(DARK_GLASS_INNER, "text-foreground")}>
+                <Card
+                  key={course.id}
+                  className="min-w-0 border-slate-300 bg-slate-100 text-slate-900 backdrop-blur-md dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                >
                   <CardHeader className="pb-2">
                     <div className="flex items-center justify-between gap-2">
                       <Badge
                         variant="outline"
-                        className="max-w-[65%] min-w-0 truncate border-border bg-muted/60 text-xs"
+                        className="max-w-[65%] min-w-0 truncate border-slate-300 bg-slate-200 text-xs font-semibold text-slate-800 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100"
                       >
                         {course.category || "Course"}
                       </Badge>
@@ -203,24 +206,26 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
                           "shrink-0 px-2 py-0.5",
                           course.progressPercent >= 100
                             ? "border-transparent bg-emerald-500 text-white"
-                            : "border-border bg-muted/60 text-foreground",
+                            : "border-slate-300 bg-slate-200 text-slate-900 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100",
                         )}
                       >
                         {course.progressPercent}%
                       </Badge>
                     </div>
-                    <CardTitle className="mt-2 text-sm break-words">{course.title}</CardTitle>
-                    <CardDescription className="text-xs">
+                    <CardTitle className="mt-2 text-sm font-bold break-words">
+                      {course.title}
+                    </CardTitle>
+                    <CardDescription className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                       <Link
                         href={`/teachers/${course.teacher_id}`}
-                        className="hover:text-gold-foreground hover:underline"
+                        className="hover:text-emerald-700 hover:underline dark:hover:text-emerald-400"
                       >
                         {course.teacherName}
                       </Link>
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="pb-3">
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-300 dark:bg-slate-700">
                       <div
                         className="h-full bg-emerald-500 transition-all"
                         style={{
@@ -234,7 +239,7 @@ export function StudentOverviewClient({ data }: StudentOverviewClientProps) {
                       asChild
                       variant="outline"
                       size="sm"
-                      className="w-full border-border bg-muted/60 text-foreground hover:bg-card"
+                      className="w-full border-slate-300 bg-slate-200 font-semibold text-slate-900 hover:bg-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 dark:hover:bg-slate-600"
                     >
                       <Link href={`/student/my-learning?courseId=${course.id}`}>
                         {t.common.continueLearning}

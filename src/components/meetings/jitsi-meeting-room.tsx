@@ -3,6 +3,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useLocale } from "@/components/i18n/locale-provider";
+import { fetchMeetingCredentials } from "@/lib/meetings/client";
 
 declare global {
   interface Window {
@@ -22,9 +23,7 @@ export function JitsiMeetingRoom({ meetingId }: { meetingId: string }) {
 
     (async () => {
       try {
-        const res = await fetch(`/api/meetings/${meetingId}/join`, { method: "POST" });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Failed to join");
+        const data = await fetchMeetingCredentials(meetingId);
         const domain = new URL(data.roomUrl).host;
         const roomName = new URL(data.roomUrl).pathname.replace(/^\//, "");
 

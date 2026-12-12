@@ -7,7 +7,7 @@ const fieldBase = [
   "hover:border-gold-border",
   "focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 focus-visible:outline-none",
   "aria-invalid:border-destructive aria-invalid:focus-visible:ring-destructive/25",
-  "disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-60",
+  "disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100",
 ].join(" ");
 
 function Input({ className, type = "text", ...props }: React.ComponentProps<"input">) {
