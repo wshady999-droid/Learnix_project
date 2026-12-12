@@ -465,10 +465,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
       (a) =>
         a.isPaused &&
         a.resumeStatus !== "approved" &&
-        a.resumeStatus !== "rejected" &&
-        (a.status === "in_progress" ||
-          a.status === "camera_violation" ||
-          a.status === "flagged"),
+        a.resumeStatus !== "rejected",
     );
     if (!notificationAttemptId) return attempts;
     return [...attempts].sort((a, b) => {
@@ -513,6 +510,27 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
     data.assignedStudents,
     data.exams,
   ]);
+
+  useEffect(() => {
+    const supabase = createSupabaseBrowserClient();
+    const channel = supabase
+      .channel(`teacher-exam-review-${data.teacherId}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "exam_attempts" },
+        () => router.refresh(),
+      )
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "exam_violations" },
+        () => router.refresh(),
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [data.teacherId, router]);
 
   function openCancelDialog(attemptId: string | null) {
     setCancelAttemptId(attemptId);
@@ -1444,6 +1462,70 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
               <li key={f.examId}>{f.examTitle}</li>
             ))}
           </ul>
+        </div>
+      )}
+
+      {reviewRequiredAttempts.length > 0 && (
+        <div className="space-y-3 rounded-xl border border-destructive/40 bg-destructive/5 p-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <AlertTriangle className="size-4 text-destructive" />
+                Students Requiring Exam Review
+              </h3>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Paused attempts need your decision before the student can continue.
+              </p>
+            </div>
+            <Badge variant="destructive">{reviewRequiredAttempts.length}</Badge>
+          </div>
+          {reviewRequiredAttempts.map((att) => {
+            const exam = data.exams.find((e) => e.id === att.examId);
+            const student = data.assignedStudents.find((s) => s.id === att.studentId);
+            return (
+              <div
+                key={att.attemptId}
+                className={cn(
+                  "flex flex-col justify-between gap-3 rounded-lg border bg-background/50 p-3 sm:flex-row sm:items-center",
+                  att.attemptId === notificationAttemptId
+                    ? "border-emerald-500/60 ring-1 ring-emerald-500/30"
+                    : "border-destructive/30",
+                )}
+              >
+                <div className="flex min-w-0 flex-col gap-1">
+                  <p className="truncate font-semibold text-foreground">
+                    {student?.fullName ?? "Student"}
+                  </p>
+                  <p className="truncate text-[11px] text-muted-foreground">
+                    {exam?.title ?? "Examination"} • {att.pausedReason ?? "Proctoring event"}
+                  </p>
+                  <p className="text-[11px] text-muted-foreground">
+                    Violations: {att.violationsCount}
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="gold"
+                    size="sm"
+                    onClick={() => openReviewDialog(att)}
+                  >
+                    <UserCheck className="mr-1 size-3" />
+                    <span>Allow Continue</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => openCancelDialog(att.attemptId)}
+                  >
+                    <UserX className="mr-1 size-3" />
+                    <span>Cancel – Zero</span>
+                  </Button>
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
 
@@ -2633,70 +2715,6 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
           </CardHeader>
 
           <CardContent className="space-y-6 text-xs">
-            {reviewRequiredAttempts.length > 0 && (
-              <div className="space-y-3 rounded-xl border border-destructive/40 bg-destructive/5 p-4">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                      <AlertTriangle className="size-4 text-destructive" />
-                      Students Requiring Exam Review
-                    </h3>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Paused attempts need your decision before the student can continue.
-                    </p>
-                  </div>
-                  <Badge variant="destructive">{reviewRequiredAttempts.length}</Badge>
-                </div>
-                {reviewRequiredAttempts.map((att) => {
-                  const exam = data.exams.find((e) => e.id === att.examId);
-                  const student = data.assignedStudents.find((s) => s.id === att.studentId);
-                  return (
-                    <div
-                      key={att.attemptId}
-                      className={cn(
-                        "flex flex-col justify-between gap-3 rounded-lg border bg-background/50 p-3 sm:flex-row sm:items-center",
-                        att.attemptId === notificationAttemptId
-                          ? "border-emerald-500/60 ring-1 ring-emerald-500/30"
-                          : "border-destructive/30",
-                      )}
-                    >
-                      <div className="flex min-w-0 flex-col gap-1">
-                        <p className="truncate font-semibold text-foreground">
-                          {student?.fullName ?? "Student"}
-                        </p>
-                        <p className="truncate text-[11px] text-muted-foreground">
-                          {exam?.title ?? "Examination"} • {att.pausedReason ?? "Proctoring event"}
-                        </p>
-                        <p className="text-[11px] text-muted-foreground">
-                          Violations: {att.violationsCount}
-                        </p>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-2">
-                        <Button
-                          type="button"
-                          variant="gold"
-                          size="sm"
-                          onClick={() => openReviewDialog(att)}
-                        >
-                          <UserCheck className="mr-1 size-3" />
-                          <span>Allow Continue</span>
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="destructive"
-                          size="sm"
-                          onClick={() => openCancelDialog(att.attemptId)}
-                        >
-                          <UserX className="mr-1 size-3" />
-                          <span>Cancel – Zero</span>
-                        </Button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
             <div className="space-y-2">
               <h4 className="font-semibold tracking-wide text-foreground uppercase">
                 Students Who Attempted / Completed ({examStudentRoster.completed.length})

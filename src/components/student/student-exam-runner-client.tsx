@@ -195,6 +195,10 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
   const [submitDialogOpen, setSubmitDialogOpen] = useState(false);
   const [exitWarningOpen, setExitWarningOpen] = useState(false);
   const [pendingExitHref, setPendingExitHref] = useState<string | null>(null);
+  const [violationReportError, setViolationReportError] = useState<string | null>(null);
+  const [violationReportStatus, setViolationReportStatus] = useState<
+    "pending" | "sent" | "failed" | null
+  >(null);
 
   const [isPaused, setIsPaused] = useState<boolean>(
     Boolean(activeAttempt?.is_paused) || initialResumeApproved,
@@ -392,6 +396,7 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
       const draftAnswer = pauseExam ? buildCurrentDraftAnswer() : undefined;
 
       if (pauseExam) {
+        setViolationReportStatus("pending");
         pauseInFlightRef.current = true;
         isPausedRef.current = true;
         setIsPaused(true);
@@ -415,6 +420,15 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
         },
       });
 
+      if (!res.ok) {
+        setViolationReportStatus("failed");
+        setViolationReportError(res.error);
+        toast.error(`Your instructor could not be notified: ${res.error}`);
+        return;
+      }
+
+      if (pauseExam) setViolationReportStatus("sent");
+      setViolationReportError(null);
       if (pauseExam && draftAnswer && res.ok) {
         setLastSavedIso(timestampIso);
       }
@@ -1470,8 +1484,14 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
                 <strong className="text-foreground">
                   {formatSecondsToClock(remainingSeconds)}
                 </strong>
-                , your current answers ({answeredCount} / {data.questions.length}) have been saved,
-                and your instructor has been notified.
+                , your current answers ({answeredCount} / {data.questions.length}) have been saved.
+                {violationReportStatus === "pending"
+                  ? " Notifying your instructor..."
+                  : violationReportStatus === "sent"
+                    ? " Your instructor has been notified."
+                    : violationReportStatus === "failed"
+                      ? " Your instructor was not notified."
+                      : ""}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4 text-xs">
@@ -1486,6 +1506,15 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
                 You cannot continue this examination until your instructor authorizes resumption.
                 This page updates automatically in real time as soon as authorization is granted.
               </div>
+              {violationReportError && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-destructive/40 bg-destructive/10 p-3.5 text-destructive"
+                >
+                  Your exam is paused, but the incident could not be sent to your instructor.
+                  Please contact them directly and share this error: {violationReportError}
+                </div>
+              )}
               <div className="flex flex-wrap items-center justify-center gap-2.5">
                 <Button type="button" variant="gold" size="sm" onClick={() => router.refresh()}>
                   <RefreshCw className="size-3.5" />
@@ -1497,11 +1526,6 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
                   >
                     <MessageSquare className="size-3.5" />
                     <span>Message Instructor</span>
-                  </Link>
-                </Button>
-                <Button asChild variant="outline" size="sm">
-                  <Link href="/student/ai-assistant">
-                    <span>AI Study Assistant</span>
                   </Link>
                 </Button>
               </div>
