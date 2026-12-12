@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Bell, Inbox, Lock, Megaphone, Send } from "lucide-react";
+import { Bell, Inbox, Lock, Megaphone, Send, Trash2 } from "lucide-react";
 
 import { EmptyState } from "@/components/feedback/empty-state";
 import { useLocale } from "@/components/i18n/locale-provider";
@@ -27,19 +27,28 @@ import {
   validateNotPastDateTime,
 } from "@/lib/date-validation";
 import { cn } from "@/lib/utils";
-import { adminDispatchNotificationAction } from "@/services/admin/actions";
+import {
+  adminDispatchNotificationAction,
+  adminHideContactMessageFromHistoryAction,
+  adminHideNotificationFromHistoryAction,
+} from "@/services/admin/actions";
 import type { AdminNotificationsData } from "@/services/admin/queries";
 
 interface AdminNotificationsClientProps {
   data: AdminNotificationsData;
+  initialTab?: "announcements" | "inquiries";
 }
 
-export function AdminNotificationsClient({ data }: AdminNotificationsClientProps) {
+export function AdminNotificationsClient({
+  data,
+  initialTab = "announcements",
+}: AdminNotificationsClientProps) {
   const router = useRouter();
   const { locale } = useLocale();
   const adminT = getAdminDictionary(locale);
 
-  const [activeTab, setActiveTab] = useState<"announcements" | "inquiries">("announcements");
+  const [activeTab, setActiveTab] = useState<"announcements" | "inquiries">(initialTab);
+  const [isHiding, startHideTransition] = useTransition();
   const [targetScope, setTargetScope] = useState<
     "all_students" | "all_teachers" | "all_users" | "one_student" | "one_teacher"
   >("all_students");
@@ -60,6 +69,36 @@ export function AdminNotificationsClient({ data }: AdminNotificationsClientProps
     () => data.profiles.filter((p) => p.role === "teacher"),
     [data.profiles],
   );
+
+  function handleHideNotification(notificationId: string) {
+    if (!window.confirm("Hide this announcement from your admin history only?")) return;
+
+    startHideTransition(async () => {
+      const result = await adminHideNotificationFromHistoryAction({ notificationId });
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+
+      toast.success("Announcement hidden from your history.");
+      router.refresh();
+    });
+  }
+
+  function handleHideContactMessage(contactMessageId: string) {
+    if (!window.confirm("Hide this contact message from your admin view only?")) return;
+
+    startHideTransition(async () => {
+      const result = await adminHideContactMessageFromHistoryAction({ contactMessageId });
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+
+      toast.success("Contact message hidden from your view.");
+      router.refresh();
+    });
+  }
 
   async function handleDispatch(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -300,6 +339,7 @@ export function AdminNotificationsClient({ data }: AdminNotificationsClientProps
                       <TableHead>{adminT.notifications.audienceLabel}</TableHead>
                       <TableHead>Delivery / Read</TableHead>
                       <TableHead className="text-end">Sent At</TableHead>
+                      <TableHead className="text-end">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -324,6 +364,20 @@ export function AdminNotificationsClient({ data }: AdminNotificationsClientProps
                         </TableCell>
                         <TableCell className="text-end font-mono text-xs text-muted-foreground">
                           {(n.scheduled_for || n.created_at).replace("T", " ").slice(0, 16)}
+                        </TableCell>
+                        <TableCell className="text-end">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            disabled={isHiding}
+                            onClick={() => handleHideNotification(n.id)}
+                            aria-label="Hide announcement from my history"
+                            title="Hide from my history"
+                            className="text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
+                          >
+                            <Trash2 className="size-4" />
+                          </Button>
                         </TableCell>
                       </TableRow>
                     ))}
@@ -354,6 +408,7 @@ export function AdminNotificationsClient({ data }: AdminNotificationsClientProps
                     <TableHead>Subject</TableHead>
                     <TableHead>Message</TableHead>
                     <TableHead className="text-end">Submitted</TableHead>
+                    <TableHead className="text-end">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -369,6 +424,20 @@ export function AdminNotificationsClient({ data }: AdminNotificationsClientProps
                       </TableCell>
                       <TableCell className="text-end font-mono text-xs text-muted-foreground">
                         {msg.created_at.replace("T", " ").slice(0, 16)}
+                      </TableCell>
+                      <TableCell className="text-end">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={isHiding}
+                          onClick={() => handleHideContactMessage(msg.id)}
+                          aria-label="Hide contact message from my view"
+                          title="Hide from my view"
+                          className="text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
+                        >
+                          <Trash2 className="size-4" />
+                        </Button>
                       </TableCell>
                     </TableRow>
                   ))}

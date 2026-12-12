@@ -8,6 +8,72 @@ export type Database = {
   };
   public: {
     Tables: {
+      admin_hidden_contact_messages: {
+        Row: {
+          admin_id: string;
+          contact_message_id: string;
+          hidden_at: string;
+        };
+        Insert: {
+          admin_id: string;
+          contact_message_id: string;
+          hidden_at?: string;
+        };
+        Update: {
+          admin_id?: string;
+          contact_message_id?: string;
+          hidden_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "admin_hidden_contact_messages_admin_id_fkey";
+            columns: ["admin_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "admin_hidden_contact_messages_contact_message_id_fkey";
+            columns: ["contact_message_id"];
+            isOneToOne: false;
+            referencedRelation: "contact_messages";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      admin_hidden_notifications: {
+        Row: {
+          admin_id: string;
+          hidden_at: string;
+          notification_id: string;
+        };
+        Insert: {
+          admin_id: string;
+          hidden_at?: string;
+          notification_id: string;
+        };
+        Update: {
+          admin_id?: string;
+          hidden_at?: string;
+          notification_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "admin_hidden_notifications_admin_id_fkey";
+            columns: ["admin_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "admin_hidden_notifications_notification_id_fkey";
+            columns: ["notification_id"];
+            isOneToOne: false;
+            referencedRelation: "notifications";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       ai_conversations: {
         Row: {
           course_id: string | null;

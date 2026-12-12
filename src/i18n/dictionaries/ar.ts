@@ -295,6 +295,7 @@ export const ar: Dictionary = {
       resetButton: "إعادة تعيين النموذج",
       successToastTitle: "تم إرسال الرسالة بنجاح",
       successToastDescription: "تم استلام رسالتك. سنتواصل معك قريباً.",
+      notificationWarning: "تم استلام رسالتك، لكن تعذر إرسال إشعار إلى فريق الإدارة.",
       errorToastTitle: "فشل إرسال الرسالة",
       errorToastDescription: "يرجى المحاولة مرة أخرى أو التواصل عبر البريد الإلكتروني.",
       validation: {

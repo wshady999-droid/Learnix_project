@@ -1381,6 +1381,76 @@ export async function adminDispatchNotificationAction(
   return { ok: true, data: { recipientCount: recipientIds.length } };
 }
 
+const adminHiddenNotificationSchema = z.object({
+  notificationId: z.string().uuid(),
+});
+
+const adminHiddenContactMessageSchema = z.object({
+  contactMessageId: z.string().uuid(),
+});
+
+export async function adminHideNotificationFromHistoryAction(
+  input: z.infer<typeof adminHiddenNotificationSchema>,
+): Promise<ServiceResult<{ hidden: true }>> {
+  const adminCheck = await requireRole(["admin"]);
+  if (!adminCheck.ok) return adminCheck;
+
+  const parsed = adminHiddenNotificationSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Select a valid notification." };
+
+  const supabase = await createSupabaseServerClient();
+  const { data: notification, error: lookupError } = await supabase
+    .from("notifications")
+    .select("id")
+    .eq("id", parsed.data.notificationId)
+    .eq("sender_id", adminCheck.data.userId)
+    .eq("is_announcement", true)
+    .maybeSingle();
+
+  if (lookupError) return { ok: false, error: lookupError.message };
+  if (!notification) return { ok: false, error: "Notification not found in your history." };
+
+  const { error } = await supabase.from("admin_hidden_notifications").insert({
+    admin_id: adminCheck.data.userId,
+    notification_id: notification.id,
+  });
+
+  if (error && error.code !== "23505") return { ok: false, error: error.message };
+
+  revalidatePath("/admin/notifications");
+  return { ok: true, data: { hidden: true } };
+}
+
+export async function adminHideContactMessageFromHistoryAction(
+  input: z.infer<typeof adminHiddenContactMessageSchema>,
+): Promise<ServiceResult<{ hidden: true }>> {
+  const adminCheck = await requireRole(["admin"]);
+  if (!adminCheck.ok) return adminCheck;
+
+  const parsed = adminHiddenContactMessageSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Select a valid contact message." };
+
+  const supabase = await createSupabaseServerClient();
+  const { data: contactMessage, error: lookupError } = await supabase
+    .from("contact_messages")
+    .select("id")
+    .eq("id", parsed.data.contactMessageId)
+    .maybeSingle();
+
+  if (lookupError) return { ok: false, error: lookupError.message };
+  if (!contactMessage) return { ok: false, error: "Contact message not found." };
+
+  const { error } = await supabase.from("admin_hidden_contact_messages").insert({
+    admin_id: adminCheck.data.userId,
+    contact_message_id: contactMessage.id,
+  });
+
+  if (error && error.code !== "23505") return { ok: false, error: error.message };
+
+  revalidatePath("/admin/notifications");
+  return { ok: true, data: { hidden: true } };
+}
+
 export async function adminCancelAccountDeletionAction(params: {
   targetUserId: string;
 }): Promise<ServiceResult<{ cancelled: true }>> {

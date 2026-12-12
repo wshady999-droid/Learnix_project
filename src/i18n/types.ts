@@ -180,6 +180,7 @@ export interface Dictionary {
       resetButton: string;
       successToastTitle: string;
       successToastDescription: string;
+      notificationWarning: string;
       errorToastTitle: string;
       errorToastDescription: string;
       validation: {

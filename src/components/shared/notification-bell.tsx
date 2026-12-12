@@ -18,6 +18,7 @@ import {
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import {
+  adminDeleteNotificationForEveryoneAction,
   sharedDeleteNotificationAction,
   sharedMarkNotificationReadAction,
 } from "@/services/shared/actions";
@@ -29,6 +30,7 @@ import { useLocale } from "@/components/i18n/locale-provider";
 
 interface BellItem {
   recipientId: string;
+  notificationId: string;
   title: string;
   body: string;
   category: string;
@@ -37,7 +39,7 @@ interface BellItem {
   createdAt: string;
 }
 
-export function NotificationBell() {
+export function NotificationBell({ canDeleteGlobally = false }: { canDeleteGlobally?: boolean }) {
   const router = useRouter();
   const { locale } = useLocale();
   const notifT = getNotificationStrings(locale);
@@ -58,7 +60,7 @@ export function NotificationBell() {
     }
     if (!uid) return null;
 
-    const { data: recipients } = await supabase
+    const { data: recipients, error } = await supabase
       .from("notification_recipients")
       .select(
         "id, notification_id, is_read, created_at, notifications(id, title, body, notification_type, action_url)",
@@ -66,6 +68,11 @@ export function NotificationBell() {
       .eq("recipient_id", uid)
       .order("created_at", { ascending: false })
       .limit(15);
+
+    if (error) {
+      console.error("[notifications] failed to load notification inbox", error);
+      return uid;
+    }
 
     const recList = recipients ?? [];
     if (recList.length === 0) {
@@ -81,6 +88,7 @@ export function NotificationBell() {
         if (!n) return null;
         return {
           recipientId: r.id,
+          notificationId: n.id,
           title: n.title,
           body: n.body,
           category: n.notification_type,
@@ -98,11 +106,22 @@ export function NotificationBell() {
 
   useEffect(() => {
     let active = true;
+    let refreshInterval: number | undefined;
     const supabase = createSupabaseBrowserClient();
+
+    const refreshVisibleInbox = () => {
+      if (document.visibilityState === "visible") {
+        void loadNotifications();
+      }
+    };
 
     async function init() {
       const uid = await loadNotifications();
       if (!active || !uid) return;
+
+      window.addEventListener("focus", refreshVisibleInbox);
+      document.addEventListener("visibilitychange", refreshVisibleInbox);
+      refreshInterval = window.setInterval(refreshVisibleInbox, 30_000);
 
       const channelName = `learnix-notifications-bell-${uid}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
       channelNameRef.current = channelName;
@@ -138,6 +157,11 @@ export function NotificationBell() {
 
     return () => {
       active = false;
+      window.removeEventListener("focus", refreshVisibleInbox);
+      document.removeEventListener("visibilitychange", refreshVisibleInbox);
+      if (refreshInterval !== undefined) {
+        window.clearInterval(refreshInterval);
+      }
       const channel = channelRef.current;
       const name = channelNameRef.current;
       channelRef.current = null;
@@ -188,6 +212,27 @@ export function NotificationBell() {
       }
       await loadNotifications();
       toast.success("All notifications deleted.");
+      router.refresh();
+    });
+  }
+
+  function handleDeleteForEveryone(e: React.MouseEvent, item: BellItem) {
+    e.stopPropagation();
+    if (!window.confirm("Delete this notification for every recipient? This cannot be undone.")) {
+      return;
+    }
+
+    startTransition(async () => {
+      const result = await adminDeleteNotificationForEveryoneAction({
+        notificationId: item.notificationId,
+      });
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+
+      await loadNotifications();
+      toast.success("Notification deleted for all recipients.");
       router.refresh();
     });
   }
@@ -291,6 +336,19 @@ export function NotificationBell() {
                     >
                       <Trash2 className="size-3" />
                     </button>
+                    {canDeleteGlobally && (
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        onClick={(e) => handleDeleteForEveryone(e, item)}
+                        title="Delete for all recipients"
+                        aria-label={`Delete ${item.title} for all recipients`}
+                        className="flex items-center gap-0.5 rounded p-1 text-destructive/80 transition-colors hover:bg-destructive/15 hover:text-destructive"
+                      >
+                        <Trash2 className="size-3.5" />
+                        <span className="text-[9px] font-semibold">All</span>
+                      </button>
+                    )}
                   </div>
                 </div>
                 <p className="mt-1 line-clamp-2 text-[11px]">{item.body}</p>

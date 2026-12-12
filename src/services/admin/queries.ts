@@ -618,26 +618,46 @@ export async function getAdminNotificationsData(): Promise<ServiceResult<AdminNo
 
   const supabase = await createSupabaseServerClient();
 
-  const [notifsRes, contactsRes, profilesRes] = await Promise.all([
-    supabase
-      .from("notifications")
-      .select("*")
-      .eq("sender_id", adminCheck.data.userId)
-      .eq("is_announcement", true)
-      .order("created_at", { ascending: false })
-      .limit(100),
-    supabase
-      .from("contact_messages")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(50),
-    supabase.from("profiles").select("id, full_name, email, role"),
-  ]);
+  const [notifsRes, contactsRes, profilesRes, hiddenNotificationsRes, hiddenContactsRes] =
+    await Promise.all([
+      supabase
+        .from("notifications")
+        .select("*")
+        .eq("sender_id", adminCheck.data.userId)
+        .eq("is_announcement", true)
+        .order("created_at", { ascending: false })
+        .limit(100),
+      supabase
+        .from("contact_messages")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(50),
+      supabase.from("profiles").select("id, full_name, email, role"),
+      supabase
+        .from("admin_hidden_notifications")
+        .select("notification_id")
+        .eq("admin_id", adminCheck.data.userId),
+      supabase
+        .from("admin_hidden_contact_messages")
+        .select("contact_message_id")
+        .eq("admin_id", adminCheck.data.userId),
+    ]);
 
   if (notifsRes.error) return { ok: false, error: notifsRes.error.message };
+  if (contactsRes.error) return { ok: false, error: contactsRes.error.message };
   if (profilesRes.error) return { ok: false, error: profilesRes.error.message };
+  if (hiddenNotificationsRes.error) {
+    return { ok: false, error: hiddenNotificationsRes.error.message };
+  }
+  if (hiddenContactsRes.error) return { ok: false, error: hiddenContactsRes.error.message };
 
-  const notifList = notifsRes.data ?? [];
+  const hiddenNotificationIds = new Set(
+    (hiddenNotificationsRes.data ?? []).map((row) => row.notification_id),
+  );
+  const hiddenContactMessageIds = new Set(
+    (hiddenContactsRes.data ?? []).map((row) => row.contact_message_id),
+  );
+  const notifList = (notifsRes.data ?? []).filter((row) => !hiddenNotificationIds.has(row.id));
   const notifIds = notifList.map((n) => n.id);
 
   const recipientsRes =
@@ -669,7 +689,9 @@ export async function getAdminNotificationsData(): Promise<ServiceResult<AdminNo
     ok: true,
     data: {
       notifications,
-      contactMessages: contactsRes.data ?? [],
+      contactMessages: (contactsRes.data ?? []).filter(
+        (message) => !hiddenContactMessageIds.has(message.id),
+      ),
       departments: [],
       classes: [],
       profiles: profilesRes.data ?? [],

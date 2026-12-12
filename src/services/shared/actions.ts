@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseServerClient, createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { requireRole } from "@/services/db/utils";
 import type { ServiceResult } from "@/types";
 
@@ -77,6 +77,50 @@ export async function sharedDeleteNotificationAction(params: {
 
   revalidatePath("/notifications");
   revalidatePath("/messages");
+  revalidatePath("/student");
+  revalidatePath("/teacher");
+  revalidatePath("/admin");
+  return { ok: true, data: { deleted: true } };
+}
+
+const deleteNotificationForEveryoneSchema = z.object({
+  notificationId: z.string().uuid(),
+});
+
+export async function adminDeleteNotificationForEveryoneAction(
+  input: z.infer<typeof deleteNotificationForEveryoneSchema>,
+): Promise<ServiceResult<{ deleted: true }>> {
+  const auth = await requireRole(["admin"]);
+  if (!auth.ok) return auth;
+
+  const parsed = deleteNotificationForEveryoneSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: "Select a valid notification to delete." };
+  }
+
+  const supabase = createSupabaseServiceRoleClient();
+  if (!supabase) {
+    return { ok: false, error: "SUPABASE_SERVICE_ROLE_KEY is required." };
+  }
+
+  const { data: notification, error: lookupError } = await supabase
+    .from("notifications")
+    .select("id")
+    .eq("id", parsed.data.notificationId)
+    .maybeSingle();
+
+  if (lookupError) return { ok: false, error: lookupError.message };
+  if (!notification) return { ok: false, error: "Notification not found." };
+
+  const { error } = await supabase
+    .from("notifications")
+    .delete()
+    .eq("id", parsed.data.notificationId);
+
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath("/notifications");
+  revalidatePath("/admin/notifications");
   revalidatePath("/student");
   revalidatePath("/teacher");
   revalidatePath("/admin");

@@ -304,6 +304,8 @@ export const de: Dictionary = {
       successToastTitle: "Nachricht geprüft und empfangen",
       successToastDescription:
         "Vielen Dank für Ihre Nachricht an Learnix. Ihre Anfrage wurde erfasst.",
+      notificationWarning:
+        "Ihre Nachricht wurde empfangen, aber die Administratoren konnten nicht benachrichtigt werden.",
       errorToastTitle: "Bitte überprüfen Sie die markierten Felder",
       errorToastDescription:
         "Einige erforderliche Angaben müssen vor dem Senden korrigiert werden.",

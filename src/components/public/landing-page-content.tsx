@@ -140,9 +140,19 @@ export function LandingPageContent() {
         return;
       }
 
-      toast.success(t.contact.form.successToastTitle, {
-        description: `${values.subject} — ${t.contact.form.successToastDescription}`,
-      });
+      const result = (await response.json()) as {
+        data?: { notificationSent?: boolean };
+      };
+
+      if (result.data?.notificationSent === false) {
+        toast.warning(t.contact.form.notificationWarning, {
+          description: t.contact.form.successToastDescription,
+        });
+      } else {
+        toast.success(t.contact.form.successToastTitle, {
+          description: `${values.subject} — ${t.contact.form.successToastDescription}`,
+        });
+      }
       form.reset();
     } catch {
       toast.error(t.contact.form.errorToastTitle, {

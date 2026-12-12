@@ -298,6 +298,8 @@ export const en: Dictionary = {
       resetButton: "Clear Form",
       successToastTitle: "Message validated and received",
       successToastDescription: "Thank you for contacting Learnix. Your inquiry has been recorded.",
+      notificationWarning:
+        "Your message was received, but the admin notification could not be sent.",
       errorToastTitle: "Please check the highlighted fields",
       errorToastDescription: "Some required contact details need attention before sending.",
       validation: {

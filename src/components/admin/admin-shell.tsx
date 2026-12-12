@@ -170,7 +170,7 @@ export function AdminShell({ adminName, adminEmail, adminAvatarUrl, children }: 
             actions={
               <div className="hidden items-center gap-2 md:flex">
                 <GlobalSearchTrigger />
-                <NotificationBell />
+                <NotificationBell canDeleteGlobally />
                 <LanguageSelector />
               </div>
             }
@@ -237,7 +237,7 @@ export function AdminShell({ adminName, adminEmail, adminAvatarUrl, children }: 
             mobileActions={
               <div className="flex items-center gap-1.5 md:hidden">
                 <GlobalSearchTrigger />
-                <NotificationBell />
+                <NotificationBell canDeleteGlobally />
                 <LanguageSelector />
                 <ThemeSwitcher />
                 <DropdownMenu>
