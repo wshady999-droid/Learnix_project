@@ -327,15 +327,15 @@ export function StudentPerformanceClient({ data }: StudentPerformanceClientProps
       </div>
 
       {/* Charts: Performance Trends & Course Completion vs Quiz/Assignment Mastery */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card className={DARK_GLASS_CARD}>
+      <div className="grid min-w-0 gap-6 lg:grid-cols-2">
+        <Card className={cn(DARK_GLASS_CARD, "min-w-0")}>
           <CardHeader className="border-b border-border">
             <CardTitle className="text-base">Performance Trends</CardTitle>
             <CardDescription>
               Chronological quiz & assignment scores in the selected date window.
             </CardDescription>
           </CardHeader>
-          <CardContent className="pt-5">
+          <CardContent className="min-w-0 pt-5">
             {trendSeries.length === 0 ? (
               <EmptyState
                 icon={Award}
@@ -343,12 +343,20 @@ export function StudentPerformanceClient({ data }: StudentPerformanceClientProps
                 description="Try expanding the date filter above or complete an upcoming quiz or assignment."
               />
             ) : (
-              <div className="h-72 w-full">
+              <div className="h-72 w-full min-w-0">
                 <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={260}>
-                  <LineChart data={trendSeries}>
+                  <LineChart data={trendSeries} margin={{ top: 8, right: 8, bottom: 8, left: 4 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.12)" />
-                    <XAxis dataKey="name" fontSize={11} />
-                    <YAxis fontSize={12} domain={[0, 100]} />
+                    <XAxis
+                      dataKey="name"
+                      fontSize={10}
+                      interval="preserveStartEnd"
+                      minTickGap={12}
+                      tickFormatter={(value: string) =>
+                        value.length > 8 ? `${value.slice(0, 8)}…` : value
+                      }
+                    />
+                    <YAxis fontSize={10} width={34} domain={[0, 100]} />
                     <Tooltip />
                     <Line
                       type="monotone"
@@ -365,14 +373,14 @@ export function StudentPerformanceClient({ data }: StudentPerformanceClientProps
           </CardContent>
         </Card>
 
-        <Card className={DARK_GLASS_CARD}>
+        <Card className={cn(DARK_GLASS_CARD, "min-w-0")}>
           <CardHeader className="border-b border-border">
             <CardTitle className="text-base">
               Course Completion, Quiz & Assignment Averages
             </CardTitle>
             <CardDescription>Per-course breakdown across all enrolled courses.</CardDescription>
           </CardHeader>
-          <CardContent className="pt-5">
+          <CardContent className="min-w-0 pt-5">
             {courseComparisonChart.length === 0 ? (
               <EmptyState
                 icon={TrendingUp}
@@ -380,12 +388,23 @@ export function StudentPerformanceClient({ data }: StudentPerformanceClientProps
                 description={t.common.noRecordsDescription}
               />
             ) : (
-              <div className="h-72 w-full">
+              <div className="h-72 w-full min-w-0">
                 <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={260}>
-                  <BarChart data={courseComparisonChart}>
+                  <BarChart
+                    data={courseComparisonChart}
+                    margin={{ top: 8, right: 8, bottom: 8, left: 4 }}
+                  >
                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.12)" />
-                    <XAxis dataKey="course" fontSize={12} />
-                    <YAxis fontSize={12} domain={[0, 100]} />
+                    <XAxis
+                      dataKey="course"
+                      fontSize={10}
+                      interval="preserveStartEnd"
+                      minTickGap={12}
+                      tickFormatter={(value: string) =>
+                        value.length > 7 ? `${value.slice(0, 7)}…` : value
+                      }
+                    />
+                    <YAxis fontSize={10} width={34} domain={[0, 100]} />
                     <Tooltip />
                     <Bar
                       dataKey="progress"

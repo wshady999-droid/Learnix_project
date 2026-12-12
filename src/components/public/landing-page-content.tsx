@@ -281,7 +281,7 @@ export function LandingPageContent() {
               <div className="flex flex-wrap items-center justify-start gap-4 pt-4">
                 <Link
                   href="/signup"
-                  className="inline-flex h-12 items-center justify-center rounded-full bg-emerald-500 px-8 text-sm font-bold text-white transition-all hover:bg-emerald-600 hover:shadow-lg lg:rtl:text-base dark:bg-emerald-400 dark:text-[#0a1f1d] dark:hover:bg-emerald-300"
+                  className="inline-flex h-12 items-center justify-center rounded-full bg-emerald-800 px-8 text-sm font-bold text-white transition-all hover:bg-emerald-900 hover:shadow-lg lg:rtl:text-base dark:bg-emerald-400 dark:text-[#0a1f1d] dark:hover:bg-emerald-300"
                 >
                   {t.hero.primaryCta || "Get Started"}
                   <ArrowRight className="ms-2 size-4 rtl:rotate-180" />

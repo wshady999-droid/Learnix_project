@@ -110,6 +110,59 @@ const updateLessonProgressSchema = z.object({
   isCompleted: z.boolean().default(false),
 });
 
+async function recalculateEnrollmentProgress(params: {
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>;
+  courseId: string;
+  studentId: string;
+}): Promise<ServiceResult<{ courseProgressPercent: number }>> {
+  const { data: lessons, error: lessonsError } = await params.supabase
+    .from("lessons")
+    .select("id, scheduled_publish_at")
+    .eq("course_id", params.courseId)
+    .eq("is_published", true);
+  if (lessonsError) return { ok: false, error: lessonsError.message };
+
+  const nowMs = Date.now();
+  const availableLessonIds = (lessons ?? [])
+    .filter(
+      (lesson) =>
+        !lesson.scheduled_publish_at || new Date(lesson.scheduled_publish_at).getTime() <= nowMs,
+    )
+    .map((lesson) => lesson.id);
+
+  const { data: completedRows, error: completedError } =
+    availableLessonIds.length > 0
+      ? await params.supabase
+          .from("lesson_progress")
+          .select("lesson_id")
+          .eq("course_id", params.courseId)
+          .eq("student_id", params.studentId)
+          .eq("is_completed", true)
+          .in("lesson_id", availableLessonIds)
+      : { data: [], error: null };
+  if (completedError) return { ok: false, error: completedError.message };
+
+  const completedLessonIds = new Set((completedRows ?? []).map((row) => row.lesson_id));
+  const courseProgressPercent =
+    availableLessonIds.length > 0
+      ? Number(((completedLessonIds.size / availableLessonIds.length) * 100).toFixed(1))
+      : 0;
+  const completedAt = courseProgressPercent >= 100 ? new Date().toISOString() : null;
+  const { error: enrollmentError } = await params.supabase
+    .from("course_enrollments")
+    .update({
+      progress_percent: courseProgressPercent,
+      status: courseProgressPercent >= 100 ? "completed" : "active",
+      completed_at: completedAt,
+      last_accessed_at: new Date().toISOString(),
+    })
+    .eq("course_id", params.courseId)
+    .eq("student_id", params.studentId);
+  if (enrollmentError) return { ok: false, error: enrollmentError.message };
+
+  return { ok: true, data: { courseProgressPercent } };
+}
+
 export async function studentUpdateLessonProgressAction(
   input: z.infer<typeof updateLessonProgressSchema>,
 ): Promise<ServiceResult<{ courseProgressPercent: number }>> {
@@ -126,6 +179,21 @@ export async function studentUpdateLessonProgressAction(
 
   const supabase = await createSupabaseServerClient();
   const studentId = auth.data.userId;
+  const { data: lesson, error: lessonError } = await supabase
+    .from("lessons")
+    .select("course_id, is_published, scheduled_publish_at")
+    .eq("id", parsed.data.lessonId)
+    .eq("course_id", parsed.data.courseId)
+    .maybeSingle();
+
+  if (lessonError) return { ok: false, error: lessonError.message };
+  if (
+    !lesson ||
+    !lesson.is_published ||
+    (lesson.scheduled_publish_at && new Date(lesson.scheduled_publish_at).getTime() > Date.now())
+  ) {
+    return { ok: false, error: "This lesson is not currently available." };
+  }
 
   const { data: existing } = await supabase
     .from("lesson_progress")
@@ -175,41 +243,14 @@ export async function studentUpdateLessonProgressAction(
   }
 
   // Recalculate course completion percentage
-  const [totalLessonsRes, completedLessonsRes] = await Promise.all([
-    supabase
-      .from("lessons")
-      .select("id", { count: "exact", head: true })
-      .eq("course_id", parsed.data.courseId)
-      .eq("is_published", true),
-    supabase
-      .from("lesson_progress")
-      .select("id", { count: "exact", head: true })
-      .eq("course_id", parsed.data.courseId)
-      .eq("student_id", studentId)
-      .eq("is_completed", true),
-  ]);
+  const recalculated = await recalculateEnrollmentProgress({
+    supabase,
+    courseId: parsed.data.courseId,
+    studentId,
+  });
+  if (!recalculated.ok) return recalculated;
 
-  const totalCount = totalLessonsRes.count ?? 0;
-  const completedCount = completedLessonsRes.count ?? 0;
-  const courseProgressPercent =
-    totalCount > 0
-      ? Math.min(100, Number(((completedCount / totalCount) * 100).toFixed(1)))
-      : nextCompleted
-        ? 100
-        : 0;
-
-  await supabase
-    .from("course_enrollments")
-    .update({
-      progress_percent: courseProgressPercent,
-      status: courseProgressPercent >= 100 ? "completed" : "active",
-      completed_at: courseProgressPercent >= 100 ? new Date().toISOString() : undefined,
-      last_accessed_at: new Date().toISOString(),
-    })
-    .eq("course_id", parsed.data.courseId)
-    .eq("student_id", studentId);
-
-  if (courseProgressPercent >= 100) {
+  if (recalculated.data.courseProgressPercent >= 100) {
     await supabase.rpc("issue_my_course_certificate", {
       p_course_id: parsed.data.courseId,
     });
@@ -220,7 +261,7 @@ export async function studentUpdateLessonProgressAction(
   revalidatePath(`/student/lessons/${parsed.data.lessonId}`);
   revalidatePath("/student/performance");
   revalidatePath("/student/motivation");
-  return { ok: true, data: { courseProgressPercent } };
+  return recalculated;
 }
 
 // -----------------------------------------------------------------------------
@@ -332,6 +373,19 @@ export async function studentClaimCourseCertificateAction(params: {
   if (!auth.ok) return auth;
 
   const supabase = await createSupabaseServerClient();
+  const progress = await recalculateEnrollmentProgress({
+    supabase,
+    courseId: params.courseId,
+    studentId: auth.data.userId,
+  });
+  if (!progress.ok) return progress;
+  if (progress.data.courseProgressPercent < 100) {
+    return {
+      ok: false,
+      error: "Complete every currently published lesson before requesting a certificate.",
+    };
+  }
+
   const { data, error } = await supabase.rpc("issue_my_course_certificate", {
     p_course_id: params.courseId,
   });
@@ -374,15 +428,25 @@ export async function studentSaveCourseReviewAction(
 
   const { data: enrollment } = await supabase
     .from("course_enrollments")
-    .select("status, progress_percent")
+    .select("id")
     .eq("course_id", parsed.data.courseId)
     .eq("student_id", studentId)
     .maybeSingle();
 
-  if (
-    !enrollment ||
-    (enrollment.status !== "completed" && Number(enrollment.progress_percent ?? 0) < 100)
-  ) {
+  if (!enrollment) {
+    return {
+      ok: false,
+      error: "Only students who have completed 100% of this course can submit a course rating.",
+    };
+  }
+
+  const progress = await recalculateEnrollmentProgress({
+    supabase,
+    courseId: parsed.data.courseId,
+    studentId,
+  });
+  if (!progress.ok) return progress;
+  if (progress.data.courseProgressPercent < 100) {
     return {
       ok: false,
       error: "Only students who have completed 100% of this course can submit a course rating.",
@@ -1486,6 +1550,21 @@ export async function studentToggleLessonCompletionAction(params: {
   const supabase = await createSupabaseServerClient();
   const studentId = auth.data.userId;
   const nowIso = new Date().toISOString();
+  const { data: lesson, error: lessonError } = await supabase
+    .from("lessons")
+    .select("course_id, is_published, scheduled_publish_at")
+    .eq("id", params.lessonId)
+    .eq("course_id", params.courseId)
+    .maybeSingle();
+
+  if (lessonError) return { ok: false, error: lessonError.message };
+  if (
+    !lesson ||
+    !lesson.is_published ||
+    (lesson.scheduled_publish_at && new Date(lesson.scheduled_publish_at).getTime() > Date.now())
+  ) {
+    return { ok: false, error: "This lesson is not currently available." };
+  }
 
   const { data: existing } = await supabase
     .from("lesson_progress")
@@ -1515,15 +1594,14 @@ export async function studentToggleLessonCompletionAction(params: {
     if (error) return { ok: false, error: error.message };
   }
 
-  const { data: enr } = await supabase
-    .from("course_enrollments")
-    .select("progress_percent")
-    .eq("course_id", params.courseId)
-    .eq("student_id", studentId)
-    .maybeSingle();
+  const recalculated = await recalculateEnrollmentProgress({
+    supabase,
+    courseId: params.courseId,
+    studentId,
+  });
+  if (!recalculated.ok) return recalculated;
 
-  const pct = Number(enr?.progress_percent ?? 0);
-  if (pct >= 100) {
+  if (recalculated.data.courseProgressPercent >= 100) {
     await supabase.rpc("issue_my_course_certificate", {
       p_course_id: params.courseId,
     });
@@ -1534,5 +1612,5 @@ export async function studentToggleLessonCompletionAction(params: {
   revalidatePath("/student/courses");
   revalidatePath(`/student/courses/${params.lessonId}`);
   revalidatePath("/student/performance");
-  return { ok: true, data: { courseProgressPercent: pct } };
+  return recalculated;
 }

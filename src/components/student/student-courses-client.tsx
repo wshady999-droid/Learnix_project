@@ -100,7 +100,7 @@ export function StudentCoursesClient({ data }: StudentCoursesClientProps) {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="max-w-full min-w-0 space-y-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">Explore Courses</h1>

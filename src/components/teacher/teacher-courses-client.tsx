@@ -87,7 +87,7 @@ interface TeacherCoursesClientProps {
 type LessonType = "video" | "pdf" | "presentation" | "article" | "quiz";
 
 const LESSON_FILE_ACCEPT: Record<LessonType, string> = {
-  video: ".mp4,.webm,.mov,.m4v",
+  video: ".mp4,.webm",
   pdf: ".pdf",
   presentation: ".ppt,.pptx",
   article: ".txt,.md,.pdf,.doc,.docx",
@@ -95,7 +95,7 @@ const LESSON_FILE_ACCEPT: Record<LessonType, string> = {
 };
 
 const LESSON_FILE_ACCEPT_LABELS: Record<LessonType, string> = {
-  video: "MP4, WebM, MOV",
+  video: "MP4, WebM",
   pdf: "PDF only",
   presentation: "PPT, PPTX",
   article: "TXT, Markdown, PDF, DOC, DOCX",
@@ -103,7 +103,7 @@ const LESSON_FILE_ACCEPT_LABELS: Record<LessonType, string> = {
 };
 
 const LESSON_FILE_EXTENSIONS: Record<LessonType, string[]> = {
-  video: ["mp4", "webm", "mov", "m4v"],
+  video: ["mp4", "webm"],
   pdf: ["pdf"],
   presentation: ["ppt", "pptx"],
   article: ["txt", "md", "pdf", "doc", "docx"],
@@ -133,10 +133,18 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
   });
 
   const categoryOptions = useMemo(() => {
-    if (data.categories.length > 0) {
-      return data.categories.map((c) => ({ id: c.id, name: c.name }));
+    const options = new Map(
+      data.categories.map((category) => [
+        category.name.toLocaleLowerCase(),
+        { id: category.id, name: category.name },
+      ]),
+    );
+    for (const name of COURSE_CATEGORIES) {
+      if (!options.has(name.toLocaleLowerCase())) {
+        options.set(name.toLocaleLowerCase(), { id: "", name });
+      }
     }
-    return COURSE_CATEGORIES.map((name) => ({ id: "", name }));
+    return Array.from(options.values());
   }, [data.categories]);
 
   const [activeTab, setActiveTab] = useState<"courses" | "chapters" | "students">("courses");
@@ -1180,10 +1188,13 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                                   <span className="font-semibold text-foreground">
                                     {lIdx + 1}. {lesson.title}
                                   </span>
-                                  <Badge variant="outline" className="uppercase">
-                                    {lesson.content_type === "article"
-                                      ? "TEXT"
-                                      : lesson.content_type}
+                                  <Badge variant="outline">
+                                    {lesson.content_type === "pdf"
+                                      ? "PDF"
+                                      : lesson.content_type === "article"
+                                        ? "Text"
+                                        : lesson.content_type.charAt(0).toUpperCase() +
+                                          lesson.content_type.slice(1)}
                                   </Badge>
                                   <Badge variant={lesson.is_published ? "gold" : "outline"}>
                                     {lesson.is_published ? "Published" : "Draft"}

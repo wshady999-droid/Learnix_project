@@ -139,6 +139,9 @@ export async function getTeacherOverviewData(): Promise<ServiceResult<TeacherOve
   if (enrollmentsRes.error) return { ok: false, error: enrollmentsRes.error.message };
   if (examsRes.error) return { ok: false, error: examsRes.error.message };
   if (resultsRes.error) return { ok: false, error: resultsRes.error.message };
+  if (assignmentsRes.error) return { ok: false, error: assignmentsRes.error.message };
+  if (notificationsRes.error) return { ok: false, error: notificationsRes.error.message };
+  if (recentMsgsRes.error) return { ok: false, error: recentMsgsRes.error.message };
 
   const enrollments = enrollmentsRes.data ?? [];
   const exams = examsRes.data ?? [];
@@ -194,6 +197,7 @@ export async function getTeacherOverviewData(): Promise<ServiceResult<TeacherOve
           data: [] as Array<{ id: string; full_name: string | null; email: string }>,
           error: null,
         };
+  if (profilesRes.error) return { ok: false, error: profilesRes.error.message };
 
   const profileNameMap = new Map(
     (profilesRes.data ?? []).map((p) => [p.id, p.full_name || p.email]),
@@ -533,6 +537,8 @@ export async function getTeacherExamBuilderData(): Promise<ServiceResult<Teacher
   ]);
 
   if (coursesRes.error) return { ok: false, error: coursesRes.error.message };
+  if (classesRes.error) return { ok: false, error: classesRes.error.message };
+  if (assignmentsRes.error) return { ok: false, error: assignmentsRes.error.message };
   const courses = coursesRes.data ?? [];
   const courseIds = courses.map((c) => c.id);
 
@@ -603,6 +609,11 @@ export async function getTeacherExamBuilderData(): Promise<ServiceResult<Teacher
 
   if (examsRes.error) return { ok: false, error: examsRes.error.message };
   if (resourcesRes.error) return { ok: false, error: resourcesRes.error.message };
+  if (chaptersRes.error) return { ok: false, error: chaptersRes.error.message };
+  if (enrollmentsRes.error) return { ok: false, error: enrollmentsRes.error.message };
+  if (lessonsRes.error) return { ok: false, error: lessonsRes.error.message };
+  if (assignmentMatsRes.error) return { ok: false, error: assignmentMatsRes.error.message };
+  if (docChunksRes.error) return { ok: false, error: docChunksRes.error.message };
   const exams = examsRes.data ?? [];
   const examIds = exams.map((e) => e.id);
 
@@ -932,6 +943,7 @@ export async function getTeacherStudentsData(): Promise<ServiceResult<TeacherStu
   ]);
 
   if (coursesRes.error) return { ok: false, error: coursesRes.error.message };
+  if (directAssignmentsRes.error) return { ok: false, error: directAssignmentsRes.error.message };
   const courses = coursesRes.data ?? [];
   const courseIds = courses.map((c) => c.id);
   const courseTitleMap = new Map(courses.map((c) => [c.id, c.title]));
@@ -979,6 +991,13 @@ export async function getTeacherStudentsData(): Promise<ServiceResult<TeacherStu
       : Promise.resolve({ data: [] as Array<TableRow<"lesson_progress">>, error: null }),
   ]);
 
+  if (enrollmentsRes.error) return { ok: false, error: enrollmentsRes.error.message };
+  if (resultsRes.error) return { ok: false, error: resultsRes.error.message };
+  if (assignmentsRes.error) return { ok: false, error: assignmentsRes.error.message };
+  if (attendanceSessionsRes.error) return { ok: false, error: attendanceSessionsRes.error.message };
+  if (studySessionsRes.error) return { ok: false, error: studySessionsRes.error.message };
+  if (lessonProgressRes.error) return { ok: false, error: lessonProgressRes.error.message };
+
   const assignments = assignmentsRes.data ?? [];
   const assignmentIds = assignments.map((a) => a.id);
   const assignmentMetaMap = new Map(
@@ -1014,6 +1033,9 @@ export async function getTeacherStudentsData(): Promise<ServiceResult<TeacherStu
         }),
   ]);
 
+  if (attendanceRecordsRes.error) return { ok: false, error: attendanceRecordsRes.error.message };
+  if (assignmentSubsRes.error) return { ok: false, error: assignmentSubsRes.error.message };
+
   const enrollments = enrollmentsRes.data ?? [];
   const results = resultsRes.data ?? [];
   const attendanceRecords = attendanceRecordsRes.data ?? [];
@@ -1031,8 +1053,9 @@ export async function getTeacherStudentsData(): Promise<ServiceResult<TeacherStu
   const profilesRes =
     assignedStudentIds.length > 0
       ? await supabase.from("profiles").select("*").in("id", assignedStudentIds)
-      : { data: [] as Array<TableRow<"profiles">> };
+      : { data: [] as Array<TableRow<"profiles">>, error: null };
 
+  if (profilesRes.error) return { ok: false, error: profilesRes.error.message };
   const studentProfiles = profilesRes.data ?? [];
 
   const students: Array<AssignedStudentRow> = studentProfiles.map((profile) => {
@@ -1369,6 +1392,13 @@ export async function getTeacherGradingData(): Promise<ServiceResult<TeacherGrad
       : Promise.resolve({ data: [] as Array<TableRow<"exam_attempts">>, error: null }),
   ]);
 
+  if (examsRes.error) return { ok: false, error: examsRes.error.message };
+  if (resultsRes.error) return { ok: false, error: resultsRes.error.message };
+  if (assignmentsRes.error) return { ok: false, error: assignmentsRes.error.message };
+  if (enrollmentsRes.error) return { ok: false, error: enrollmentsRes.error.message };
+  if (questionsRes.error) return { ok: false, error: questionsRes.error.message };
+  if (attemptsRes.error) return { ok: false, error: attemptsRes.error.message };
+
   const questions = questionsRes.data ?? [];
   const questionMap = new Map(questions.map((q) => [q.id, q]));
   const attempts = attemptsRes.data ?? [];
@@ -1391,6 +1421,9 @@ export async function getTeacherGradingData(): Promise<ServiceResult<TeacherGrad
           .order("occurred_at", { ascending: false })
       : Promise.resolve({ data: [] as Array<TableRow<"exam_violations">>, error: null }),
   ]);
+
+  if (answersRes.error) return { ok: false, error: answersRes.error.message };
+  if (violationsRes.error) return { ok: false, error: violationsRes.error.message };
 
   const assignments = assignmentsRes.data ?? [];
   const assignmentIds = assignments.map((a) => a.id);
@@ -1420,6 +1453,10 @@ export async function getTeacherGradingData(): Promise<ServiceResult<TeacherGrad
         }),
   ]);
 
+  if (assignmentSubsRes.error) return { ok: false, error: assignmentSubsRes.error.message };
+  if (assignmentMaterialsRes.error)
+    return { ok: false, error: assignmentMaterialsRes.error.message };
+
   const submissionIds = (assignmentSubsRes.data ?? []).map((s) => s.id);
   const [assignmentGradesRes, submissionVersionsRes] = await Promise.all([
     submissionIds.length > 0
@@ -1438,6 +1475,9 @@ export async function getTeacherGradingData(): Promise<ServiceResult<TeacherGrad
           error: null,
         }),
   ]);
+
+  if (assignmentGradesRes.error) return { ok: false, error: assignmentGradesRes.error.message };
+  if (submissionVersionsRes.error) return { ok: false, error: submissionVersionsRes.error.message };
 
   const versionCountBySubMap = new Map<string, number>();
   for (const v of submissionVersionsRes.data ?? []) {
@@ -1461,7 +1501,8 @@ export async function getTeacherGradingData(): Promise<ServiceResult<TeacherGrad
   const profilesRes =
     studentIdsToResolve.length > 0
       ? await supabase.from("profiles").select("id, full_name, email").in("id", studentIdsToResolve)
-      : { data: [] as Array<{ id: string; full_name: string | null; email: string }> };
+      : { data: [] as Array<{ id: string; full_name: string | null; email: string }>, error: null };
+  if (profilesRes.error) return { ok: false, error: profilesRes.error.message };
   const profileMap = new Map((profilesRes.data ?? []).map((p) => [p.id, p]));
 
   const courseEnrollments = (enrollmentsRes.data ?? []).map((e) => {
@@ -1608,6 +1649,7 @@ export async function getTeacherRatingsData(): Promise<ServiceResult<TeacherRati
 
   if (coursesRes.error) return { ok: false, error: coursesRes.error.message };
   if (teacherReviewsRes.error) return { ok: false, error: teacherReviewsRes.error.message };
+  if (publicProfileRes.error) return { ok: false, error: publicProfileRes.error.message };
 
   const courses = coursesRes.data ?? [];
   const courseIds = courses.map((c) => c.id);
@@ -1635,7 +1677,8 @@ export async function getTeacherRatingsData(): Promise<ServiceResult<TeacherRati
   const profilesRes =
     reviewerStudentIds.length > 0
       ? await supabase.from("profiles").select("id, full_name, email").in("id", reviewerStudentIds)
-      : { data: [] as Array<{ id: string; full_name: string | null; email: string }> };
+      : { data: [] as Array<{ id: string; full_name: string | null; email: string }>, error: null };
+  if (profilesRes.error) return { ok: false, error: profilesRes.error.message };
 
   const profileNameMap = new Map(
     (profilesRes.data ?? []).map((p) => [p.id, p.full_name || p.email]),
@@ -1756,6 +1799,11 @@ export async function getTeacherAnalyticsData(): Promise<ServiceResult<TeacherAn
         }),
   ]);
 
+  if (enrollmentsRes.error) return { ok: false, error: enrollmentsRes.error.message };
+  if (resultsRes.error) return { ok: false, error: resultsRes.error.message };
+  if (assignmentsRes.error) return { ok: false, error: assignmentsRes.error.message };
+  if (studySessionsRes.error) return { ok: false, error: studySessionsRes.error.message };
+
   const enrollments = enrollmentsRes.data ?? [];
   const results = resultsRes.data ?? [];
   const assignments = assignmentsRes.data ?? [];
@@ -1781,7 +1829,10 @@ export async function getTeacherAnalyticsData(): Promise<ServiceResult<TeacherAn
             submitted_at: string;
             status: string;
           }>,
+          error: null,
         };
+
+  if (subsRes.error) return { ok: false, error: subsRes.error.message };
 
   const subs = subsRes.data ?? [];
   const studySessions = studySessionsRes.data ?? [];

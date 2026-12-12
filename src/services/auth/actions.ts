@@ -6,6 +6,7 @@ import { after } from "next/server";
 import { z } from "zod";
 
 import { getAuthDictionary } from "@/i18n/auth-dictionaries";
+import { parsePhoneNumberFromString } from "libphonenumber-js/max";
 import { isSupportedCountryIso2 } from "@/lib/auth/countries";
 import {
   getDashboardPathForRole,
@@ -651,21 +652,19 @@ export async function updatePersonalProfileAction(
 
   let formattedPhone: string | null = null;
   if (parsed.data.phone && parsed.data.phone.length > 0) {
-    // Accept either existing E.164 matching selected country or a valid national number
     if (parsed.data.phone.startsWith("+")) {
-      const stripped = parsed.data.phone;
-      const nationalTry = validateInternationalPhone(
-        stripped.replace(/^\+\d{1,3}/, ""),
-        parsed.data.countryIso2,
-      );
-      if (nationalTry.ok && nationalTry.e164 === stripped.replace(/[\s()-]/g, "")) {
-        formattedPhone = nationalTry.e164;
-      } else {
+      const parsedPhone = parsePhoneNumberFromString(parsed.data.phone);
+      if (
+        !parsedPhone?.isValid() ||
+        parsedPhone.country !== parsed.data.countryIso2 ||
+        !parsedPhone.number
+      ) {
         return {
           ok: false,
-          error: "Please enter a valid national phone number for the selected country.",
+          error: "Please enter a valid phone number matching the selected country.",
         };
       }
+      formattedPhone = parsedPhone.number;
     } else {
       const phoneCheck = validateInternationalPhone(parsed.data.phone, parsed.data.countryIso2);
       if (!phoneCheck.ok) {

@@ -4,8 +4,8 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
 import { ProfileSettingsClient } from "@/components/auth/profile-settings-client";
-import { LoadingState } from "@/components/feedback/loading-state";
 import { RoleDashboardShell } from "@/components/navigation/role-dashboard-shell";
+import { Skeleton } from "@/components/ui/skeleton";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
@@ -43,20 +43,45 @@ async function ProfileDataLoader() {
   }
 
   return (
-    <RoleDashboardShell>
-      <ProfileSettingsClient
-        profile={profileRes.data}
-        teacherRequest={teacherReqRes.data ?? null}
-        embedded
-      />
-    </RoleDashboardShell>
+    <ProfileSettingsClient
+      profile={profileRes.data}
+      teacherRequest={teacherReqRes.data ?? null}
+      embedded
+    />
+  );
+}
+
+function ProfileSettingsLoading() {
+  return (
+    <div aria-busy="true" aria-label="Loading profile settings" className="min-h-[70vh] space-y-6">
+      <div className="space-y-2">
+        <Skeleton className="h-8 w-56 max-w-full rounded-lg" />
+        <Skeleton className="h-4 w-80 max-w-full rounded-md" />
+      </div>
+      <div className="space-y-6">
+        {[0, 1, 2].map((section) => (
+          <div key={section} className="space-y-5 rounded-2xl border border-border p-5">
+            <Skeleton className="h-6 w-40 max-w-full rounded-md" />
+            {section === 0 && <Skeleton className="size-20 rounded-full" />}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Skeleton className="h-11 w-full rounded-lg" />
+              <Skeleton className="h-11 w-full rounded-lg" />
+              {section === 0 && <Skeleton className="h-11 w-full rounded-lg sm:col-span-2" />}
+            </div>
+            <Skeleton className="h-10 w-36 max-w-full rounded-lg" />
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
 export default function ProfilePage() {
   return (
-    <Suspense fallback={<LoadingState />}>
-      <ProfileDataLoader />
-    </Suspense>
+    <RoleDashboardShell>
+      <Suspense fallback={<ProfileSettingsLoading />}>
+        <ProfileDataLoader />
+      </Suspense>
+    </RoleDashboardShell>
   );
 }

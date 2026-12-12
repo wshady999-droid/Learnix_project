@@ -622,7 +622,7 @@ export function SignupForm() {
 
           <Button
             type="submit"
-            className="h-10 w-full rounded-lg bg-emerald-500 text-xs font-bold text-white shadow-lg shadow-emerald-500/30 transition-all hover:bg-emerald-600"
+            className="h-11 w-full rounded-lg bg-emerald-800 text-xs font-bold text-white shadow-lg shadow-emerald-900/30 transition-all hover:bg-emerald-900 sm:h-10"
             loading={submitting}
           >
             <UserPlus className="me-1.5 size-3.5" aria-hidden="true" />

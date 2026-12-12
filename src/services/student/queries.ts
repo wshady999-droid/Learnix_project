@@ -168,6 +168,45 @@ export async function getStudentOverviewData(): Promise<ServiceResult<StudentOve
   );
 
   const courses = coursesRes.data ?? [];
+  const [courseLessonsRes, lessonProgressRes] = await Promise.all([
+    courseIds.length > 0
+      ? supabase
+          .from("lessons")
+          .select("id, course_id, is_published, scheduled_publish_at")
+          .in("course_id", courseIds)
+      : Promise.resolve({
+          data: [] as Array<
+            Pick<TableRow<"lessons">, "id" | "course_id" | "is_published" | "scheduled_publish_at">
+          >,
+          error: null,
+        }),
+    supabase
+      .from("lesson_progress")
+      .select("course_id, lesson_id, is_completed")
+      .eq("student_id", studentId),
+  ]);
+  if (courseLessonsRes.error) return { ok: false, error: courseLessonsRes.error.message };
+  if (lessonProgressRes.error) return { ok: false, error: lessonProgressRes.error.message };
+
+  const currentLessons = (courseLessonsRes.data ?? []).filter((lesson) =>
+    isLessonAvailableToStudents(lesson),
+  );
+  const currentLessonIds = new Set(currentLessons.map((lesson) => lesson.id));
+  const completedLessonsByCourse = new Map<string, Set<string>>();
+  for (const progress of lessonProgressRes.data ?? []) {
+    if (!progress.is_completed || !currentLessonIds.has(progress.lesson_id)) continue;
+    const completed = completedLessonsByCourse.get(progress.course_id) ?? new Set<string>();
+    completed.add(progress.lesson_id);
+    completedLessonsByCourse.set(progress.course_id, completed);
+  }
+  const progressByCourse = new Map(
+    courseIds.map((courseId) => {
+      const total = currentLessons.filter((lesson) => lesson.course_id === courseId).length;
+      const completed = completedLessonsByCourse.get(courseId)?.size ?? 0;
+      return [courseId, total > 0 ? Number(((completed / total) * 100).toFixed(1)) : 0] as const;
+    }),
+  );
+
   const recentMsgs = recentMsgsRes.data ?? [];
   const teacherIds = Array.from(
     new Set([...courses.map((c) => c.teacher_id), ...recentMsgs.map((m) => m.sender_id)]),
@@ -191,6 +230,7 @@ export async function getStudentOverviewData(): Promise<ServiceResult<StudentOve
       const course = courseMap.get(enr.course_id);
       if (!course) return null;
       const courseResults = results.filter((r) => r.course_id === course.id);
+      const progressPercent = progressByCourse.get(course.id) ?? 0;
       const avgScore =
         courseResults.length > 0
           ? Number(
@@ -202,8 +242,9 @@ export async function getStudentOverviewData(): Promise<ServiceResult<StudentOve
           : 0;
       return {
         ...course,
-        progressPercent: Number(enr.progress_percent ?? 0),
-        enrollmentStatus: enr.status,
+        progressPercent,
+        enrollmentStatus:
+          enr.status === "dropped" ? "dropped" : progressPercent >= 100 ? "completed" : "active",
         teacherName: profileNameMap.get(course.teacher_id) || "Instructor",
         averageExamScore: avgScore,
       };
@@ -378,6 +419,16 @@ export interface StudentCoursesData {
   myTeacherReviews: Array<TableRow<"teacher_reviews">>;
 }
 
+function isLessonAvailableToStudents(
+  lesson: Pick<TableRow<"lessons">, "is_published" | "scheduled_publish_at">,
+  nowMs = Date.now(),
+): boolean {
+  return (
+    lesson.is_published &&
+    (!lesson.scheduled_publish_at || new Date(lesson.scheduled_publish_at).getTime() <= nowMs)
+  );
+}
+
 export async function getStudentCoursesData(): Promise<ServiceResult<StudentCoursesData>> {
   const auth = await requireRole(["student", "teacher", "admin"]);
   if (!auth.ok) return auth;
@@ -518,6 +569,25 @@ export async function getStudentCoursesData(): Promise<ServiceResult<StudentCour
   const profileMap = new Map((profilesRes.data ?? []).map((p) => [p.id, p]));
 
   const approvedRevs = approvedRevsRes.data ?? [];
+  const visibleLessons = (lessonsRes.data ?? []).filter((lesson) =>
+    isLessonAvailableToStudents(lesson),
+  );
+  const visibleLessonIds = new Set(visibleLessons.map((lesson) => lesson.id));
+  const completedLessonsByCourse = new Map<string, Set<string>>();
+  for (const progress of lessonProgressRes.data ?? []) {
+    if (!progress.is_completed || !visibleLessonIds.has(progress.lesson_id)) continue;
+    const completed = completedLessonsByCourse.get(progress.course_id) ?? new Set<string>();
+    completed.add(progress.lesson_id);
+    completedLessonsByCourse.set(progress.course_id, completed);
+  }
+
+  const progressByCourse = new Map<string, number>();
+  for (const courseId of enrolledCourseIds) {
+    const total = visibleLessons.filter((lesson) => lesson.course_id === courseId).length;
+    const completed = completedLessonsByCourse.get(courseId)?.size ?? 0;
+    progressByCourse.set(courseId, total > 0 ? Number(((completed / total) * 100).toFixed(1)) : 0);
+  }
+
   const enrollmentCountMap = new Map<string, number>();
   for (const row of allEnrCountsRes.data ?? []) {
     enrollmentCountMap.set(row.course_id, (enrollmentCountMap.get(row.course_id) ?? 0) + 1);
@@ -564,10 +634,12 @@ export async function getStudentCoursesData(): Promise<ServiceResult<StudentCour
       if (!course) return null;
       const teacher = profileMap.get(course.teacher_id);
       const stats = computeRatingStats(course.id);
+      const progressPercent = progressByCourse.get(course.id) ?? 0;
       return {
         ...course,
-        progressPercent: Number(enr.progress_percent ?? 0),
-        enrollmentStatus: enr.status,
+        progressPercent,
+        enrollmentStatus:
+          enr.status === "dropped" ? "dropped" : progressPercent >= 100 ? "completed" : "active",
         teacherName: teacher?.full_name || teacher?.email || "Instructor",
         teacherAvatarUrl: teacher?.avatar_url ?? null,
         ratingAvg: stats.ratingAvg,
@@ -599,7 +671,7 @@ export async function getStudentCoursesData(): Promise<ServiceResult<StudentCour
       enrolledCourses,
       availablePublishedCourses,
       chapters: chaptersRes.data ?? [],
-      lessons: lessonsRes.data ?? [],
+      lessons: visibleLessons,
       learningResources,
       lessonProgress: lessonProgressRes.data ?? [],
       favorites: favoritesRes.data ?? [],
@@ -659,6 +731,11 @@ export async function getStudentLessonViewerData(
   }
 
   const lesson = lessonRes.data;
+  const nowMs = Date.now();
+
+  if (auth.data.role === "student" && !isLessonAvailableToStudents(lesson, nowMs)) {
+    return { ok: false, error: "This lesson is not currently available." };
+  }
 
   // Verify enrollment for students unless lesson is a free preview
   if (auth.data.role === "student" && !lesson.is_preview) {
@@ -748,12 +825,14 @@ export async function getStudentLessonViewerData(
 
   const courseChapters = chaptersRes.data ?? [];
   const chapterPosMap = new Map(courseChapters.map((ch) => [ch.id, ch.position]));
-  const courseLessons = [...(allCourseLessonsRes.data ?? [])].sort((a, b) => {
-    const chA = chapterPosMap.get(a.chapter_id) ?? 0;
-    const chB = chapterPosMap.get(b.chapter_id) ?? 0;
-    if (chA !== chB) return chA - chB;
-    return a.position - b.position;
-  });
+  const courseLessons = [...(allCourseLessonsRes.data ?? [])]
+    .filter((courseLesson) => isLessonAvailableToStudents(courseLesson, nowMs))
+    .sort((a, b) => {
+      const chA = chapterPosMap.get(a.chapter_id) ?? 0;
+      const chB = chapterPosMap.get(b.chapter_id) ?? 0;
+      if (chA !== chB) return chA - chB;
+      return a.position - b.position;
+    });
 
   const currentIndex = courseLessons.findIndex((l) => l.id === lesson.id);
   const previousLessonId = currentIndex > 0 ? (courseLessons[currentIndex - 1]?.id ?? null) : null;
@@ -920,7 +999,7 @@ export async function getStudentPerformanceAndGrowthData(): Promise<
       .order("started_at", { ascending: false }),
     supabase
       .from("lesson_progress")
-      .select("id, course_id, completed_at, updated_at")
+      .select("id, course_id, lesson_id, completed_at, updated_at")
       .eq("student_id", studentId)
       .eq("is_completed", true),
     supabase
@@ -955,7 +1034,7 @@ export async function getStudentPerformanceAndGrowthData(): Promise<
     ]),
   );
 
-  const [coursesRes, examsRes, assignmentsRes] = await Promise.all([
+  const [coursesRes, examsRes, assignmentsRes, lessonsRes] = await Promise.all([
     courseIds.length > 0
       ? supabase.from("courses").select("*").in("id", courseIds)
       : Promise.resolve({ data: [] as Array<TableRow<"courses">>, error: null }),
@@ -980,7 +1059,38 @@ export async function getStudentPerformanceAndGrowthData(): Promise<
           data: [] as Array<{ id: string; title: string; max_points: number }>,
           error: null,
         }),
+    courseIds.length > 0
+      ? supabase
+          .from("lessons")
+          .select("id, course_id, is_published, scheduled_publish_at")
+          .in("course_id", courseIds)
+      : Promise.resolve({
+          data: [] as Array<
+            Pick<TableRow<"lessons">, "id" | "course_id" | "is_published" | "scheduled_publish_at">
+          >,
+          error: null,
+        }),
   ]);
+  if (lessonsRes.error) return { ok: false, error: lessonsRes.error.message };
+
+  const availableLessonIds = new Set(
+    (lessonsRes.data ?? [])
+      .filter((lesson) => isLessonAvailableToStudents(lesson))
+      .map((lesson) => lesson.id),
+  );
+  const visibleCompletedLessonsRows = completedLessonsRows.filter((progress) =>
+    availableLessonIds.has(progress.lesson_id),
+  );
+  const progressByCourse = new Map<string, number>();
+  for (const courseId of courseIds) {
+    const total = (lessonsRes.data ?? []).filter(
+      (lesson) => lesson.course_id === courseId && isLessonAvailableToStudents(lesson),
+    ).length;
+    const completed = visibleCompletedLessonsRows.filter(
+      (progress) => progress.course_id === courseId,
+    ).length;
+    progressByCourse.set(courseId, total > 0 ? Number(((completed / total) * 100).toFixed(1)) : 0);
+  }
 
   const teacherIds = Array.from(new Set((coursesRes.data ?? []).map((c) => c.teacher_id)));
   const teacherProfilesRes =
@@ -1020,6 +1130,7 @@ export async function getStudentPerformanceAndGrowthData(): Promise<
     .map((enr) => {
       const course = courseMap.get(enr.course_id);
       if (!course || course.deleted_at) return null;
+      const progressPercent = progressByCourse.get(course.id) ?? 0;
       const courseResults = results.filter((r) => r.course_id === course.id);
       const avgScore =
         courseResults.length > 0
@@ -1039,8 +1150,9 @@ export async function getStudentPerformanceAndGrowthData(): Promise<
           : 0;
       return {
         ...course,
-        progressPercent: Number(enr.progress_percent ?? 0),
-        enrollmentStatus: enr.status,
+        progressPercent,
+        enrollmentStatus:
+          enr.status === "dropped" ? "dropped" : progressPercent >= 100 ? "completed" : "active",
         teacherName: profileNameMap.get(course.teacher_id) || "Instructor",
         averageExamScore: avgScore,
         averageAssignmentScore: avgAsg,
@@ -1060,13 +1172,13 @@ export async function getStudentPerformanceAndGrowthData(): Promise<
         examTitle: examTitleMap.get(r.exam_id) || "Examination",
       })),
       assignmentGrades,
-      completedLessons: completedLessonsRows.map((lp) => ({
+      completedLessons: visibleCompletedLessonsRows.map((lp) => ({
         id: lp.id,
         courseId: lp.course_id,
         completedAt: lp.completed_at || lp.updated_at,
       })),
       studySessions: studyRes.data ?? [],
-      completedLessonsCount: completedLessonsRows.length,
+      completedLessonsCount: visibleCompletedLessonsRows.length,
       notesCount: notesRes.count ?? 0,
       certificates: certificates.map((cert) => ({
         ...cert,

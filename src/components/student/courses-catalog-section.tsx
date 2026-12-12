@@ -66,11 +66,7 @@ export function CoursesCatalogSection({
   }
 
   const categories = useMemo(() => {
-    const set = new Set<string>(
-      availableCategories && availableCategories.length > 0
-        ? availableCategories
-        : [...COURSE_CATEGORIES],
-    );
+    const set = new Set<string>([...(availableCategories ?? []), ...COURSE_CATEGORIES]);
     for (const c of courses) {
       if (c.category?.trim()) {
         set.add(c.category.trim());
@@ -120,13 +116,13 @@ export function CoursesCatalogSection({
   };
 
   return (
-    <section aria-label="Courses Catalog" className="space-y-5">
+    <section aria-label="Courses Catalog" className="max-w-full min-w-0 space-y-5">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div
           ref={scrollRef}
           role="tablist"
           aria-label="Course categories"
-          className="relative flex w-full cursor-grab [scrollbar-width:none] items-center gap-2 overflow-x-auto pb-2 [-ms-overflow-style:none] active:cursor-grabbing lg:pb-0 [&::-webkit-scrollbar]:hidden"
+          className="relative flex w-full max-w-full min-w-0 cursor-grab touch-pan-x [scrollbar-width:none] items-center gap-2 overflow-x-auto overscroll-x-contain pb-2 [-ms-overflow-style:none] active:cursor-grabbing lg:pb-0 [&::-webkit-scrollbar]:hidden"
           onMouseLeave={stopDrag}
           onMouseDown={handleMouseDown}
           onMouseMove={handleMouseMove}

@@ -240,7 +240,7 @@ const en: StudentDictionary = {
   nav: {
     groupLearning: "LEARNING",
     groupIntelligence: "AI & PROGRESS",
-    groupGrowth: "ACCOUNT",
+    groupGrowth: "TOOLS & PROGRESS",
     groupAccount: "Account",
     overview: "Overview",
     courses: "My Courses",
@@ -500,7 +500,7 @@ const ar: StudentDictionary = {
   nav: {
     groupLearning: "تعلّمي",
     groupIntelligence: "الذكاء الاصطناعي والتحليلات",
-    groupGrowth: "التحفيز والحساب",
+    groupGrowth: "الأدوات والتقدم",
     groupAccount: "الحساب",
     overview: "نظرة عامة للطالب",
     courses: "دوراتي ودروسي",
@@ -751,7 +751,7 @@ const de: StudentDictionary = {
   nav: {
     groupLearning: "Mein Lernen",
     groupIntelligence: "KI & Fortschritt",
-    groupGrowth: "Motivation & Konto",
+    groupGrowth: "Lernen & Fortschritt",
     groupAccount: "Konto",
     overview: "Studierenden-Übersicht",
     courses: "Meine Kurse",
@@ -1017,7 +1017,7 @@ const it: StudentDictionary = {
   nav: {
     groupLearning: "Il Mio Apprendimento",
     groupIntelligence: "IA e Progresso",
-    groupGrowth: "Motivazione e Profilo",
+    groupGrowth: "Strumenti e progressi",
     groupAccount: "Account",
     overview: "Panoramica Studente",
     courses: "I Miei Corsi",
@@ -1279,7 +1279,7 @@ const fr: StudentDictionary = {
   nav: {
     groupLearning: "Mon Apprentissage",
     groupIntelligence: "IA & Progrès",
-    groupGrowth: "Motivation & Compte",
+    groupGrowth: "Outils et progrès",
     groupAccount: "Compte",
     overview: "Aperçu Étudiant",
     courses: "Mes Cours",

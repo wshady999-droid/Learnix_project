@@ -400,6 +400,7 @@ export function ProfileSettingsClient({
                   <Label htmlFor="profile-email">{authT.signup.emailLabel}</Label>
                   <Input
                     id="profile-email"
+                    type="email"
                     value={profile.email}
                     disabled
                     className={DARK_GLASS_FIELD}

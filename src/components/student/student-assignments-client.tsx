@@ -102,7 +102,7 @@ export function StudentAssignmentsClient({ data }: StudentAssignmentsClientProps
         }
       : null,
   );
-  const uploading = false;
+  const [uploading, setUploading] = useState(false);
 
   function selectAssignment(asg: StudentAssignmentItem) {
     setSelectedId(asg.id);
@@ -129,35 +129,39 @@ export function StudentAssignmentsClient({ data }: StudentAssignmentsClientProps
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
     const storagePath = `${activeAssignment.courseId}/${data.studentId}/${Date.now()}_${safeName}`;
 
-    await run(
-      {
-        operation: "Uploading solution file",
-        successTitle: "File uploaded",
-        successMessage: file.name,
-        errorTitle: "Upload failed",
-      },
-      async () => {
-        const supabase = createSupabaseBrowserClient();
-        const { error } = await supabase.storage
-          .from("assignment-attachments")
-          .upload(storagePath, file, {
-            upsert: false,
-            contentType: file.type || "application/octet-stream",
+    setUploading(true);
+    try {
+      await run(
+        {
+          operation: "Uploading solution file",
+          successTitle: "File uploaded",
+          successMessage: file.name,
+          errorTitle: "Upload failed",
+        },
+        async () => {
+          const supabase = createSupabaseBrowserClient();
+          const { error } = await supabase.storage
+            .from("assignment-attachments")
+            .upload(storagePath, file, {
+              upsert: false,
+              contentType: file.type || "application/octet-stream",
+            });
+
+          if (error) throw new Error(error.message);
+
+          setUploadedFile({
+            path: storagePath,
+            fileName: file.name,
+            mimeType: file.type || "application/octet-stream",
+            sizeBytes: file.size,
           });
-
-        if (error) throw new Error(error.message);
-
-        setUploadedFile({
-          path: storagePath,
-          fileName: file.name,
-          mimeType: file.type || "application/octet-stream",
-          sizeBytes: file.size,
-        });
-        toast.success("Solution file uploaded (previous version preserved if replacing).");
-      },
-    );
-
-    e.target.value = "";
+          toast.success("Solution file uploaded (previous version preserved if replacing).");
+        },
+      );
+    } finally {
+      setUploading(false);
+      e.target.value = "";
+    }
   }
 
   function handleSaveOrSubmit(isDraft: boolean) {
@@ -527,7 +531,7 @@ export function StudentAssignmentsClient({ data }: StudentAssignmentsClientProps
                           {!activeAssignment.submission?.isGradePublished && (
                             <label
                               className={cn(
-                                "inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold hover:border-[#C99A22]/50",
+                                "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 hover:border-[#C99A22]/50",
                                 DARK_GLASS_SUBBOX,
                               )}
                             >
@@ -542,8 +546,9 @@ export function StudentAssignmentsClient({ data }: StudentAssignmentsClientProps
                               <input
                                 type="file"
                                 accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.zip,.txt,.md,.png,.jpg,.jpeg,.webp,.mp4,.webm"
-                                className="hidden"
+                                className="peer sr-only"
                                 disabled={uploading}
+                                aria-label="Upload assignment solution file"
                                 onChange={(e) => void handleFileUpload(e)}
                               />
                             </label>

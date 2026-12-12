@@ -42,6 +42,10 @@ interface MyLearningOrbitClientProps {
   data: StudentCoursesData;
 }
 
+function getChapterTitle(title: string): string {
+  return title.replace(/^section\s+\d+\s*:\s*/i, "");
+}
+
 export function MyLearningOrbitClient({ data }: MyLearningOrbitClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -141,9 +145,15 @@ export function MyLearningOrbitClient({ data }: MyLearningOrbitClientProps) {
   if (activeCourse) {
     const courseChapters = data.chapters.filter((ch) => ch.course_id === activeCourse.id);
     const courseLessons = data.lessons.filter((l) => l.course_id === activeCourse.id);
+    const courseLessonIds = new Set(courseLessons.map((lesson) => lesson.id));
     const completedLessonIds = new Set(
       data.lessonProgress
-        .filter((lp) => lp.course_id === activeCourse.id && lp.is_completed)
+        .filter(
+          (lp) =>
+            lp.course_id === activeCourse.id &&
+            lp.is_completed &&
+            courseLessonIds.has(lp.lesson_id),
+        )
         .map((lp) => lp.lesson_id),
     );
     const courseReviewsList = data.approvedReviews.filter((r) => r.courseId === activeCourse.id);
@@ -289,7 +299,7 @@ export function MyLearningOrbitClient({ data }: MyLearningOrbitClientProps) {
                         <div className="mb-3 flex items-center justify-between gap-2">
                           <div>
                             <h3 className="text-sm font-bold text-foreground">
-                              Section {chapter.position}: {chapter.title}
+                              Section {chapter.position}: {getChapterTitle(chapter.title)}
                             </h3>
                             {chapter.description && (
                               <p className="text-xs text-muted-foreground">{chapter.description}</p>
@@ -334,9 +344,14 @@ export function MyLearningOrbitClient({ data }: MyLearningOrbitClientProps) {
                                       {lesson.position}. {lesson.title}
                                     </p>
                                     <div className="mt-0.5 flex items-center gap-2 text-[11px] text-muted-foreground">
-                                      <span className="inline-flex items-center gap-1 capitalize">
+                                      <span className="inline-flex items-center gap-1">
                                         <TypeIcon className="size-3 text-gold-foreground" />
-                                        {lesson.content_type}
+                                        {lesson.content_type === "pdf"
+                                          ? "PDF"
+                                          : lesson.content_type === "article"
+                                            ? "Text"
+                                            : lesson.content_type.charAt(0).toUpperCase() +
+                                              lesson.content_type.slice(1)}
                                       </span>
                                       {lesson.duration_seconds > 0 && (
                                         <span>

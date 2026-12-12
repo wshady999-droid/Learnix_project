@@ -378,7 +378,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
   const [questionOptions, setQuestionOptions] = useState<
     Array<{ optionText: string; isCorrect: boolean }>
   >([
-    { optionText: "Option A", isCorrect: true },
+    { optionText: "Option A", isCorrect: false },
     { optionText: "Option B", isCorrect: false },
     { optionText: "Option C", isCorrect: false },
     { optionText: "Option D", isCorrect: false },
@@ -402,6 +402,23 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
     if (!activeExam) return { completed: [], notAttempted: [] };
     const enrolled = data.enrollments.filter((e) => e.courseId === activeExam.course_id);
     const attemptsForExam = data.examAttemptsSummary.filter((a) => a.examId === activeExam.id);
+    const enrolledByStudentId = new Map(enrolled.map((student) => [student.studentId, student]));
+    const assignedByStudentId = new Map(
+      data.assignedStudents.map((student) => [student.id, student]),
+    );
+    const latestAttemptByStudentId = new Map<string, (typeof attemptsForExam)[number]>();
+
+    for (const attempt of attemptsForExam) {
+      const current = latestAttemptByStudentId.get(attempt.studentId);
+      if (
+        !current ||
+        (attempt.submittedAt && current.submittedAt
+          ? attempt.submittedAt > current.submittedAt
+          : Boolean(attempt.submittedAt))
+      ) {
+        latestAttemptByStudentId.set(attempt.studentId, attempt);
+      }
+    }
 
     const completed: Array<{
       studentId: string;
@@ -417,19 +434,21 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
       email: string;
     }> = [];
 
+    for (const [studentId, latest] of latestAttemptByStudentId) {
+      const enrolledStudent = enrolledByStudentId.get(studentId);
+      const assignedStudent = assignedByStudentId.get(studentId);
+      completed.push({
+        studentId,
+        fullName: enrolledStudent?.fullName ?? assignedStudent?.fullName ?? "Student",
+        email: enrolledStudent?.email ?? assignedStudent?.email ?? "",
+        status: latest.status,
+        submittedAt: latest.submittedAt,
+        scorePercent: latest.scorePercent,
+      });
+    }
+
     for (const stu of enrolled) {
-      const stuAttempts = attemptsForExam.filter((a) => a.studentId === stu.studentId);
-      if (stuAttempts.length > 0) {
-        const latest = stuAttempts[0]!;
-        completed.push({
-          studentId: stu.studentId,
-          fullName: stu.fullName,
-          email: stu.email,
-          status: latest.status,
-          submittedAt: latest.submittedAt,
-          scorePercent: latest.scorePercent,
-        });
-      } else {
+      if (!latestAttemptByStudentId.has(stu.studentId)) {
         notAttempted.push({
           studentId: stu.studentId,
           fullName: stu.fullName,
@@ -439,7 +458,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
     }
 
     return { completed, notAttempted };
-  }, [activeExam, data.enrollments, data.examAttemptsSummary]);
+  }, [activeExam, data.assignedStudents, data.enrollments, data.examAttemptsSummary]);
 
   const reviewRequiredAttempts = useMemo(() => {
     const attempts = data.examAttemptsSummary.filter(
@@ -962,7 +981,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
         points: 5,
         explanation: "",
         options: [
-          { optionText: "Option A", isCorrect: true },
+          { optionText: "Option A", isCorrect: false },
           { optionText: "Option B", isCorrect: false },
           { optionText: "Option C", isCorrect: false },
           { optionText: "Option D", isCorrect: false },
@@ -1125,12 +1144,11 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
       errors.maxAttempts = "Max attempts must be between 1 and 10.";
     }
 
-    const untilIso = dateTimeLocalToIso(examAvailableUntil);
+    const untilIso = examAvailableUntil ? dateTimeLocalToIso(examAvailableUntil) : null;
 
-    // التحقق من التاريخ (إجباري في كل الحالات)
-    if (!untilIso) {
-      errors.deadline = "Deadline is required.";
-    } else {
+    if (examAvailableUntil && !untilIso) {
+      errors.deadline = "Enter a valid deadline.";
+    } else if (untilIso) {
       const untilMs = new Date(untilIso).getTime();
       const startMs = examEffectiveStartIso
         ? new Date(examEffectiveStartIso).getTime()
@@ -1198,7 +1216,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
       ]);
     } else if (type === "single_choice" || type === "multiple_choice") {
       setQuestionOptions([
-        { optionText: "Option A", isCorrect: true },
+        { optionText: "Option A", isCorrect: false },
         { optionText: "Option B", isCorrect: false },
         { optionText: "Option C", isCorrect: false },
         { optionText: "Option D", isCorrect: false },

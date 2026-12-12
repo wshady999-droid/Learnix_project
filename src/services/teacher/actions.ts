@@ -55,29 +55,39 @@ async function notifyEnrolledCourseStudents(params: {
   actionUrl: string;
   isAnnouncement?: boolean;
 }) {
-  try {
-    const supabase = await createSupabaseServerClient();
-    const { data: enrollments } = await supabase
-      .from("course_enrollments")
-      .select("student_id")
-      .eq("course_id", params.courseId)
-      .neq("status", "dropped");
+  const supabase = await createSupabaseServerClient();
+  const { data: enrollments, error: enrollmentsError } = await supabase
+    .from("course_enrollments")
+    .select("student_id")
+    .eq("course_id", params.courseId)
+    .neq("status", "dropped");
 
-    const studentIds = Array.from(new Set((enrollments ?? []).map((e) => e.student_id)));
-    if (studentIds.length === 0) return;
-
-    await supabase.rpc("dispatch_event_notification", {
-      p_title: params.title,
-      p_body: params.body,
-      p_type: params.type,
-      p_recipient_ids: studentIds,
-      p_target_scope: "class",
-      p_course_id: params.courseId,
-      p_action_url: params.actionUrl,
-      p_is_announcement: Boolean(params.isAnnouncement),
+  if (enrollmentsError) {
+    console.error("[teacher] failed to load course students for notification", {
+      courseId: params.courseId,
+      error: enrollmentsError,
     });
-  } catch {
-    // Non-blocking notification dispatch
+    return;
+  }
+
+  const studentIds = Array.from(new Set((enrollments ?? []).map((e) => e.student_id)));
+  if (studentIds.length === 0) return;
+
+  const { error } = await supabase.rpc("dispatch_event_notification", {
+    p_title: params.title,
+    p_body: params.body,
+    p_type: params.type,
+    p_recipient_ids: studentIds,
+    p_target_scope: "class",
+    p_course_id: params.courseId,
+    p_action_url: params.actionUrl,
+    p_is_announcement: Boolean(params.isAnnouncement),
+  });
+  if (error) {
+    console.error("[teacher] failed to dispatch course notification", {
+      courseId: params.courseId,
+      error,
+    });
   }
 }
 
@@ -163,6 +173,14 @@ export async function teacherSaveCourseAction(
       return { ok: false, error: "You are not authorized to edit this course." };
     }
 
+    const { data: previousCourse, error: previousCourseError } = await supabase
+      .from("courses")
+      .select("status")
+      .eq("id", parsed.data.id)
+      .maybeSingle();
+    if (previousCourseError) return { ok: false, error: previousCourseError.message };
+    if (!previousCourse) return { ok: false, error: "Course not found." };
+
     const { data, error } = await supabase
       .from("courses")
       .update({
@@ -183,7 +201,7 @@ export async function teacherSaveCourseAction(
         published_at: parsed.data.status === "published" ? new Date().toISOString() : undefined,
       })
       .eq("id", parsed.data.id)
-      .select("id, code")
+      .select("id, code, title")
       .single();
 
     if (error || !data) {
@@ -197,6 +215,16 @@ export async function teacherSaveCourseAction(
       entityId: data.id,
       newValues: { title: parsed.data.title, status: parsed.data.status },
     });
+
+    if (parsed.data.status === "published" && previousCourse.status !== "published") {
+      await notifyEnrolledCourseStudents({
+        courseId: data.id,
+        title: `Course Published: ${data.title}`,
+        body: `"${data.title}" is now published and updated for your learning.`,
+        type: "course",
+        actionUrl: `/student/my-learning?courseId=${data.id}`,
+      });
+    }
 
     revalidatePath("/teacher");
     revalidatePath("/teacher/courses");
@@ -243,6 +271,16 @@ export async function teacherSaveCourseAction(
     newValues: { title: parsed.data.title, code: data.code, status: parsed.data.status },
   });
 
+  if (parsed.data.status === "published") {
+    await notifyEnrolledCourseStudents({
+      courseId: data.id,
+      title: `Course Published: ${parsed.data.title}`,
+      body: `"${parsed.data.title}" is now published and available for your learning.`,
+      type: "course",
+      actionUrl: `/student/my-learning?courseId=${data.id}`,
+    });
+  }
+
   revalidatePath("/teacher");
   revalidatePath("/teacher/courses");
   revalidatePath("/student");
@@ -267,6 +305,14 @@ export async function teacherToggleCourseStatusAction(params: {
   }
 
   const supabase = await createSupabaseServerClient();
+  const { data: previousCourse, error: previousCourseError } = await supabase
+    .from("courses")
+    .select("status")
+    .eq("id", params.courseId)
+    .maybeSingle();
+  if (previousCourseError) return { ok: false, error: previousCourseError.message };
+  if (!previousCourse) return { ok: false, error: "Course not found." };
+
   const { data, error } = await supabase
     .from("courses")
     .update({
@@ -281,7 +327,7 @@ export async function teacherToggleCourseStatusAction(params: {
     return { ok: false, error: error?.message ?? "Failed to update course status." };
   }
 
-  if (params.status === "published") {
+  if (params.status === "published" && previousCourse.status !== "published") {
     await notifyEnrolledCourseStudents({
       courseId: params.courseId,
       title: `Course Published: ${data.title}`,
@@ -315,9 +361,18 @@ export async function teacherSaveChapterAction(
 
   const parsed = saveChapterSchema.safeParse(input);
   if (!parsed.success) {
+    const field = parsed.error.issues[0]?.path[0];
+    const error =
+      field === "title"
+        ? "Enter a section title between 2 and 160 characters."
+        : field === "positionOrder"
+          ? "Section order must be a whole number between 1 and 500."
+          : field === "courseId"
+            ? "Select a valid course before saving this section."
+            : "Please check the section details and try again.";
     return {
       ok: false,
-      error: parsed.error.issues[0]?.message ?? "Invalid section parameters.",
+      error,
     };
   }
 
@@ -504,12 +559,13 @@ export async function teacherSaveLessonAction(
     video_storage_path: string | null;
     attachment_storage_path: string | null;
     scheduled_publish_at: string | null;
+    is_published: boolean;
   } | null = null;
 
   if (parsed.data.id) {
     const { data: existingLesson } = await supabase
       .from("lessons")
-      .select("video_storage_path, attachment_storage_path, scheduled_publish_at")
+      .select("video_storage_path, attachment_storage_path, scheduled_publish_at, is_published")
       .eq("id", parsed.data.id)
       .eq("course_id", parsed.data.courseId)
       .maybeSingle();
@@ -525,6 +581,38 @@ export async function teacherSaveLessonAction(
     if (!dtCheck.ok) return dtCheck;
   }
 
+  const videoStoragePath = parsed.data.videoStoragePath ?? prevLesson?.video_storage_path ?? null;
+  const attachmentStoragePath =
+    parsed.data.attachmentStoragePath ?? prevLesson?.attachment_storage_path ?? null;
+  const requiredLessonFile =
+    parsed.data.contentType === "video"
+      ? videoStoragePath
+      : parsed.data.contentType === "pdf" || parsed.data.contentType === "presentation"
+        ? attachmentStoragePath
+        : null;
+  const requiredExtensions =
+    parsed.data.contentType === "video"
+      ? /\.(mp4|webm)$/i
+      : parsed.data.contentType === "pdf"
+        ? /\.pdf$/i
+        : /\.(ppt|pptx)$/i;
+
+  if (
+    parsed.data.contentType !== "article" &&
+    parsed.data.contentType !== "quiz" &&
+    (!requiredLessonFile || !requiredExtensions.test(requiredLessonFile))
+  ) {
+    return {
+      ok: false,
+      error:
+        parsed.data.contentType === "video"
+          ? "Upload an MP4 or WebM video before saving this lesson."
+          : parsed.data.contentType === "pdf"
+            ? "Upload a PDF before saving this lesson."
+            : "Upload a PPT or PPTX presentation before saving this lesson.",
+    };
+  }
+
   const payload = {
     course_id: parsed.data.courseId,
     chapter_id: parsed.data.chapterId,
@@ -534,8 +622,8 @@ export async function teacherSaveLessonAction(
     content_markdown: parsed.data.bodyMarkdown || null,
     duration_seconds: parsed.data.durationMinutes * 60,
     position: parsed.data.positionOrder,
-    video_storage_path: parsed.data.videoStoragePath || null,
-    attachment_storage_path: parsed.data.attachmentStoragePath || null,
+    video_storage_path: videoStoragePath,
+    attachment_storage_path: attachmentStoragePath,
     external_resource_url: null,
     scheduled_publish_at: parsed.data.scheduledPublishAt || null,
     is_preview: parsed.data.isPreview,
@@ -604,6 +692,15 @@ export async function teacherSaveLessonAction(
 
     if (error || !data) {
       return { ok: false, error: error?.message ?? "Failed to update lesson." };
+    }
+    if (!prevLesson?.is_published && parsed.data.isPublished) {
+      await notifyEnrolledCourseStudents({
+        courseId: parsed.data.courseId,
+        title: `Lesson Published: ${parsed.data.title}`,
+        body: `"${parsed.data.title}" is now available in your course.`,
+        type: "course",
+        actionUrl: `/student/courses/${parsed.data.courseId}/lessons/${data.id}`,
+      });
     }
     revalidatePath("/teacher/courses");
     revalidatePath("/student/my-learning");
@@ -693,6 +790,15 @@ export async function teacherToggleLessonPublishedAction(params: {
   if (!allowed) return { ok: false, error: "You do not own this course." };
 
   const supabase = await createSupabaseServerClient();
+  const { data: previousLesson, error: previousLessonError } = await supabase
+    .from("lessons")
+    .select("is_published")
+    .eq("id", params.lessonId)
+    .eq("course_id", params.courseId)
+    .maybeSingle();
+  if (previousLessonError) return { ok: false, error: previousLessonError.message };
+  if (!previousLesson) return { ok: false, error: "Lesson not found." };
+
   const { data, error } = await supabase
     .from("lessons")
     .update({ is_published: params.isPublished })
@@ -705,7 +811,7 @@ export async function teacherToggleLessonPublishedAction(params: {
     return { ok: false, error: error?.message ?? "Failed to update lesson visibility." };
   }
 
-  if (params.isPublished) {
+  if (params.isPublished && !previousLesson.is_published) {
     await notifyEnrolledCourseStudents({
       courseId: params.courseId,
       title: `Lesson Published: ${data.title}`,
@@ -986,16 +1092,7 @@ export async function teacherSaveExamAction(
   // The availability start is the exam's creation time (available_from is only
   // preserved for legacy exams). Teachers only choose a deadline (available_until).
   const isCreating = !parsed.data.id;
-  const willBePublished = parsed.data.status === "published";
   const hasUntil = Boolean(parsed.data.availableUntil);
-
-  // A deadline is required before publishing (drafts may omit it).
-  if (willBePublished && !hasUntil) {
-    return {
-      ok: false,
-      error: "A deadline (available until) is required before publishing an examination.",
-    };
-  }
 
   // Effective start: preserved legacy available_from, else created_at (creation).
   const effectiveStartIso = isCreating

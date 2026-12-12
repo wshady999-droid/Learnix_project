@@ -42,6 +42,10 @@ interface StudentLessonViewerClientProps {
   data: StudentLessonViewerData;
 }
 
+function getChapterTitle(title: string): string {
+  return title.replace(/^section\s+\d+\s*:\s*/i, "");
+}
+
 function readClockMs(): number {
   return Date.now();
 }
@@ -210,7 +214,8 @@ export function StudentLessonViewerClient({ data }: StudentLessonViewerClientPro
             </Badge>
             {data.chapter && (
               <Badge variant="outline">
-                {t.lessonViewer.chapterLabel} #{data.chapter.position}: {data.chapter.title}
+                {t.lessonViewer.chapterLabel} #{data.chapter.position}:{" "}
+                {getChapterTitle(data.chapter.title)}
               </Badge>
             )}
           </div>
@@ -380,7 +385,7 @@ export function StudentLessonViewerClient({ data }: StudentLessonViewerClientPro
 
             {data.nextLessonId && (
               <Button asChild variant="gold" size="sm">
-                <Link href={`/student/courses/${data.nextLessonId}`}>
+                <Link href={`/student/lessons/${data.nextLessonId}`}>
                   <span>{t.lessonViewer.nextLesson}</span>
                   <ArrowRight className="size-3.5" />
                 </Link>
