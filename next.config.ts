@@ -22,7 +22,6 @@ const nextConfig: NextConfig = {
   },
 
   experimental: {
-    turbopackPluginRuntimeStrategy: "forceWorkerThreads",
     optimizePackageImports: ["lucide-react", "recharts", "radix-ui", "framer-motion"],
   },
 

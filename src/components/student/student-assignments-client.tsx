@@ -102,7 +102,7 @@ export function StudentAssignmentsClient({ data }: StudentAssignmentsClientProps
         }
       : null,
   );
-  const [uploading, setUploading] = useState(false);
+  const uploading = false;
 
   function selectAssignment(asg: StudentAssignmentItem) {
     setSelectedId(asg.id);

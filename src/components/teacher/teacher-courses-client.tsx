@@ -146,7 +146,6 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
   // Course modal state
   const [courseDialogOpen, setCourseDialogOpen] = useState(false);
   const [editingCourseId, setEditingCourseId] = useState<string | undefined>(undefined);
-  const [editingCourseCode, setEditingCourseCode] = useState("");
   const [courseTitle, setCourseTitle] = useState("");
   const [courseCategoryId, setCourseCategoryId] = useState<string>(categoryOptions[0]?.id ?? "");
   const [courseCategoryName, setCourseCategoryName] = useState<string>(
@@ -265,7 +264,6 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
 
   function openNewCourseModal() {
     setEditingCourseId(undefined);
-    setEditingCourseCode("");
     setCourseTitle("");
     setCourseCategoryId(categoryOptions[0]?.id ?? "");
     setCourseCategoryName(categoryOptions[0]?.name ?? COURSE_CATEGORIES[0]);
@@ -287,7 +285,6 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
 
   function openEditCourseModal(course: DbTableRow<"courses">) {
     setEditingCourseId(course.id);
-    setEditingCourseCode(course.code);
     setCourseTitle(course.title);
     const matchingCat =
       categoryOptions.find(

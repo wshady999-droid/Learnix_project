@@ -362,7 +362,6 @@ export function AdminOverviewClient({ data }: { data: AdminOverviewData }) {
   // Use server locale for SSR, client locale after mount
   // This ensures identical JSX structure on server and client
   // Only text content differs (patched by React during hydration)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   const t = useMemo(() => getAdminDictionary(mounted ? locale : "en"), [mounted, locale]);
 
   const formatNumber = (value: number) => value.toLocaleString(mounted ? locale : "en");

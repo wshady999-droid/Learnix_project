@@ -23,24 +23,60 @@ type TextContent = {
 
 const TEXTS: Record<string, TextContent> = {
   ar: {
-    login: { welcome: "مرحباً", welcomeHighlight: "بعودتك!", sub: "استمر في التعلم واكتشف المزيد من المعرفة." },
-    signup: { welcome: "انضم", welcomeHighlight: "إلينا اليوم!", sub: "أنشئ حسابك وابدأ رحلة التعلم." },
+    login: {
+      welcome: "مرحباً",
+      welcomeHighlight: "بعودتك!",
+      sub: "استمر في التعلم واكتشف المزيد من المعرفة.",
+    },
+    signup: {
+      welcome: "انضم",
+      welcomeHighlight: "إلينا اليوم!",
+      sub: "أنشئ حسابك وابدأ رحلة التعلم.",
+    },
   },
   en: {
-    login: { welcome: "Welcome", welcomeHighlight: "Back!", sub: "Keep learning and explore more knowledge." },
-    signup: { welcome: "Join", welcomeHighlight: "Learnix Today!", sub: "Create your account and start exploring." },
+    login: {
+      welcome: "Welcome",
+      welcomeHighlight: "Back!",
+      sub: "Keep learning and explore more knowledge.",
+    },
+    signup: {
+      welcome: "Join",
+      welcomeHighlight: "Learnix Today!",
+      sub: "Create your account and start exploring.",
+    },
   },
   de: {
-    login: { welcome: "Willkommen", welcomeHighlight: "zurück!", sub: "Lerne weiter und entdecke mehr Wissen." },
-    signup: { welcome: "Tritt", welcomeHighlight: "Learnix bei!", sub: "Erstelle dein Konto und starte deine Reise." },
+    login: {
+      welcome: "Willkommen",
+      welcomeHighlight: "zurück!",
+      sub: "Lerne weiter und entdecke mehr Wissen.",
+    },
+    signup: {
+      welcome: "Tritt",
+      welcomeHighlight: "Learnix bei!",
+      sub: "Erstelle dein Konto und starte deine Reise.",
+    },
   },
   fr: {
-    login: { welcome: "Bon", welcomeHighlight: "retour !", sub: "Continuez à apprendre et à explorer." },
-    signup: { welcome: "Rejoignez", welcomeHighlight: "Learnix !", sub: "Créez votre compte et commencez." },
+    login: {
+      welcome: "Bon",
+      welcomeHighlight: "retour !",
+      sub: "Continuez à apprendre et à explorer.",
+    },
+    signup: {
+      welcome: "Rejoignez",
+      welcomeHighlight: "Learnix !",
+      sub: "Créez votre compte et commencez.",
+    },
   },
   it: {
     login: { welcome: "Bentornato", welcomeHighlight: "", sub: "Continua a imparare ed esplora." },
-    signup: { welcome: "Unisciti a", welcomeHighlight: "Learnix!", sub: "Crea il tuo account e inizia." },
+    signup: {
+      welcome: "Unisciti a",
+      welcomeHighlight: "Learnix!",
+      sub: "Crea il tuo account e inizia.",
+    },
   },
 };
 
@@ -61,7 +97,6 @@ export function AuthPageLayout({ children, maxWidthClass }: AuthPageLayoutProps)
   return (
     // رجعنا min-h-dvh عشان الصفحة كلها تنزل
     <div className="relative flex min-h-dvh flex-col bg-[#F8F8F7] text-foreground dark:bg-[#000000]">
-      
       {/* الخلفية الثابتة */}
       <div className="fixed inset-0 z-0 h-full w-full overflow-hidden">
         <div className="absolute inset-0 h-full w-full">
@@ -120,7 +155,6 @@ export function AuthPageLayout({ children, maxWidthClass }: AuthPageLayoutProps)
         className="relative z-10 mx-auto flex w-full max-w-[95rem] flex-1 items-center px-4 pt-16 pb-4 sm:px-6 lg:px-12"
       >
         <div className="flex min-h-[calc(100dvh-5rem)] w-full flex-col items-center justify-between gap-8 md:flex-row">
-          
           {/* قسم الكلام (هيتحرك مع السكرول) */}
           <div
             dir={dir}

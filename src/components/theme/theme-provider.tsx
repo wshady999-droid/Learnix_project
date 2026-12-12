@@ -1,8 +1,16 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useSyncExternalStore,
+} from "react";
 
 import { useMediaQuery } from "@/hooks/use-media-query";
+import { createPreferenceStore } from "@/lib/preference-store";
 import {
   DEFAULT_THEME,
   isTheme,
@@ -10,6 +18,12 @@ import {
   type ResolvedTheme,
   type Theme,
 } from "@/lib/preferences";
+
+const themeStore = createPreferenceStore<Theme>({
+  key: THEME_STORAGE_KEY,
+  fallback: DEFAULT_THEME,
+  validate: isTheme,
+});
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 const TRANSITION_MS = 260;
@@ -35,37 +49,28 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const prefersDark = useMediaQuery(DARK_QUERY);
-  const [theme, setThemeState] = useState<Theme>(() => {
-    if (typeof window === "undefined") return DEFAULT_THEME;
-    try {
-      const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
-      return isTheme(stored) ? stored : DEFAULT_THEME;
-    } catch {
-      return DEFAULT_THEME;
-    }
-  });
+  const theme = useSyncExternalStore(
+    themeStore.subscribe,
+    themeStore.getSnapshot,
+    themeStore.getServerSnapshot,
+  );
   const resolvedTheme = useMemo<ResolvedTheme>(
     () => resolveTheme(theme, prefersDark),
     [theme, prefersDark],
   );
 
   useEffect(() => {
-    applyTheme(resolvedTheme);
-  }, [resolvedTheme]);
+    applyTheme(resolveTheme(themeStore.getSnapshot(), prefersDark));
+  }, [prefersDark, resolvedTheme]);
 
   const setTheme = useCallback((next: Theme) => {
     const root = document.documentElement;
     root.classList.add("theme-transition");
 
-    try {
-      window.localStorage.setItem(THEME_STORAGE_KEY, next);
-    } catch {
-      // Ignore storage write errors in restricted contexts
-    }
+    themeStore.set(next);
 
     const systemDark = typeof window !== "undefined" && window.matchMedia(DARK_QUERY).matches;
     const newResolved = resolveTheme(next, systemDark);
-    setThemeState(next);
     applyTheme(newResolved);
 
     window.setTimeout(() => root.classList.remove("theme-transition"), TRANSITION_MS);

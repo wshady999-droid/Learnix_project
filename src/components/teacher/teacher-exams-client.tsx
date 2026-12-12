@@ -87,7 +87,6 @@ import {
   teacherDeleteQuestionAction,
   teacherImportBankQuestionToExamAction,
   teacherReviewPausedExamAttemptAction,
-  teacherReviewPhoneDetectionAction,
   teacherSaveExamAction,
   teacherSaveGeneratedQuizAction,
   teacherSaveQuestionAction,
@@ -1127,7 +1126,6 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
     }
 
     const untilIso = dateTimeLocalToIso(examAvailableUntil);
-    const willPublish = examStatus === "published";
 
     // التحقق من التاريخ (إجباري في كل الحالات)
     if (!untilIso) {

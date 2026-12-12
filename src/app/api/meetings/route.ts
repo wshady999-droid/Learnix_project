@@ -70,10 +70,47 @@ export async function GET(request: Request) {
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
+  const { data: profile } = await supabase
+    .from("profiles" as any)
+    .select("role")
+    .eq("id", user.id)
+    .single();
+
+  const role = (profile as any)?.role;
   const url = new URL(request.url);
   const courseId = url.searchParams.get("courseId");
+
   let query = supabase.from("meetings" as any).select("*");
-  if (courseId) query = query.eq("course_id", courseId);
+
+  if (role === "admin") {
+    if (courseId) query = query.eq("course_id", courseId);
+  } else if (role === "teacher") {
+    query = query.eq("teacher_id", user.id);
+    if (courseId) query = query.eq("course_id", courseId);
+  } else {
+    if (!courseId) {
+      const { data: enrollments } = await supabase
+        .from("course_enrollments")
+        .select("course_id")
+        .eq("student_id", user.id);
+      const courseIds = (enrollments ?? [])
+        .map((enrollment) => enrollment.course_id)
+        .filter((id): id is string => typeof id === "string");
+      if (courseIds.length === 0) {
+        return NextResponse.json({ meetings: [] });
+      }
+      query = query.in("course_id", courseIds);
+    } else {
+      const { data: enrollment } = await supabase
+        .from("course_enrollments")
+        .select("id")
+        .eq("course_id", courseId)
+        .eq("student_id", user.id)
+        .maybeSingle();
+      if (!enrollment) return NextResponse.json({ meetings: [] });
+      query = query.eq("course_id", courseId);
+    }
+  }
 
   const { data, error } = await query;
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });

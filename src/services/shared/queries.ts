@@ -123,8 +123,6 @@ export async function getSmartCalendarData(): Promise<
   const userId = auth.data.userId;
   const role = auth.data.role;
 
-  const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-
   let courseIds: string[] = [];
   if (role === "admin") {
     const { data } = await supabase.from("courses").select("id").is("deleted_at", null);

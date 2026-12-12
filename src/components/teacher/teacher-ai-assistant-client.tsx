@@ -357,7 +357,7 @@ export function TeacherAiAssistantClient({
   history,
 }: TeacherAiAssistantClientProps) {
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+  const [, startTransition] = useTransition();
 
   const [selectedCourseId, setSelectedCourseId] = useState<string>(
     coursesData.courses[0]?.id ?? "",
@@ -949,7 +949,7 @@ export function TeacherAiAssistantClient({
 
       try {
         json = responseText ? JSON.parse(responseText) : null;
-      } catch (e) {
+      } catch {
         console.error("Failed to parse JSON response:", responseText);
       }
 
@@ -992,11 +992,7 @@ export function TeacherAiAssistantClient({
     }
   }
 
-  function handleApproveAndImportQuestion(
-    draft: GeneratedDraftQuestion,
-    index: number,
-    turnId: string,
-  ) {
+  function handleApproveAndImportQuestion(draft: GeneratedDraftQuestion, index: number) {
     const resolvedExamId =
       courseExams.find((exam) => exam.id === targetExamId)?.id ?? courseExams[0]?.id;
     if (!resolvedExamId) {
@@ -1179,7 +1175,7 @@ export function TeacherAiAssistantClient({
               </p>
 
               <div className="mt-5 grid w-full max-w-3xl gap-3 sm:mt-8 sm:grid-cols-2">
-                {ANALYTICAL_QUICK_PROMPTS.map((card, index) => {
+                {ANALYTICAL_QUICK_PROMPTS.map((card) => {
                   const Icon = card.icon;
                   return (
                     <button
@@ -1337,7 +1333,7 @@ export function TeacherAiAssistantClient({
                                               variant="gold"
                                               size="sm"
                                               onClick={() =>
-                                                handleApproveAndImportQuestion(dq, idx, turn.id)
+                                                handleApproveAndImportQuestion(dq, idx)
                                               }
                                             >
                                               <Plus className="size-3" />

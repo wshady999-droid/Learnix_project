@@ -400,38 +400,38 @@ export function SignupForm() {
               >
                 {authT.signup.countryCodeLabel}
               </Label>
-              
-                <Select
-                  value={countryIso2}
-                  onValueChange={(nextCountry) => {
-                    setCountryIso2(nextCountry);
-                    if (phone.trim()) {
-                      setPhone(formatNationalPhoneInput(phone, nextCountry));
-                    }
-                    if (errorMessage) setErrorMessage(null);
-                  }}
+
+              <Select
+                value={countryIso2}
+                onValueChange={(nextCountry) => {
+                  setCountryIso2(nextCountry);
+                  if (phone.trim()) {
+                    setPhone(formatNationalPhoneInput(phone, nextCountry));
+                  }
+                  if (errorMessage) setErrorMessage(null);
+                }}
+              >
+                <SelectTrigger
+                  id="signup-country"
+                  className="h-[34px] w-full min-w-0 rounded-lg border-slate-300 bg-slate-50 px-2 py-1.5 text-xs transition-all focus:ring-2 focus:ring-emerald-500 focus:outline-none dark:border-slate-600/50 dark:bg-[#0f172a]/60 dark:text-white"
                 >
-                  <SelectTrigger 
-                    id="signup-country"
-                    className="w-full min-w-0 h-[34px] rounded-lg border-slate-300 bg-slate-50 px-2 py-1.5 text-xs transition-all focus:ring-2 focus:ring-emerald-500 focus:outline-none dark:border-slate-600/50 dark:bg-[#0f172a]/60 dark:text-white"
-                  >
-                    <SelectValue placeholder="Select Country">
-                      {(() => {
-                        const selected = COUNTRY_CALLING_CODES.find((c) => c.iso2 === countryIso2);
-                        return selected ? `${selected.iso2} (${selected.dialCode})` : undefined;
-                      })()}
-                    </SelectValue>
-                  </SelectTrigger>
-                  
-                  {/* التعديل هنا: شلنا position="popper" وضبطنا الخلفية والحدود */}
-                  <SelectContent className="max-h-60 min-w-[200px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-lg">
-                    {COUNTRY_CALLING_CODES.map((c) => (
-                      <SelectItem key={c.iso2} value={c.iso2} className="text-xs cursor-pointer">
-                        {c.iso2} ({c.dialCode}) — {c.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  <SelectValue placeholder="Select Country">
+                    {(() => {
+                      const selected = COUNTRY_CALLING_CODES.find((c) => c.iso2 === countryIso2);
+                      return selected ? `${selected.iso2} (${selected.dialCode})` : undefined;
+                    })()}
+                  </SelectValue>
+                </SelectTrigger>
+
+                {/* التعديل هنا: شلنا position="popper" وضبطنا الخلفية والحدود */}
+                <SelectContent className="max-h-60 min-w-[200px] border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900">
+                  {COUNTRY_CALLING_CODES.map((c) => (
+                    <SelectItem key={c.iso2} value={c.iso2} className="cursor-pointer text-xs">
+                      {c.iso2} ({c.dialCode}) — {c.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="grid min-w-0 gap-1">

@@ -47,9 +47,9 @@ export function StudentExamsClient({ data }: StudentExamsClientProps) {
   const [activeTab, setActiveTab] = useState<"available" | "history">("available");
 
   // ✅ تحصين البيانات ضد أي قيم غير معرّفة (Undefined)
-  const safeExams = data?.exams || [];
-  const safeAttempts = data?.attempts || [];
-  const safeEnrolledCourses = data?.enrolledCourses || [];
+  const safeExams = useMemo(() => data?.exams || [], [data?.exams]);
+  const safeAttempts = useMemo(() => data?.attempts || [], [data?.attempts]);
+  const safeEnrolledCourses = useMemo(() => data?.enrolledCourses || [], [data?.enrolledCourses]);
 
   const courseExamGroups = useMemo(() => {
     const enrolledList =

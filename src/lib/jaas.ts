@@ -27,7 +27,7 @@ export function signJaasJwt(params: {
   const { appId, apiKeyId, privateKeyPath } = getJaasConfig();
   if (!appId || !apiKeyId || !privateKeyPath) throw new Error("Missing JaaS configuration");
 
-  const privateKey = fs.readFileSync(privateKeyPath, "utf8");
+  const privateKey = fs.readFileSync(/* turbopackIgnore: true */ privateKeyPath, "utf8");
   const now = Math.floor(Date.now() / 1000);
   const exp = now + (params.expSeconds ?? 60 * 60);
 

@@ -1000,24 +1000,6 @@ function extractStructuredPlainText(fileName: string, buffer: Buffer): Extracted
 }
 
 /**
- * Performs Vision OCR on rendered scanned PDF page screenshots via Groq Vision
- * (through Edge Function `ocr_images` or server-only `GROQ_API_KEY`).
- * Note: This requires a PDF parser with screenshot capability.
- * pdf-parse-fork does not support getScreenshot, so this is a no-op.
- * For OCR support, a separate pdf.js-based renderer would be needed.
- */
-async function performScannedPdfVisionOcr(
-  _parser: unknown,
-  _totalPages: number,
-): Promise<Array<{ pageNumber: number; text: string }>> {
-  console.warn(
-    "OCR requested but pdf-parse-fork does not support getScreenshot. " +
-      "Skipping OCR. Consider using a text-based PDF or implementing a separate OCR pipeline.",
-  );
-  return [];
-}
-
-/**
  * Extracts per-page text from a PDF using pdf-parse-fork (pdf.js),
  * with a custom pagerender to collect per-page text.
  */
