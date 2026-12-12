@@ -2488,110 +2488,14 @@ export async function teacherReviewPausedExamAttemptAction(
   }
 
   const supabase = await createSupabaseServerClient();
-  const { data: attempt } = await supabase
-    .from("exam_attempts")
-    .select("*")
-    .eq("id", parsed.data.attemptId)
-    .maybeSingle();
-
-  if (!attempt) {
-    return { ok: false, error: "Exam attempt not found." };
-  }
-
-  const { data: exam } = await supabase
-    .from("exams")
-    .select("id, title, course_id, duration_minutes")
-    .eq("id", attempt.exam_id)
-    .maybeSingle();
-
-  if (!exam) {
-    return { ok: false, error: "Exam not found." };
-  }
-
-  const allowed = await verifyTeacherOwnsCourse({
-    courseId: exam.course_id,
-    userId: auth.data.userId,
-    role: auth.data.role,
-  });
-  if (!allowed) {
-    return { ok: false, error: "You do not own this course." };
-  }
-
-  // Prefer server-authoritative RPC (records audit trail, reviews pending violations, and notifies student)
   const rpcDecision = parsed.data.decision === "approved" ? "approve_resume" : "cancel_attempt";
   const rpcRes = await supabase.rpc("teacher_authorize_exam_resume", {
-    p_attempt_id: attempt.id,
+    p_attempt_id: parsed.data.attemptId,
     p_decision: rpcDecision,
     p_notes: parsed.data.reviewNotes || null,
   });
 
-  if (rpcRes.error) {
-    // Fallback when Migration 28 RPC has not been manually executed yet
-    const now = new Date();
-    const nowIso = now.toISOString();
-
-    if (parsed.data.decision === "approved") {
-      const fallbackRemaining = Math.max(
-        60,
-        Math.floor((new Date(attempt.expires_at).getTime() - now.getTime()) / 1000),
-      );
-      const resumeSeconds = Math.max(60, attempt.remaining_seconds ?? fallbackRemaining);
-
-      const { error } = await supabase
-        .from("exam_attempts")
-        .update({
-          // Keep is_paused=true so timer remains frozen until student re-verifies camera via studentConfirmExamResumeAction
-          is_paused: true,
-          remaining_seconds: resumeSeconds,
-          resume_status: "approved",
-          resume_reviewed_by: auth.data.userId,
-          resume_reviewed_at: nowIso,
-          resume_review_notes: parsed.data.reviewNotes || null,
-        })
-        .eq("id", attempt.id);
-
-      if (error) return { ok: false, error: error.message };
-
-      await supabase.rpc("dispatch_event_notification", {
-        p_title: `Exam Resume Authorized: ${exam.title}`,
-        p_body: `Your instructor authorized you to continue "${exam.title}". Re-verify your camera to resume.${
-          parsed.data.reviewNotes ? ` Note: ${parsed.data.reviewNotes}` : ""
-        }`,
-        p_type: "exam",
-        p_recipient_ids: [attempt.student_id],
-        p_target_scope: "individual",
-        p_course_id: exam.course_id,
-        p_action_url: `/student/exams/${exam.id}`,
-      });
-    } else {
-      const { error } = await supabase
-        .from("exam_attempts")
-        .update({
-          is_paused: false,
-          status: "invalidated",
-          submitted_at: nowIso,
-          resume_status: "rejected",
-          resume_reviewed_by: auth.data.userId,
-          resume_reviewed_at: nowIso,
-          resume_review_notes: parsed.data.reviewNotes || null,
-        })
-        .eq("id", attempt.id);
-
-      if (error) return { ok: false, error: error.message };
-
-      await supabase.rpc("dispatch_event_notification", {
-        p_title: `Exam Attempt Closed: ${exam.title}`,
-        p_body: `Your paused attempt on "${exam.title}" was closed by your instructor.${
-          parsed.data.reviewNotes ? ` Reason: ${parsed.data.reviewNotes}` : ""
-        }`,
-        p_type: "security",
-        p_recipient_ids: [attempt.student_id],
-        p_target_scope: "individual",
-        p_course_id: exam.course_id,
-        p_action_url: `/student/exams`,
-      });
-    }
-  }
+  if (rpcRes.error) return { ok: false, error: rpcRes.error.message };
 
   await logTeacherAudit({
     actorId: auth.data.userId,
@@ -2600,10 +2504,8 @@ export async function teacherReviewPausedExamAttemptAction(
         ? "teacher.exam_attempt.resume_approved"
         : "teacher.exam_attempt.resume_rejected",
     entityType: "exam_attempts",
-    entityId: attempt.id,
+    entityId: parsed.data.attemptId,
     newValues: {
-      examId: exam.id,
-      studentId: attempt.student_id,
       decision: parsed.data.decision,
       reviewNotes: parsed.data.reviewNotes ?? null,
     },
@@ -2613,7 +2515,8 @@ export async function teacherReviewPausedExamAttemptAction(
   revalidatePath("/teacher/exams");
   revalidatePath("/teacher/assignments");
   revalidatePath("/student/exams");
-  revalidatePath(`/student/exams/${exam.id}`);
+  revalidatePath("/student/exams/[examId]", "page");
+  revalidatePath("/student/performance");
   revalidatePath("/student/ai-assistant");
   return { ok: true, data: { decision: parsed.data.decision } };
 }
@@ -2644,128 +2547,26 @@ export async function teacherCancelExamAttemptAction(
   }
 
   const supabase = await createSupabaseServerClient();
-  const nowIso = new Date().toISOString();
-
-  const { data: attempt } = await supabase
-    .from("exam_attempts")
-    .select("*, exams(id, title, course_id, total_points, passing_score)")
-    .eq("id", parsed.data.attemptId)
-    .maybeSingle();
-
-  if (!attempt) {
-    return { ok: false, error: "Exam attempt not found." };
-  }
-
-  const exam = attempt.exams as {
-    id: string;
-    title: string;
-    course_id: string;
-    total_points: number;
-    passing_score: number;
-  } | null;
-  if (!exam) {
-    return { ok: false, error: "Exam not found." };
-  }
-
-  const allowed = await verifyTeacherOwnsCourse({
-    courseId: exam.course_id,
-    userId: auth.data.userId,
-    role: auth.data.role,
+  const { error } = await supabase.rpc("teacher_authorize_exam_resume", {
+    p_attempt_id: parsed.data.attemptId,
+    p_decision: "cancel_attempt",
+    p_notes: parsed.data.cancellationReason,
   });
-  if (!allowed) {
-    return { ok: false, error: "You do not own this course." };
-  }
+  if (error) return { ok: false, error: error.message };
 
-  // Idempotency: if a published result already exists, cancellation is final.
-  const { data: existingResult } = await supabase
-    .from("results")
-    .select("id, score_percent, is_published")
-    .eq("attempt_id", attempt.id)
-    .maybeSingle();
-
-  if (existingResult && existingResult.is_published) {
-    return {
-      ok: true,
-      data: { cancelled: true, scorePercent: Number(existingResult.score_percent ?? 0) },
-    };
-  }
-
-  // Close the attempt: mark invalidated (terminal), unpaused, record reviewer
-  // and reason in existing review columns (no new schema columns required).
-  const { error: updateErr } = await supabase
-    .from("exam_attempts")
-    .update({
-      is_paused: false,
-      status: "invalidated",
-      submitted_at: nowIso,
-      resume_status: "rejected",
-      resume_reviewed_by: auth.data.userId,
-      resume_reviewed_at: nowIso,
-      resume_review_notes: parsed.data.cancellationReason,
-      paused_reason: "EXAM_CANCELLED_BY_TEACHER",
-    })
-    .eq("id", attempt.id);
-
-  if (updateErr) return { ok: false, error: updateErr.message };
-
-  // Record the cancellation as a violation event for audit trail.
-  await supabase.from("exam_violations").insert({
-    attempt_id: attempt.id,
-    student_id: attempt.student_id,
-    violation_type: "EXAM_CANCELLED",
-    severity: "critical",
-    triggered_pause: false,
-    review_status: "CONFIRMED",
-    reviewed_by: auth.data.userId,
-    reviewed_at: nowIso,
-    review_notes: parsed.data.cancellationReason,
-    details: {
-      recordedAt: nowIso,
-      cancelledBy: auth.data.userId,
-      exam_id: exam.id,
-    } as Json,
+  await logTeacherAudit({
+    actorId: auth.data.userId,
+    action: "teacher.exam_attempt.cancelled_zeroed",
+    entityType: "exam_attempts",
+    entityId: parsed.data.attemptId,
+    newValues: { cancellationReason: parsed.data.cancellationReason },
   });
 
-  // Finalize a zero result (idempotent via ON CONFLICT in the grading RPC).
-  const { error: resultErr } = await supabase.rpc("submit_exam_attempt", {
-    p_attempt_id: attempt.id,
-  });
-
-  if (resultErr) {
-    // If grading RPC fails (e.g. the attempt is invalidated), ensure an unpublished result is
-    // overwritten with the instructor's zero decision instead of inserting a duplicate.
-    const zeroResult = {
-      exam_id: exam.id,
-      course_id: exam.course_id,
-      student_id: attempt.student_id,
-      total_points: exam.total_points ?? 0,
-      earned_points: 0,
-      score_percent: 0,
-      passed: false,
-      is_published: true,
-      feedback: `Exam cancelled by instructor. ${parsed.data.cancellationReason}`,
-    };
-    const { error: resultSaveErr } = existingResult
-      ? await supabase.from("results").update(zeroResult).eq("attempt_id", attempt.id)
-      : await supabase.from("results").insert({ ...zeroResult, attempt_id: attempt.id });
-    if (resultSaveErr) return { ok: false, error: resultSaveErr.message };
-  }
-
-  // Notify the student.
-  await supabase.rpc("dispatch_event_notification", {
-    p_title: `Exam Cancelled: ${exam.title}`,
-    p_body: `Your attempt on "${exam.title}" was cancelled by your instructor and a score of 0 has been assigned.${parsed.data.cancellationReason ? ` Reason: ${parsed.data.cancellationReason}` : ""}`,
-    p_type: "exam",
-    p_recipient_ids: [attempt.student_id],
-    p_target_scope: "individual",
-    p_course_id: exam.course_id,
-    p_action_url: `/student/exams/${exam.id}`,
-  });
-
+  revalidatePath("/teacher");
   revalidatePath("/teacher/assignments");
   revalidatePath("/teacher/exams");
   revalidatePath("/student/exams");
-  revalidatePath(`/student/exams/${exam.id}`);
+  revalidatePath("/student/exams/[examId]", "page");
   revalidatePath("/student/performance");
 
   return { ok: true, data: { cancelled: true, scorePercent: 0 } };

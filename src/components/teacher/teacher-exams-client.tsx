@@ -350,12 +350,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
     "draft",
   );
 
-  const [reviewDialogOpen, setReviewDialogOpen] = useState(false);
-  const [reviewAttemptId, setReviewAttemptId] = useState<string | null>(null);
-  const [reviewStudentName, setReviewStudentName] = useState("");
-  const [reviewExamTitle, setReviewExamTitle] = useState("");
-  const [reviewViolationReason, setReviewViolationReason] = useState("");
-  const [reviewViolationTime, setReviewViolationTime] = useState("");
+  const [handledReviewAttemptId, setHandledReviewAttemptId] = useState<string | null>(null);
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
   const [cancelAttemptId, setCancelAttemptId] = useState<string | null>(null);
   const [cancelReason, setCancelReason] = useState("");
@@ -465,50 +460,43 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
       (a) =>
         a.isPaused &&
         a.resumeStatus !== "approved" &&
-        a.resumeStatus !== "rejected",
+        a.resumeStatus !== "rejected" &&
+        a.attemptId !== handledReviewAttemptId,
     );
+    const notificationAttemptExists = data.examAttemptsSummary.some(
+      (attempt) => attempt.attemptId === notificationAttemptId,
+    );
+    if (
+      notificationAttemptId &&
+      !notificationAttemptExists &&
+      notificationAttemptId !== handledReviewAttemptId
+    ) {
+      attempts.unshift({
+        attemptId: notificationAttemptId,
+        examId: notificationExamId ?? activeExamId,
+        studentId: "",
+        status: "in_progress",
+        isPaused: true,
+        pausedReason: "Proctoring event",
+        pausedAt: null,
+        resumeStatus: "pending",
+        violationsCount: 1,
+        submittedAt: null,
+        scorePercent: null,
+      });
+    }
     if (!notificationAttemptId) return attempts;
     return [...attempts].sort((a, b) => {
       if (a.attemptId === notificationAttemptId) return -1;
       if (b.attemptId === notificationAttemptId) return 1;
       return 0;
     });
-  }, [data.examAttemptsSummary, notificationAttemptId]);
-
-  function openReviewDialog(att: (typeof reviewRequiredAttempts)[number]) {
-    const exam = data.exams.find((e) => e.id === att.examId);
-    const student = data.assignedStudents.find((s) => s.id === att.studentId);
-    setReviewAttemptId(att.attemptId ?? null);
-    setReviewStudentName(student?.fullName ?? "Student");
-    setReviewExamTitle(exam?.title ?? "Examination");
-    setReviewViolationReason(att.pausedReason ?? "Proctoring event");
-    const pausedAt = att.pausedAt ?? att.submittedAt;
-    setReviewViolationTime(pausedAt ? new Date(pausedAt).toLocaleString() : "");
-    setReviewDialogOpen(true);
-  }
-
-  useEffect(() => {
-    if (!notificationAttemptId || reviewDialogOpen) return;
-    const attempt = reviewRequiredAttempts.find((att) => att.attemptId === notificationAttemptId);
-    if (!attempt) return;
-    const exam = data.exams.find((exam) => exam.id === attempt.examId);
-    const student = data.assignedStudents.find((student) => student.id === attempt.studentId);
-    const pausedAt = attempt.pausedAt ?? attempt.submittedAt;
-    const timer = window.setTimeout(() => {
-      setReviewAttemptId(attempt.attemptId ?? null);
-      setReviewStudentName(student?.fullName ?? "Student");
-      setReviewExamTitle(exam?.title ?? "Examination");
-      setReviewViolationReason(attempt.pausedReason ?? "Proctoring event");
-      setReviewViolationTime(pausedAt ? new Date(pausedAt).toLocaleString() : "");
-      setReviewDialogOpen(true);
-    }, 0);
-    return () => window.clearTimeout(timer);
   }, [
+    activeExamId,
+    data.examAttemptsSummary,
+    handledReviewAttemptId,
     notificationAttemptId,
-    reviewRequiredAttempts,
-    reviewDialogOpen,
-    data.assignedStudents,
-    data.exams,
+    notificationExamId,
   ]);
 
   useEffect(() => {
@@ -538,11 +526,10 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
     setCancelConfirmOpen(true);
   }
 
-  async function handleApproveResume() {
-    if (!reviewAttemptId) return;
+  async function handleApproveResume(attemptId: string) {
     startTransition(async () => {
       const res = await teacherReviewPausedExamAttemptAction({
-        attemptId: reviewAttemptId,
+        attemptId,
         decision: "approved",
         reviewNotes: "Resumed after teacher review.",
       });
@@ -550,7 +537,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
         toast.error(res.error);
         return;
       }
-      setReviewDialogOpen(false);
+      setHandledReviewAttemptId(attemptId);
       toast.success("Student approved to continue. Camera re-verification is required on resume.");
       router.refresh();
     });
@@ -567,6 +554,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
         toast.error(res.error);
         return;
       }
+      setHandledReviewAttemptId(cancelAttemptId);
       setCancelConfirmOpen(false);
       setCancelAttemptId(null);
       setCancelReason("");
@@ -1508,7 +1496,8 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                     type="button"
                     variant="gold"
                     size="sm"
-                    onClick={() => openReviewDialog(att)}
+                    disabled={isPending}
+                    onClick={() => void handleApproveResume(att.attemptId)}
                   >
                     <UserCheck className="mr-1 size-3" />
                     <span>Allow Continue</span>
@@ -3321,29 +3310,6 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
             </Button>
             <Button variant="gold" disabled={isPending} onClick={handleSaveQuestion}>
               {t.common.save}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Review dialog: Allow Student to Continue */}
-      <Dialog open={reviewDialogOpen} onOpenChange={setReviewDialogOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Exam Review: {reviewExamTitle}</DialogTitle>
-            <DialogDescription>
-              {reviewStudentName} — {reviewViolationReason}
-            </DialogDescription>
-          </DialogHeader>
-          <p className="text-sm text-muted-foreground">
-            Attempt paused at {reviewViolationTime}. All saved answers are preserved.
-          </p>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setReviewDialogOpen(false)}>
-              Later
-            </Button>
-            <Button variant="gold" disabled={isPending} onClick={handleApproveResume}>
-              Allow Student to Continue
             </Button>
           </DialogFooter>
         </DialogContent>
