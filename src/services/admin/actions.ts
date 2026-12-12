@@ -1389,6 +1389,11 @@ const adminHiddenContactMessageSchema = z.object({
   contactMessageId: z.string().uuid(),
 });
 
+function isMissingAdminHistoryTable(error: { code?: string; message: string }, table: string) {
+  const missingTableError = error.code === "42P01" || error.code === "PGRST205";
+  return missingTableError && error.message.includes(table);
+}
+
 export async function adminHideNotificationFromHistoryAction(
   input: z.infer<typeof adminHiddenNotificationSchema>,
 ): Promise<ServiceResult<{ hidden: true }>> {
@@ -1415,7 +1420,14 @@ export async function adminHideNotificationFromHistoryAction(
     notification_id: notification.id,
   });
 
-  if (error && error.code !== "23505") return { ok: false, error: error.message };
+  if (error && error.code !== "23505") {
+    return {
+      ok: false,
+      error: isMissingAdminHistoryTable(error, "admin_hidden_notifications")
+        ? "Apply the admin history migration before hiding announcements."
+        : error.message,
+    };
+  }
 
   revalidatePath("/admin/notifications");
   return { ok: true, data: { hidden: true } };
@@ -1445,7 +1457,14 @@ export async function adminHideContactMessageFromHistoryAction(
     contact_message_id: contactMessage.id,
   });
 
-  if (error && error.code !== "23505") return { ok: false, error: error.message };
+  if (error && error.code !== "23505") {
+    return {
+      ok: false,
+      error: isMissingAdminHistoryTable(error, "admin_hidden_contact_messages")
+        ? "Apply the admin history migration before hiding contact messages."
+        : error.message,
+    };
+  }
 
   revalidatePath("/admin/notifications");
   return { ok: true, data: { hidden: true } };

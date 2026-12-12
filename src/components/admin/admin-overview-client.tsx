@@ -385,11 +385,6 @@ export function AdminOverviewClient({ data }: { data: AdminOverviewData }) {
       icon: BookOpen,
     },
     {
-      label: t.overview.pendingTeacherRequests,
-      value: formatNumber(data.pendingTeacherRequests),
-      icon: ClipboardCheck,
-    },
-    {
       label: t.overview.activeUsers,
       value: formatNumber(data.activeUsers),
       icon: MessageSquare,
@@ -404,11 +399,6 @@ export function AdminOverviewClient({ data }: { data: AdminOverviewData }) {
   const platformDistribution = [
     { name: t.overview.totalStudents, value: data.totalStudents, color: COLORS[0] },
     { name: t.overview.totalTeachers, value: data.totalTeachers, color: COLORS[1] },
-    {
-      name: t.overview.pendingTeacherRequests,
-      value: data.pendingTeacherRequests,
-      color: COLORS[2],
-    },
   ].filter((d) => d.value > 0);
 
   const enrollmentBreakdown = [
@@ -445,8 +435,8 @@ export function AdminOverviewClient({ data }: { data: AdminOverviewData }) {
         </div>
       </div>
 
-      {/* KPI Metric Cards - 6 columns on XL, 3 on LG, 2 on MD, 1 on mobile */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+      {/* KPI Metric Cards - 5 columns on XL, 3 on MD, 2 on mobile */}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         {kpiCards.map((kpi, index) => {
           const Icon = kpi.icon;
           return (

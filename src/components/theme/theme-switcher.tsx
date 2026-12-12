@@ -35,7 +35,7 @@ export function ThemeSwitcher() {
         {/* التعديل النهائي: استخدام !important و aspect-square عشان نجبره يبقى مربع */}
         <Button
           variant="outline"
-          className="flex aspect-square !h-8 !w-8 !max-w-8 !min-w-8 items-center justify-center border-white/20 bg-transparent !p-0 hover:bg-white/10 dark:border-white/10"
+          className="flex aspect-square !h-8 !w-8 !max-w-8 !min-w-8 items-center justify-center border-emerald-500/45 bg-transparent !p-0 hover:border-emerald-600 hover:bg-emerald-500/10 dark:border-emerald-500/45 dark:hover:border-emerald-400"
           aria-label={t.theme.toggleAria}
         >
           <Sun

@@ -6,7 +6,6 @@ import { toast } from "sonner";
 
 import { useGlobalLoading } from "@/components/feedback/global-loading-provider";
 import {
-  CheckCircle2,
   Download,
   FileSpreadsheet,
   KeyRound,
@@ -15,10 +14,8 @@ import {
   ShieldCheck,
   Trash2,
   Upload,
-  UserCheck,
   UserPlus,
   Users,
-  XCircle,
 } from "lucide-react";
 
 import { PasswordStrengthChecklist } from "@/components/auth/password-strength-checklist";
@@ -63,7 +60,6 @@ import {
   adminDeactivateTeacherAccountAction,
   adminDeleteUserAccountAction,
   adminGetStudentDeletionPreviewAction,
-  adminReviewTeacherRequestAction,
   adminSendPasswordResetEmailAction,
   adminSetUserCustomPermissionAction,
 } from "@/services/admin/actions";
@@ -84,7 +80,7 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
   const authT = getAuthDictionary(locale);
   const { run } = useGlobalLoading();
 
-  const [activeTab, setActiveTab] = useState<"users" | "requests" | "bulk">("users");
+  const [activeTab, setActiveTab] = useState<"users" | "bulk">("users");
   const [searchQuery, setSearchQuery] = useState("");
   const [quickPreset, setQuickPreset] = useState<"all" | "students" | "teachers" | "suspended">(
     "all",
@@ -153,8 +149,6 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
       );
     });
   }, [data.profiles, searchQuery, quickPreset]);
-
-  const profilesById = useMemo(() => new Map(data.profiles.map((p) => [p.id, p])), [data.profiles]);
 
   async function handleCreateUser(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -325,19 +319,6 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
     router.refresh();
   }
 
-  async function handleReviewTeacherRequest(requestId: string, approve: boolean) {
-    const res = await adminReviewTeacherRequestAction({
-      requestId,
-      approve,
-    });
-    if (!res.ok) {
-      toast.error(res.error);
-      return;
-    }
-    toast.success(adminT.users.teacherRequestReviewedToast);
-    router.refresh();
-  }
-
   function handleBulkFileSelect(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -502,19 +483,13 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
         </div>
       </div>
 
-      {/* Tabs: Users | Teacher Approvals | Bulk Import */}
+      {/* Tabs: Users | Bulk Import */}
       <div className="inline-flex rounded-lg border border-border bg-card p-1 backdrop-blur-md">
         {(
           [
             {
               id: "users",
               label: `${adminT.users.tabUsers} (${data.profiles.length})`,
-            },
-            {
-              id: "requests",
-              label: `${adminT.users.tabTeacherRequests} (${
-                data.teacherRequests.filter((r) => r.status === "pending").length
-              })`,
             },
             { id: "bulk", label: adminT.users.tabBulkImport },
           ] as const
@@ -525,7 +500,7 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
             onClick={() => setActiveTab(tab.id)}
             className={`rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors ${
               activeTab === tab.id
-                ? "bg-[#C99A22] font-semibold text-neutral-950 shadow-xs"
+                ? "bg-primary font-semibold text-primary-foreground shadow-xs"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -721,104 +696,13 @@ export function AdminUsersClient({ data }: AdminUsersClientProps) {
         </Card>
       ) : null}
 
-      {/* TAB 2: TEACHER REQUESTS */}
-      {activeTab === "requests" ? (
-        <Card className={glassCardClass}>
-          <CardHeader>
-            <CardTitle className="text-base">{adminT.users.tabTeacherRequests}</CardTitle>
-            <CardDescription>{adminT.users.subtitle}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {data.teacherRequests.length === 0 ? (
-              <EmptyState
-                icon={UserCheck}
-                title={adminT.common.noRecordsTitle}
-                description={adminT.common.noRecordsDescription}
-              />
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{adminT.users.fullNameLabel}</TableHead>
-                    <TableHead>{authT.signup.specializationLabel}</TableHead>
-                    <TableHead>{authT.signup.qualificationsLabel}</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-end">{adminT.common.actions}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {data.teacherRequests.map((req) => {
-                    const applicant = profilesById.get(req.user_id);
-                    return (
-                      <TableRow key={req.id}>
-                        <TableCell>
-                          <div className="font-medium text-foreground">
-                            {applicant?.full_name || "Applicant"}
-                          </div>
-                          <div className="font-mono text-xs text-muted-foreground">
-                            {applicant?.email || req.user_id}
-                          </div>
-                        </TableCell>
-                        <TableCell className="font-medium">{req.specialization}</TableCell>
-                        <TableCell className="max-w-md text-xs whitespace-normal text-muted-foreground">
-                          {req.qualifications}
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant={
-                              req.status === "approved"
-                                ? "success"
-                                : req.status === "rejected"
-                                  ? "destructive"
-                                  : "warning"
-                            }
-                          >
-                            {req.status}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-end">
-                          {req.status === "pending" ? (
-                            <div className="flex items-center justify-end gap-2">
-                              <Button
-                                variant="gold"
-                                size="sm"
-                                onClick={() => handleReviewTeacherRequest(req.id, true)}
-                              >
-                                <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                                <span>{adminT.users.teacherRequestApprove}</span>
-                              </Button>
-                              <Button
-                                variant="destructive"
-                                size="sm"
-                                onClick={() => handleReviewTeacherRequest(req.id, false)}
-                              >
-                                <XCircle className="size-3.5" aria-hidden="true" />
-                                <span>{adminT.users.teacherRequestReject}</span>
-                              </Button>
-                            </div>
-                          ) : (
-                            <span className="font-mono text-xs text-muted-foreground">
-                              {req.reviewed_at?.slice(0, 10) ?? "—"}
-                            </span>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            )}
-          </CardContent>
-        </Card>
-      ) : null}
-
-      {/* TAB 3: BULK EXCEL / CSV IMPORT */}
+      {/* TAB 2: BULK EXCEL / CSV IMPORT */}
       {activeTab === "bulk" ? (
         <Card className={glassCardClass}>
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle className="flex items-center gap-2 text-base">
-                <FileSpreadsheet className="size-5 text-[#C99A22]" aria-hidden="true" />
+                <FileSpreadsheet className="size-5 text-emerald-500" aria-hidden="true" />
                 <span>{adminT.users.bulkImportTitle}</span>
               </CardTitle>
               <Button

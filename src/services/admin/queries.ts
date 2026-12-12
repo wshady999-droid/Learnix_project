@@ -4,6 +4,11 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requireRole, type TableRow } from "@/services/db/utils";
 import type { ServiceResult } from "@/types";
 
+function isMissingAdminHistoryTable(error: { code?: string; message: string }, table: string) {
+  const missingTableError = error.code === "42P01" || error.code === "PGRST205";
+  return missingTableError && error.message.includes(table);
+}
+
 export interface AdminOverviewData {
   totalStudents: number;
   totalTeachers: number;
@@ -13,7 +18,6 @@ export interface AdminOverviewData {
   draftCourses: number;
   activeUsers: number;
   suspendedUsers: number;
-  pendingTeacherRequests: number;
   totalExaminations: number;
   totalAssignments: number;
   totalReviews: number;
@@ -41,7 +45,6 @@ export async function getAdminOverviewData(): Promise<ServiceResult<AdminOvervie
     publishedCoursesCountRes,
     draftCoursesCountRes,
     archivedCoursesCountRes,
-    teacherReqsRes,
     examsCountRes,
     assignmentsCountRes,
     courseReviewsCountRes,
@@ -75,10 +78,6 @@ export async function getAdminOverviewData(): Promise<ServiceResult<AdminOvervie
       .select("id", { count: "exact", head: true })
       .is("deleted_at", null)
       .eq("status", "archived"),
-    supabase
-      .from("teacher_requests")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "pending"),
     supabase.from("exams").select("id", { count: "exact", head: true }),
     supabase.from("assignments").select("id", { count: "exact", head: true }),
     supabase.from("course_reviews").select("id", { count: "exact", head: true }),
@@ -102,7 +101,6 @@ export async function getAdminOverviewData(): Promise<ServiceResult<AdminOvervie
   if (studentsCountRes.error) return { ok: false, error: studentsCountRes.error.message };
   if (publishedCoursesCountRes.error)
     return { ok: false, error: publishedCoursesCountRes.error.message };
-  if (teacherReqsRes.error) return { ok: false, error: teacherReqsRes.error.message };
   if (examsCountRes.error) return { ok: false, error: examsCountRes.error.message };
   if (completedEnrCountRes.error) return { ok: false, error: completedEnrCountRes.error.message };
   if (auditCountRes.error) return { ok: false, error: auditCountRes.error.message };
@@ -139,7 +137,6 @@ export async function getAdminOverviewData(): Promise<ServiceResult<AdminOvervie
       draftCourses,
       activeUsers,
       suspendedUsers,
-      pendingTeacherRequests: teacherReqsRes.count ?? 0,
       totalExaminations: examsCountRes.count ?? 0,
       totalAssignments: assignmentsCountRes.count ?? 0,
       totalReviews,
@@ -157,7 +154,6 @@ export async function getAdminOverviewData(): Promise<ServiceResult<AdminOvervie
 export interface AdminUsersManagementData {
   currentAdminId: string;
   profiles: Array<TableRow<"profiles">>;
-  teacherRequests: Array<TableRow<"teacher_requests">>;
   permissions: Array<TableRow<"permissions">>;
   userPermissions: Array<TableRow<"user_permissions">>;
   departments: Array<TableRow<"departments">>;
@@ -173,10 +169,9 @@ export async function getAdminUsersManagementData(): Promise<
 
   const supabase = await createSupabaseServerClient();
 
-  const [profilesRes, requestsRes, permissionsRes, userPermsRes, deptsRes, levelsRes, auditRes] =
+  const [profilesRes, permissionsRes, userPermsRes, deptsRes, levelsRes, auditRes] =
     await Promise.all([
       supabase.from("profiles").select("*").order("created_at", { ascending: false }),
-      supabase.from("teacher_requests").select("*").order("created_at", { ascending: false }),
       supabase.from("permissions").select("*").order("code", { ascending: true }),
       supabase.from("user_permissions").select("*"),
       supabase.from("departments").select("*").order("name", { ascending: true }),
@@ -185,7 +180,6 @@ export async function getAdminUsersManagementData(): Promise<
     ]);
 
   if (profilesRes.error) return { ok: false, error: profilesRes.error.message };
-  if (requestsRes.error) return { ok: false, error: requestsRes.error.message };
   if (permissionsRes.error) return { ok: false, error: permissionsRes.error.message };
   if (userPermsRes.error) return { ok: false, error: userPermsRes.error.message };
   if (deptsRes.error) return { ok: false, error: deptsRes.error.message };
@@ -196,7 +190,6 @@ export async function getAdminUsersManagementData(): Promise<
     data: {
       currentAdminId: adminCheck.data.userId,
       profiles: profilesRes.data ?? [],
-      teacherRequests: requestsRes.data ?? [],
       permissions: permissionsRes.data ?? [],
       userPermissions: userPermsRes.data ?? [],
       departments: deptsRes.data ?? [],
@@ -646,10 +639,28 @@ export async function getAdminNotificationsData(): Promise<ServiceResult<AdminNo
   if (notifsRes.error) return { ok: false, error: notifsRes.error.message };
   if (contactsRes.error) return { ok: false, error: contactsRes.error.message };
   if (profilesRes.error) return { ok: false, error: profilesRes.error.message };
-  if (hiddenNotificationsRes.error) {
+  if (
+    hiddenNotificationsRes.error &&
+    !isMissingAdminHistoryTable(hiddenNotificationsRes.error, "admin_hidden_notifications")
+  ) {
     return { ok: false, error: hiddenNotificationsRes.error.message };
   }
-  if (hiddenContactsRes.error) return { ok: false, error: hiddenContactsRes.error.message };
+  if (
+    hiddenContactsRes.error &&
+    !isMissingAdminHistoryTable(hiddenContactsRes.error, "admin_hidden_contact_messages")
+  ) {
+    return { ok: false, error: hiddenContactsRes.error.message };
+  }
+  if (hiddenNotificationsRes.error) {
+    console.warn(
+      "[admin-notifications] admin_hidden_notifications is not deployed; showing all announcements",
+    );
+  }
+  if (hiddenContactsRes.error) {
+    console.warn(
+      "[admin-notifications] admin_hidden_contact_messages is not deployed; showing all contact messages",
+    );
+  }
 
   const hiddenNotificationIds = new Set(
     (hiddenNotificationsRes.data ?? []).map((row) => row.notification_id),
@@ -666,7 +677,8 @@ export async function getAdminNotificationsData(): Promise<ServiceResult<AdminNo
           .from("notification_recipients")
           .select("notification_id, is_read")
           .in("notification_id", notifIds)
-      : { data: [] as Array<{ notification_id: string; is_read: boolean }> };
+      : { data: [] as Array<{ notification_id: string; is_read: boolean }>, error: null };
+  if (recipientsRes.error) return { ok: false, error: recipientsRes.error.message };
 
   const statsMap = new Map<string, { delivered: number; read: number }>();
   for (const row of recipientsRes.data ?? []) {

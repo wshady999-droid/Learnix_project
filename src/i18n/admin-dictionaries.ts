@@ -49,7 +49,6 @@ export interface AdminDictionary {
     totalTeachers: string;
     totalCourses: string;
     activeUsers: string;
-    pendingTeacherRequests: string;
     totalExaminations: string;
     completionRate: string;
     platformActivityCount: string;
@@ -64,7 +63,6 @@ export interface AdminDictionary {
     title: string;
     subtitle: string;
     tabUsers: string;
-    tabTeacherRequests: string;
     tabBulkImport: string;
     addUserButton: string;
     addUserDialogTitle: string;
@@ -87,9 +85,6 @@ export interface AdminDictionary {
     grantPermission: string;
     revokePermission: string;
     permissionUpdatedToast: string;
-    teacherRequestApprove: string;
-    teacherRequestReject: string;
-    teacherRequestReviewedToast: string;
     bulkImportTitle: string;
     bulkImportDescription: string;
     bulkTemplateDownload: string;
@@ -284,7 +279,6 @@ const en: AdminDictionary = {
     totalTeachers: "Total Teachers",
     totalCourses: "Total Courses",
     activeUsers: "Active Accounts",
-    pendingTeacherRequests: "Pending Teacher Approvals",
     totalExaminations: "Total Examinations",
     completionRate: "Course Completion Rate",
     platformActivityCount: "Logged Audit Events",
@@ -298,9 +292,8 @@ const en: AdminDictionary = {
   users: {
     title: "User & Role Management",
     subtitle:
-      "Provision accounts, import student cohorts via Excel/CSV, approve teacher requests, and manage granular permissions.",
+      "Provision accounts, import student cohorts via Excel/CSV, and manage granular permissions.",
     tabUsers: "All Users",
-    tabTeacherRequests: "Teacher Approvals",
     tabBulkImport: "Excel / CSV Bulk Import",
     addUserButton: "Add User",
     addUserDialogTitle: "Create Platform User Account",
@@ -324,9 +317,6 @@ const en: AdminDictionary = {
     grantPermission: "Grant",
     revokePermission: "Revoke",
     permissionUpdatedToast: "User permission override updated.",
-    teacherRequestApprove: "Approve as Teacher",
-    teacherRequestReject: "Reject Request",
-    teacherRequestReviewedToast: "Teacher application reviewed and updated.",
     bulkImportTitle: "Bulk Student & Teacher Import (Excel / CSV)",
     bulkImportDescription:
       "Upload a spreadsheet (.csv / .txt exported from Excel) with columns: full_name, email, role, phone, department_code, level_code. All rows are validated before import.",
@@ -532,7 +522,6 @@ const ar: AdminDictionary = {
     totalTeachers: "إجمالي المعلمين",
     totalCourses: "إجمالي الدورات",
     activeUsers: "الحسابات النشطة",
-    pendingTeacherRequests: "طلبات المعلمين المعلقة",
     totalExaminations: "إجمالي الاختبارات",
     completionRate: "معدل إكمال الدورات",
     platformActivityCount: "أحداث التدقيق المسجلة",
@@ -545,10 +534,8 @@ const ar: AdminDictionary = {
   },
   users: {
     title: "إدارة المستخدمين والأدوار",
-    subtitle:
-      "توفير الحسابات، واستيراد مجموعات الطلاب عبر Excel/CSV، واعتماد طلبات المعلمين، وإدارة الأذونات التفصيلية.",
+    subtitle: "توفير الحسابات، واستيراد مجموعات الطلاب عبر Excel/CSV، وإدارة الأذونات التفصيلية.",
     tabUsers: "جميع المستخدمين",
-    tabTeacherRequests: "اعتمادات المعلمين",
     tabBulkImport: "استيراد جماعي Excel / CSV",
     addUserButton: "إضافة مستخدم",
     addUserDialogTitle: "إنشاء حساب مستخدم منصة",
@@ -571,9 +558,6 @@ const ar: AdminDictionary = {
     grantPermission: "منح",
     revokePermission: "سحب",
     permissionUpdatedToast: "تم تحديث تجاوز إذن المستخدم.",
-    teacherRequestApprove: "اعتماد كمعلم",
-    teacherRequestReject: "رفض الطلب",
-    teacherRequestReviewedToast: "تم مراجعة طلب المعلم وتحديثه.",
     bulkImportTitle: "استيراد جماعي للطلاب والمعلمين (Excel / CSV)",
     bulkImportDescription:
       "ارفع جدول بيانات (.csv / .txt صدر من Excel) بأعمدة: full_name, email, role, phone, department_code, level_code. يتم التحقق من جميع الصفوف قبل الاستيراد.",
@@ -780,7 +764,6 @@ const de: AdminDictionary = {
     totalTeachers: "Gesamtzahl Lehrkräfte",
     totalCourses: "Gesamtzahl Kurse",
     activeUsers: "Aktive Konten",
-    pendingTeacherRequests: "Ausstehende Lehrkräfte-Genehmigungen",
     totalExaminations: "Gesamtzahl Prüfungen",
     completionRate: "Kursabschlussrate",
     platformActivityCount: "Protokollierte Audit-Ereignisse",
@@ -795,9 +778,8 @@ const de: AdminDictionary = {
   users: {
     title: "Benutzer- & Rollenverwaltung",
     subtitle:
-      "Konten bereitstellen, Studierende via Excel/CSV importieren, Lehrkräfte-Anfragen genehmigen und detaillierte Berechtigungen verwalten.",
+      "Konten bereitstellen, Studierende via Excel/CSV importieren und detaillierte Berechtigungen verwalten.",
     tabUsers: "Alle Benutzer",
-    tabTeacherRequests: "Lehrkräfte-Genehmigungen",
     tabBulkImport: "Excel / CSV Stapelimport",
     addUserButton: "Benutzer hinzufügen",
     addUserDialogTitle: "Plattform-Benutzerkonto erstellen",
@@ -821,9 +803,6 @@ const de: AdminDictionary = {
     grantPermission: "Gewähren",
     revokePermission: "Entziehen",
     permissionUpdatedToast: "Berechtigungsüberschreibung des Benutzers aktualisiert.",
-    teacherRequestApprove: "Als Lehrkraft genehmigen",
-    teacherRequestReject: "Anfrage ablehnen",
-    teacherRequestReviewedToast: "Lehrkräfte-Anfrage überprüft und aktualisiert.",
     bulkImportTitle: "Stapelimport von Studierenden & Lehrkräften (Excel / CSV)",
     bulkImportDescription:
       "Tabellenkalkulation (.csv / .txt aus Excel exportiert) mit Spalten hochladen: full_name, email, role, phone, department_code, level_code. Alle Zeilen werden vor dem Import validiert.",
@@ -1031,7 +1010,6 @@ const it: AdminDictionary = {
     totalTeachers: "Totale Docenti",
     totalCourses: "Totale Corsi",
     activeUsers: "Account Attivi",
-    pendingTeacherRequests: "Richieste Docenti in Attesa",
     totalExaminations: "Totale Esami",
     completionRate: "Tasso di Completamento Corsi",
     platformActivityCount: "Eventi di Audit Registrati",
@@ -1047,9 +1025,8 @@ const it: AdminDictionary = {
   users: {
     title: "Gestione Utenti e Ruoli",
     subtitle:
-      "Provisioning account, importazione studenti via Excel/CSV, approvazione richieste docente e gestione permessi granulari.",
+      "Provisioning account, importazione studenti via Excel/CSV e gestione permessi granulari.",
     tabUsers: "Tutti gli Utenti",
-    tabTeacherRequests: "Approvazioni Docenti",
     tabBulkImport: "Importazione Massiva Excel / CSV",
     addUserButton: "Aggiungi Utente",
     addUserDialogTitle: "Crea Account Utente Piattaforma",
@@ -1073,9 +1050,6 @@ const it: AdminDictionary = {
     grantPermission: "Concedi",
     revokePermission: "Revoca",
     permissionUpdatedToast: "Override autorizzazione utente aggiornato.",
-    teacherRequestApprove: "Approva come Docente",
-    teacherRequestReject: "Rifiuta Richiesta",
-    teacherRequestReviewedToast: "Richiesta docente esaminata e aggiornata.",
     bulkImportTitle: "Importazione Massiva Studenti e Docenti (Excel / CSV)",
     bulkImportDescription:
       "Carica un foglio di calcolo (.csv / .txt esportato da Excel) con colonne: full_name, email, role, phone, department_code, level_code. Tutte le righe vengono validate prima dell'importazione.",
@@ -1283,7 +1257,6 @@ const fr: AdminDictionary = {
     totalTeachers: "Total Enseignants",
     totalCourses: "Total Cours",
     activeUsers: "Comptes Actifs",
-    pendingTeacherRequests: "Approbations d'Enseignants en Attente",
     totalExaminations: "Total Examens",
     completionRate: "Taux de Complétion des Cours",
     platformActivityCount: "Événements d'Audit Enregistrés",
@@ -1299,9 +1272,8 @@ const fr: AdminDictionary = {
   users: {
     title: "Gestion des Utilisateurs et des Rôles",
     subtitle:
-      "Provisionez les comptes, importez des cohortes d'étudiants via Excel/CSV, approuvez les demandes d'enseignants et gérez les autorisations granulaires.",
+      "Provisionez les comptes, importez des cohortes d'étudiants via Excel/CSV et gérez les autorisations granulaires.",
     tabUsers: "Tous les Utilisateurs",
-    tabTeacherRequests: "Approbations d'Enseignants",
     tabBulkImport: "Importation Groupée Excel / CSV",
     addUserButton: "Ajouter un Utilisateur",
     addUserDialogTitle: "Créer un Compte Utilisateur de Plateforme",
@@ -1325,9 +1297,6 @@ const fr: AdminDictionary = {
     grantPermission: "Accorder",
     revokePermission: "Révoquer",
     permissionUpdatedToast: "Remplacement d'autorisation utilisateur mis à jour.",
-    teacherRequestApprove: "Approuver comme Enseignant",
-    teacherRequestReject: "Rejeter la Demande",
-    teacherRequestReviewedToast: "Demande d'enseignant examinée et mise à jour.",
     bulkImportTitle: "Importation Groupée d'Étudiants et d'Enseignants (Excel / CSV)",
     bulkImportDescription:
       "Téléchargez une feuille de calcul (.csv / .txt exporté depuis Excel) avec les colonnes: full_name, email, role, phone, department_code, level_code. Toutes les lignes sont validées avant l'importation.",

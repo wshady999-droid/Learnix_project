@@ -10,7 +10,7 @@ import { getAdminUsersManagementData } from "@/services/admin/queries";
 export const metadata: Metadata = {
   title: "User & Role Management",
   description:
-    "Manage Learnix users, teacher requests, custom permissions, and Excel/CSV bulk imports.",
+    "Manage Learnix user accounts, roles, custom permissions, and Excel/CSV bulk imports.",
 };
 
 async function AdminUsersLoader() {
