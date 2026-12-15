@@ -140,6 +140,7 @@ export type Database = {
           created_at: string;
           document_id: string | null;
           embedding: string | null;
+          embedding_v2: string | null;
           id: string;
           lesson_id: string | null;
           metadata: Json;
@@ -156,6 +157,7 @@ export type Database = {
           created_at?: string;
           document_id?: string | null;
           embedding?: string | null;
+          embedding_v2?: string | null;
           id?: string;
           lesson_id?: string | null;
           metadata?: Json;
@@ -172,6 +174,7 @@ export type Database = {
           created_at?: string;
           document_id?: string | null;
           embedding?: string | null;
+          embedding_v2?: string | null;
           id?: string;
           lesson_id?: string | null;
           metadata?: Json;
@@ -1868,6 +1871,9 @@ export type Database = {
           submitted_at: string | null;
           updated_at: string;
           violations_count: number;
+          warning_count?: number;
+          microphone_consent_granted?: boolean;
+          microphone_verified_at?: string | null;
         };
         Insert: {
           assigned_question_ids?: string[];
@@ -1898,6 +1904,9 @@ export type Database = {
           submitted_at?: string | null;
           updated_at?: string;
           violations_count?: number;
+          warning_count?: number;
+          microphone_consent_granted?: boolean;
+          microphone_verified_at?: string | null;
         };
         Update: {
           assigned_question_ids?: string[];
@@ -1928,6 +1937,9 @@ export type Database = {
           submitted_at?: string | null;
           updated_at?: string;
           violations_count?: number;
+          warning_count?: number;
+          microphone_consent_granted?: boolean;
+          microphone_verified_at?: string | null;
         };
         Relationships: [
           {
@@ -2101,6 +2113,7 @@ export type Database = {
           student_id: string;
           triggered_pause: boolean;
           violation_type: string;
+          event_category?: string;
         };
         Insert: {
           attempt_id: string;
@@ -2117,6 +2130,7 @@ export type Database = {
           student_id: string;
           triggered_pause?: boolean;
           violation_type: string;
+          event_category?: string;
         };
         Update: {
           attempt_id?: string;
@@ -2133,6 +2147,7 @@ export type Database = {
           student_id?: string;
           triggered_pause?: boolean;
           violation_type?: string;
+          event_category?: string;
         };
         Relationships: [
           {
@@ -2236,6 +2251,7 @@ export type Database = {
           total_points: number;
           updated_at: string;
           version_count: number;
+          voice_monitoring_enabled?: boolean;
         };
         Insert: {
           allow_answer_review?: boolean;
@@ -2266,6 +2282,7 @@ export type Database = {
           total_points?: number;
           updated_at?: string;
           version_count?: number;
+          voice_monitoring_enabled?: boolean;
         };
         Update: {
           allow_answer_review?: boolean;
@@ -2296,6 +2313,7 @@ export type Database = {
           total_points?: number;
           updated_at?: string;
           version_count?: number;
+          voice_monitoring_enabled?: boolean;
         };
         Relationships: [
           {
@@ -4191,11 +4209,69 @@ export type Database = {
         };
         Returns: Json;
       };
+      teacher_authorize_exam_resume_trusted: {
+        Args: {
+          p_actor_id: string;
+          p_attempt_id: string;
+          p_decision: string;
+          p_notes?: string | null;
+        };
+        Returns: Json;
+      };
+      record_exam_proctoring_event: {
+        Args: {
+          p_attempt_id: string;
+          p_violation_type: string;
+          p_severity?: string;
+          p_trigger_pause?: boolean;
+          p_remaining_seconds?: number | null;
+          p_confidence?: number | null;
+          p_detection_source?: string | null;
+          p_details?: Json;
+        };
+        Returns: Json;
+      };
+      record_exam_proctoring_event_trusted: {
+        Args: {
+          p_actor_id: string;
+          p_attempt_id: string;
+          p_violation_type: string;
+          p_remaining_seconds?: number | null;
+          p_confidence?: number | null;
+          p_detection_source?: string | null;
+          p_details?: Json;
+        };
+        Returns: Json;
+      };
       student_confirm_exam_resumed: {
         Args: { p_attempt_id: string };
         Returns: Json;
       };
       match_teacher_document_chunks: {
+        Args: {
+          p_query_embedding?: string | null;
+          p_query_text?: string;
+          p_course_id?: string | null;
+          p_match_count?: number;
+        };
+        Returns: {
+          chunk_id: string;
+          course_id: string;
+          course_code: string;
+          course_title: string;
+          lesson_id: string | null;
+          source_title: string;
+          source_type: string;
+          source_key: string | null;
+          chunk_index: number;
+          content: string;
+          metadata: Json;
+          semantic_score: number;
+          lexical_score: number;
+          combined_score: number;
+        }[];
+      };
+      match_teacher_document_chunks_v2: {
         Args: {
           p_query_embedding?: string | null;
           p_query_text?: string;

@@ -1,25 +1,32 @@
+import { DEFAULT_PROCTORING_CONFIG } from "@/lib/proctoring/config";
+
 export const PHONE_DETECTION_CONFIG = {
   /** Minimum raw COCO-SSD box score returned by model.detect(input, maxNumBoxes, minModelScore) */
-  minModelScore: 0.3,
+  minModelScore: DEFAULT_PROCTORING_CONFIG.phone.minModelScore,
+  /** Uncertain detection lower bound routed to Suspicious Behavior warning if unconfirmed */
+  uncertainMinScore: DEFAULT_PROCTORING_CONFIG.phone.uncertainMinScore,
   /** Standard confidence threshold confirmed across consecutive frames */
-  confidenceThreshold: 0.36,
-  /** High-confidence threshold triggering immediate pause on a single verified frame */
-  instantHighConfidenceThreshold: 0.58,
-  /** Consecutive detections required when score is between confidenceThreshold and instantHighConfidenceThreshold */
-  minConsecutiveDetections: 2,
+  confidenceThreshold: DEFAULT_PROCTORING_CONFIG.phone.confirmThreshold,
+  /** High-confidence threshold still requiring multi-frame confirmation (min 2 consecutive frames) */
+  highConfidenceThreshold: DEFAULT_PROCTORING_CONFIG.phone.highConfidenceThreshold,
+  /** Consecutive detections required at standard confidenceThreshold */
+  minConsecutiveDetections: DEFAULT_PROCTORING_CONFIG.phone.minConsecutiveFrames,
+  /** Consecutive detections required at highConfidenceThreshold */
+  minHighConfidenceConsecutiveDetections:
+    DEFAULT_PROCTORING_CONFIG.phone.minHighConfidenceConsecutiveFrames,
   /** Maximum bounding boxes evaluated per frame to keep NMS fast */
-  maxNumBoxes: 8,
+  maxNumBoxes: DEFAULT_PROCTORING_CONFIG.phone.maxNumBoxes,
   /** Downscaled inference frame dimensions matching MobileNet SSD native resolution */
-  captureWidth: 320,
-  captureHeight: 240,
+  captureWidth: DEFAULT_PROCTORING_CONFIG.captureWidth,
+  captureHeight: DEFAULT_PROCTORING_CONFIG.captureHeight,
   /** Minimum cooldown between distinct violation incidents (prevents duplicate bursts) */
-  cooldownMs: 8000,
-  /** Non-blocking frame sampling interval (~5.5 FPS) */
-  inferenceIntervalMs: 180,
+  cooldownMs: DEFAULT_PROCTORING_CONFIG.phone.cooldownMs,
+  /** Non-blocking frame sampling interval (~5 FPS) */
+  inferenceIntervalMs: DEFAULT_PROCTORING_CONFIG.visualInferenceIntervalMs,
 } as const;
 
 export const PHONE_DETECTED_EVENT = {
   violationType: "PHONE_DETECTED",
-  reviewStatus: "pending",
-  detectionSource: "coco-ssd",
+  reviewStatus: "PENDING_REVIEW",
+  detectionSource: "coco-ssd:lite_mobilenet_v2",
 } as const;

@@ -265,7 +265,7 @@ async function transcribeAudioPartsWithGroq(
 }
 
 async function invokeGroqChatCompletion(params: {
-  apiKey: string;
+  apiKeys: string[];
   model: string;
   messages: GroqChatMessage[];
   tools?: Array<Record<string, unknown>>;
@@ -274,6 +274,18 @@ async function invokeGroqChatCompletion(params: {
   maxTokens?: number;
 }): Promise<GroqCallOutcome> {
   const modelToUse = params.model.trim() || DEFAULT_GROQ_MODEL;
+  const apiKeys = Array.from(
+    new Set(params.apiKeys.map((key) => key.trim()).filter((key) => key.length > 0)),
+  );
+  if (apiKeys.length === 0) {
+    return {
+      ok: false,
+      status: 503,
+      modelUsed: modelToUse,
+      errorCode: "GROQ_KEY_NOT_CONFIGURED",
+      errorMessage: "Groq credentials are not configured.",
+    };
+  }
   const hasTools = Boolean(params.tools && params.tools.length > 0);
   const useJsonObjectFormat =
     Boolean(params.jsonMode) && !hasTools && supportsGroqJsonObjectMode(modelToUse);
@@ -294,11 +306,12 @@ async function invokeGroqChatCompletion(params: {
 
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
+      const apiKey = apiKeys[Math.min(attempt, apiKeys.length - 1)]!;
       const res = await fetch(GROQ_CHAT_COMPLETIONS_URL, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${params.apiKey}`,
+          Authorization: `Bearer ${apiKey}`,
         },
         body: JSON.stringify(requestBody),
         signal: AbortSignal.timeout(30000),
@@ -393,6 +406,18 @@ async function invokeGroqChatCompletion(params: {
             },
           };
         }
+      }
+
+      if (
+        attempt === 0 &&
+        apiKeys.length > 1 &&
+        (res.status === 401 ||
+          res.status === 403 ||
+          res.status === 408 ||
+          res.status === 429 ||
+          res.status >= 500)
+      ) {
+        continue;
       }
 
       if (res.status === 401 || res.status === 403) {
@@ -553,12 +578,16 @@ Deno.serve(async (req: Request) => {
 
   const provider = (Deno.env.get("AI_PROVIDER") || "groq").trim().toLowerCase();
   const groqApiKey = (Deno.env.get("GROQ_API_KEY") || "").trim();
+  const groqApiKey2 = (Deno.env.get("GROQ_API_KEY_2") || "").trim();
+  const groqApiKeys = Array.from(
+    new Set([groqApiKey, groqApiKey2].map((key) => key.trim()).filter((key) => key.length > 0)),
+  );
   const configuredModel = (Deno.env.get("GROQ_MODEL") || DEFAULT_GROQ_MODEL).trim();
 
   if (
     provider !== "groq" ||
-    !groqApiKey ||
-    groqApiKey.toLowerCase().includes("your_groq_api_key")
+    groqApiKeys.length === 0 ||
+    groqApiKeys.every((key) => key.toLowerCase().includes("your_groq_api_key"))
   ) {
     return new Response(
       JSON.stringify({
@@ -593,7 +622,7 @@ Deno.serve(async (req: Request) => {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
-              Authorization: `Bearer ${groqApiKey}`,
+              Authorization: `Bearer ${groqApiKeys[0]!}`,
             },
             body: JSON.stringify({
               model: visionModel,
@@ -653,7 +682,7 @@ Deno.serve(async (req: Request) => {
     ];
 
     const groqRes = await invokeGroqChatCompletion({
-      apiKey: groqApiKey,
+      apiKeys: groqApiKeys,
       model: configuredModel,
       messages,
       tools: normalizedTools,
@@ -715,7 +744,7 @@ Deno.serve(async (req: Request) => {
   // ---------------------------------------------------------------------------
   // MODE 2: GENERATE (Quiz Generation, Question Replacement, Grading, Teacher AI)
   // ---------------------------------------------------------------------------
-  const audioTranscripts = await transcribeAudioPartsWithGroq(groqApiKey, payload.mediaParts);
+  const audioTranscripts = await transcribeAudioPartsWithGroq(groqApiKeys[0]!, payload.mediaParts);
   const nonAudioAttachmentNotes = (payload.mediaParts ?? [])
     .filter((m) => m.kind !== "audio" && !m.mimeType.toLowerCase().startsWith("audio/"))
     .map((m) => `[Attached File Metadata: ${m.fileName || "attachment"} (${m.mimeType})]`);
@@ -731,7 +760,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const groqRes = await invokeGroqChatCompletion({
-    apiKey: groqApiKey,
+    apiKeys: groqApiKeys,
     model: configuredModel,
     messages: [
       { role: "system", content: systemContent },

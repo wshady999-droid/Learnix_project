@@ -484,6 +484,7 @@ export interface TeacherExamBuilderData {
     pausedAt: string | null;
     resumeStatus: string | null;
     violationsCount: number;
+    warningCount: number;
     submittedAt: string | null;
     scorePercent: number | null;
   }>;
@@ -501,6 +502,22 @@ export interface TeacherExamBuilderData {
     occurredAt: string;
     attemptStatus: string;
     reviewStatus: string;
+  }>;
+  proctoringEvents: Array<{
+    violationId: string;
+    attemptId: string;
+    examId: string;
+    examTitle: string;
+    studentId: string;
+    studentName: string;
+    violationType: string;
+    severity: string;
+    eventCategory: string | null;
+    reviewStatus: string;
+    confidence: number | null;
+    source: string | null;
+    occurredAt: string;
+    warningCount: number;
   }>;
   learningResources: Array<TableRow<"learning_resources">>;
   lessons: Array<TableRow<"lessons">>;
@@ -664,7 +681,7 @@ export async function getTeacherExamBuilderData(): Promise<ServiceResult<Teacher
       ? supabase
           .from("exam_attempts")
           .select(
-            "id, exam_id, student_id, status, is_paused, paused_reason, paused_at, violations_count, submitted_at, started_at, resume_status",
+            "id, exam_id, student_id, status, is_paused, paused_reason, paused_at, violations_count, warning_count, submitted_at, started_at, resume_status",
           )
           .in("exam_id", examIds)
           .order("started_at", { ascending: false })
@@ -678,6 +695,7 @@ export async function getTeacherExamBuilderData(): Promise<ServiceResult<Teacher
             paused_reason: string | null;
             paused_at: string | null;
             violations_count: number;
+            warning_count?: number;
             submitted_at: string | null;
             started_at: string;
             resume_status: string | null;
@@ -749,6 +767,34 @@ export async function getTeacherExamBuilderData(): Promise<ServiceResult<Teacher
 
   if (phoneDetectionsRes.error) return { ok: false, error: phoneDetectionsRes.error.message };
 
+  const allProctoringRes =
+    attemptIds.length > 0
+      ? await supabase
+          .from("exam_violations")
+          .select(
+            "id, attempt_id, student_id, violation_type, severity, event_category, review_status, detection_confidence, detection_source, occurred_at",
+          )
+          .in("attempt_id", attemptIds)
+          .order("occurred_at", { ascending: false })
+          .limit(250)
+      : {
+          data: [] as Array<{
+            id: string;
+            attempt_id: string;
+            student_id: string;
+            violation_type: string;
+            severity: string;
+            event_category: string | null;
+            review_status: string;
+            detection_confidence: number | null;
+            detection_source: string | null;
+            occurred_at: string;
+          }>,
+          error: null,
+        };
+
+  if (allProctoringRes.error) return { ok: false, error: allProctoringRes.error.message };
+
   const assignedStudentIds = Array.from(
     new Set<string>([
       ...(enrollmentsRes.data ?? []).map((e) => e.student_id),
@@ -800,6 +846,7 @@ export async function getTeacherExamBuilderData(): Promise<ServiceResult<Teacher
     pausedAt: att.paused_at ?? null,
     resumeStatus: att.resume_status ?? null,
     violationsCount: att.violations_count ?? 0,
+    warningCount: att.warning_count ?? 0,
     submittedAt: att.submitted_at ?? att.started_at,
     scorePercent: scoreByAttempt.has(att.id) ? scoreByAttempt.get(att.id)! : null,
   }));
@@ -822,6 +869,28 @@ export async function getTeacherExamBuilderData(): Promise<ServiceResult<Teacher
       occurredAt: v.occurred_at,
       attemptStatus: attempt?.status ?? "unknown",
       reviewStatus: v.review_status,
+    };
+  });
+
+  const proctoringEvents = (allProctoringRes.data ?? []).map((v) => {
+    const attempt = attempts.find((a) => a.id === v.attempt_id);
+    const exam = attempt ? exams.find((e) => e.id === attempt.exam_id) : undefined;
+    const prof = profileMap.get(v.student_id);
+    return {
+      violationId: v.id,
+      attemptId: v.attempt_id,
+      examId: exam?.id ?? attempt?.exam_id ?? "",
+      examTitle: exam?.title ?? "Examination",
+      studentId: v.student_id,
+      studentName: prof?.fullName ?? "Student",
+      violationType: v.violation_type,
+      severity: v.severity,
+      eventCategory: v.event_category ?? null,
+      reviewStatus: v.review_status,
+      confidence: v.detection_confidence,
+      source: v.detection_source,
+      occurredAt: v.occurred_at,
+      warningCount: attempt?.warning_count ?? 0,
     };
   });
 
@@ -868,6 +937,7 @@ export async function getTeacherExamBuilderData(): Promise<ServiceResult<Teacher
       enrollments,
       examAttemptsSummary,
       phoneDetectionEvents,
+      proctoringEvents,
       learningResources: resourcesRes.data ?? [],
       lessons: lessonsRes.data ?? [],
       assignmentMaterials: assignmentMatsRes.data ?? [],

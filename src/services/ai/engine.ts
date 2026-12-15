@@ -1,6 +1,7 @@
 import "server-only";
 
 import zlib from "node:zlib";
+import { getGroqKeyPool } from "@/lib/ai/providers/groq-key-pool";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { Json } from "@/types";
 
@@ -2043,7 +2044,7 @@ async function invokeLearnixAiEdgeFunction(payload: Record<string, unknown>): Pr
 }
 
 async function callServerGroqCompletion(params: {
-  apiKey: string;
+  apiKeys: string[];
   model: string;
   messages: GroqChatMessagePayload[];
   tools?: Array<Record<string, unknown>>;
@@ -2072,12 +2073,16 @@ async function callServerGroqCompletion(params: {
 
   for (let attempt = 0; attempt < MAX_RETRY_ATTEMPTS; attempt++) {
     const isLastAttempt = attempt === MAX_RETRY_ATTEMPTS - 1;
+    const apiKey = params.apiKeys[Math.min(attempt, params.apiKeys.length - 1)]?.trim();
+    if (!apiKey) {
+      return { ok: false, status: 503, modelUsed: modelToUse, errorCode: "GROQ_KEY_NOT_CONFIGURED" };
+    }
     try {
       const res = await fetchImpl(GROQ_CHAT_COMPLETIONS_URL, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${params.apiKey}`,
+          Authorization: `Bearer ${apiKey}`,
         },
         body: JSON.stringify({
           model: modelToUse,
@@ -2340,7 +2345,7 @@ export async function callServerAiProvider(params: {
     }
 
     const groqRes = await callServerGroqCompletion({
-      apiKey: groqKey,
+      apiKeys: getGroqKeyPool().map((entry) => entry.key),
       model: groqModel,
       messages: [
         { role: "system", content: systemContent },
@@ -2537,7 +2542,12 @@ export async function runStudentAiAgentLoop(params: {
         }
 
         const serverRes = await callServerGroqCompletion({
-          apiKey: groqKey || "test-groq-key",
+          apiKeys:
+            getGroqKeyPool().length > 0
+              ? getGroqKeyPool().map((entry) => entry.key)
+              : params.customFetch
+                ? ["test-groq-key"]
+                : [],
           model: configuredModel,
           messages: [{ role: "system", content: params.systemInstruction }, ...messages],
           tools: normalizedTools,

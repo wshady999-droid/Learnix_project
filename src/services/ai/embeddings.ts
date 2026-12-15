@@ -647,3 +647,53 @@ export function cosineSimilarity(a: readonly number[], b: readonly number[]): nu
   if (normA <= 1e-12 || normB <= 1e-12) return 0;
   return dot / (Math.sqrt(normA) * Math.sqrt(normB));
 }
+
+export async function embedTextsWithConfiguredProvider(
+  texts: string[],
+  task: "document" | "query" = "document",
+): Promise<{ embeddings: number[][]; provider: string; model: string } | null> {
+  if (process.env.RAG_ENABLED !== "true") return null;
+  if ((process.env.RAG_EMBEDDING_PROVIDER ?? "cohere").trim().toLowerCase() !== "cohere") {
+    return null;
+  }
+
+  const apiKey = process.env.COHERE_API_KEY?.trim();
+  if (!apiKey) return null;
+
+  try {
+    const { createCohereAdapter } = await import("@/lib/ai/providers/cohere");
+    const model = process.env.COHERE_EMBEDDING_MODEL?.trim() || "embed-multilingual-v3.0";
+    const adapter = createCohereAdapter(apiKey, model);
+    const result = await adapter.embed?.(texts, task);
+    if (!result?.ok) return null;
+    return { embeddings: result.embeddings, provider: "cohere", model: result.model };
+  } catch {
+    return null;
+  }
+}
+
+export async function rerankWithConfiguredProvider(
+  query: string,
+  documents: string[],
+  topK: number,
+): Promise<Array<{ index: number; score: number }> | null> {
+  if (process.env.RAG_ENABLED !== "true") return null;
+  if ((process.env.RAG_RERANKING_PROVIDER ?? "jina").trim().toLowerCase() !== "jina") {
+    return null;
+  }
+
+  const apiKey = process.env.JINA_API_KEY?.trim();
+  if (!apiKey) return null;
+
+  try {
+    const { createJinaAdapter } = await import("@/lib/ai/providers/jina");
+    const model =
+      process.env.JINA_RERANKING_MODEL?.trim() || "jina-reranker-v2-base-multilingual";
+    const adapter = createJinaAdapter(apiKey, model);
+    const result = await adapter.rerank?.(query, documents, topK);
+    if (!result?.ok) return null;
+    return result.scores;
+  } catch {
+    return null;
+  }
+}

@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { COURSE_CATEGORIES } from "@/lib/constants/categories";
 import { validateNotPastDateTime } from "@/lib/date-validation";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requireRole } from "@/services/db/utils";
 import type { Json, ServiceResult } from "@/types";
@@ -2469,13 +2470,13 @@ export async function teacherGradeAssignmentSubmissionAction(
 // -----------------------------------------------------------------------------
 const reviewPausedAttemptSchema = z.object({
   attemptId: z.string().uuid(),
-  decision: z.enum(["approved", "rejected"]),
+  decision: z.enum(["approved", "kept_paused", "rejected"]),
   reviewNotes: z.string().trim().max(1000).optional(),
 });
 
 export async function teacherReviewPausedExamAttemptAction(
   input: z.infer<typeof reviewPausedAttemptSchema>,
-): Promise<ServiceResult<{ decision: "approved" | "rejected" }>> {
+): Promise<ServiceResult<{ decision: "approved" | "kept_paused" | "rejected" }>> {
   const auth = await requireRole(["teacher", "admin"]);
   if (!auth.ok) return auth;
 
@@ -2487,9 +2488,19 @@ export async function teacherReviewPausedExamAttemptAction(
     };
   }
 
-  const supabase = await createSupabaseServerClient();
-  const rpcDecision = parsed.data.decision === "approved" ? "approve_resume" : "cancel_attempt";
-  const rpcRes = await supabase.rpc("teacher_authorize_exam_resume", {
+  const adminClient = createSupabaseAdminClient();
+  if (!adminClient) {
+    return { ok: false, error: "Secure exam authorization service is unavailable." };
+  }
+
+  const rpcDecision =
+    parsed.data.decision === "approved"
+      ? "approve_resume"
+      : parsed.data.decision === "kept_paused"
+        ? "keep_paused"
+        : "cancel_attempt";
+  const rpcRes = await adminClient.rpc("teacher_authorize_exam_resume_trusted", {
+    p_actor_id: auth.data.userId,
     p_attempt_id: parsed.data.attemptId,
     p_decision: rpcDecision,
     p_notes: parsed.data.reviewNotes || null,
@@ -2502,7 +2513,9 @@ export async function teacherReviewPausedExamAttemptAction(
     action:
       parsed.data.decision === "approved"
         ? "teacher.exam_attempt.resume_approved"
-        : "teacher.exam_attempt.resume_rejected",
+        : parsed.data.decision === "kept_paused"
+          ? "teacher.exam_attempt.kept_paused"
+          : "teacher.exam_attempt.resume_rejected",
     entityType: "exam_attempts",
     entityId: parsed.data.attemptId,
     newValues: {
@@ -2546,8 +2559,13 @@ export async function teacherCancelExamAttemptAction(
     };
   }
 
-  const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.rpc("teacher_authorize_exam_resume", {
+  const adminClient = createSupabaseAdminClient();
+  if (!adminClient) {
+    return { ok: false, error: "Secure exam authorization service is unavailable." };
+  }
+
+  const { error } = await adminClient.rpc("teacher_authorize_exam_resume_trusted", {
+    p_actor_id: auth.data.userId,
     p_attempt_id: parsed.data.attemptId,
     p_decision: "cancel_attempt",
     p_notes: parsed.data.cancellationReason,

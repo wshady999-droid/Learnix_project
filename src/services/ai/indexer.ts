@@ -5,7 +5,11 @@ import { createHash } from "crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { chunkDocumentText } from "@/services/ai/engine";
-import { embedTextsForRag, formatPgVector } from "@/services/ai/embeddings";
+import {
+  embedTextsForRag,
+  embedTextsWithConfiguredProvider,
+  formatPgVector,
+} from "@/services/ai/embeddings";
 import { extractStructuredDocumentContent } from "@/services/ai/file-extractor";
 import type { Database, Json } from "@/types";
 
@@ -154,6 +158,14 @@ export async function indexCourseDocumentForRag(
   const embeddings = await embedTextsForRag(
     chunks.map((chunk) => `${input.sourceTitle}\n${chunk}`),
   );
+  const realEmbeddingResult = await embedTextsWithConfiguredProvider(
+    chunks.map((chunk) => `${input.sourceTitle}\n${chunk}`),
+    "document",
+  );
+  const realEmbeddings =
+    realEmbeddingResult?.embeddings.length === chunks.length
+      ? realEmbeddingResult.embeddings
+      : null;
   const nowIso = new Date().toISOString();
 
   // 3. Upsert tracking row in `ai_indexed_documents` when available
@@ -220,6 +232,9 @@ export async function indexCourseDocumentForRag(
         chunk_index: idx,
         content,
         embedding: formatPgVector(embeddings[idx]!),
+        ...(realEmbeddings?.[idx]
+          ? { embedding_v2: formatPgVector(realEmbeddings[idx]!) }
+          : {}),
         metadata: {
           ...(input.metadata ?? {}),
           pageNumber: loc.pageNumber,

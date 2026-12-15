@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   Clock,
   Lock,
+  Mic,
   MessageSquare,
   RefreshCw,
   Save,
@@ -27,6 +28,7 @@ import {
   preloadExamPhoneDetector,
   type MonitorStatus,
   type PhoneDetectionPayload,
+  type ProctoringEngineDiagnostics,
 } from "@/components/student/exam-monitor";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -46,6 +48,10 @@ import {
   sanitizeQuizOptionText,
   sanitizeQuizQuestionPrompt,
 } from "@/lib/quiz-format";
+import {
+  attachClipboardProtection,
+  type ProctoringDetectionEvent,
+} from "@/lib/proctoring";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   studentConfirmExamResumeAction,
@@ -69,6 +75,46 @@ interface LocalAnswerState {
   answerText: string;
 }
 
+type PreflightCheckState =
+  | "waiting"
+  | "audio_unavailable"
+  | "face_missing"
+  | "phone_candidate"
+  | "multiple_people"
+  | "ready"
+  | "unavailable";
+
+type PreflightDiagnosticSnapshot = ProctoringEngineDiagnostics & {
+  evaluatedAt: number;
+};
+
+function isClearPreflightVision(
+  diagnostics: ProctoringEngineDiagnostics,
+  requireAudio: boolean,
+): boolean {
+  return (
+    diagnostics.visionFrameEvaluated &&
+    diagnostics.objectModelReady &&
+    diagnostics.faceEngineMode !== "unavailable" &&
+    diagnostics.faceVisible &&
+    !diagnostics.phoneCandidateInFrame &&
+    !diagnostics.multiplePeopleCandidateInFrame &&
+    (!requireAudio || diagnostics.audioMonitorActive)
+  );
+}
+
+function hasCurrentClearPreflight(
+  diagnostics: PreflightDiagnosticSnapshot | null,
+  requireAudio: boolean,
+  now: number = Date.now(),
+): boolean {
+  return Boolean(
+    diagnostics &&
+      now - diagnostics.evaluatedAt <= 1500 &&
+      isClearPreflightVision(diagnostics, requireAudio),
+  );
+}
+
 function formatSecondsToClock(totalSec: number): string {
   const safe = Math.max(0, Math.floor(totalSec));
   const hrs = Math.floor(safe / 3600);
@@ -80,28 +126,29 @@ function formatSecondsToClock(totalSec: number): string {
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
-function describeCameraError(err: unknown): string {
+function describeMediaAccessError(err: unknown, microphoneRequested: boolean): string {
+  const devices = microphoneRequested ? "camera or microphone" : "camera";
   if (!(err instanceof Error)) {
-    return "Camera could not be started. Please check your device and browser settings.";
+    return `The ${devices} could not be started. Please check your device and browser settings.`;
   }
   const name = err.name || "";
   const msg = err.message || "";
   if (name === "NotAllowedError" || /permission|denied/i.test(msg)) {
-    return "Camera permission was denied. Click the camera icon in your browser's address bar, allow camera access for this site, then press Retry.";
+    return `${microphoneRequested ? "Camera or microphone" : "Camera"} permission was denied. Allow access for this site in your browser's address bar or site settings, then retry.`;
   }
-  if (name === "NotFoundError" || /no.*(device|camera)/i.test(msg)) {
-    return "No camera was detected on this device. Please connect a functioning webcam and press Retry.";
+  if (name === "NotFoundError" || /no.*(device|camera|microphone)/i.test(msg)) {
+    return `No required ${devices} device was detected. Connect the required device and retry.`;
   }
   if (name === "NotReadableError" || /in use|could not start/i.test(msg)) {
-    return "The camera is unavailable or currently in use by another application (Zoom, Teams, another tab). Close other camera apps, then press Retry.";
+    return `The ${devices} is unavailable or in use by another application. Close other camera or audio apps and retry.`;
   }
   if (name === "OverconstrainedError") {
-    return "Your camera does not support the required video settings. Please press Retry or select a different camera.";
+    return "Your camera does not support the requested video settings. Retry or select a different camera.";
   }
   if (name === "SecurityError") {
-    return "Camera access is blocked on insecure pages. Please use HTTPS (or localhost) to take this exam.";
+    return "Media access is blocked on insecure pages. Use HTTPS (or localhost) to take this exam.";
   }
-  return msg || "Camera could not be started. Please check your device and browser settings.";
+  return msg || `The ${devices} could not be started. Please check your device and browser settings.`;
 }
 
 function isLiveCameraStreamHealthy(
@@ -127,11 +174,50 @@ function isLiveCameraStreamHealthy(
   return true;
 }
 
+function isLiveMicrophoneStreamHealthy(stream: MediaStream | null): boolean {
+  if (!stream || !stream.active) return false;
+  const audioTracks = stream.getAudioTracks();
+  return (
+    audioTracks.length > 0 &&
+    audioTracks.every((track) => track.readyState === "live" && track.enabled)
+  );
+}
+
 function formatViolationLabel(reason: string | null): string {
   if (!reason) return "proctoring monitoring event";
   switch (reason) {
     case "PHONE_DETECTED":
       return "mobile phone detected on camera";
+    case "MULTIPLE_PEOPLE_DETECTED":
+      return "multiple people detected on camera";
+    case "FACE_NOT_DETECTED":
+      return "face absent beyond the allowed grace period";
+    case "MULTIPLE_VOICES_DETECTED":
+      return "multiple human voices detected";
+    case "WARNING_LIMIT_REACHED":
+      return "maximum warning limit reached";
+    case "SUSPICIOUS_BEHAVIOR":
+      return "suspicious behavior warning";
+    case "CAMERA_PERMISSION_REVOKED":
+      return "camera permission revoked";
+    case "CAMERA_DISCONNECTED":
+      return "camera disconnected";
+    case "CAMERA_STREAM_INTERRUPTED":
+      return "camera stream interrupted";
+    case "MICROPHONE_PERMISSION_REVOKED":
+      return "microphone permission revoked";
+    case "MICROPHONE_DISCONNECTED":
+      return "microphone disconnected";
+    case "FULLSCREEN_EXIT":
+      return "fullscreen examination mode exited";
+    case "TAB_SWITCH":
+      return "browser tab switched";
+    case "WINDOW_BLUR":
+      return "browser window lost focus";
+    case "PAGE_EXIT":
+      return "refreshing or closing the examination page";
+    case "NAVIGATION_EXIT":
+      return "leaving the examination page";
     case "camera_permission_revoked":
       return "camera permission removed during exam";
     case "camera_disconnected":
@@ -153,12 +239,23 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
   const router = useRouter();
   const { locale } = useLocale();
   const t = getStudentDictionary(locale);
+  const preflightStatusMessages: Record<PreflightCheckState, string> = {
+    waiting: t.exams.preflightWaitingMessage,
+    audio_unavailable: t.exams.preflightAudioUnavailableMessage,
+    face_missing: t.exams.preflightFaceMissingMessage,
+    phone_candidate: t.exams.preflightPhoneDetectedMessage,
+    multiple_people: t.exams.preflightMultiplePeopleMessage,
+    ready: t.exams.preflightReadyMessage,
+    unavailable: t.exams.preflightUnavailableMessage,
+  };
   const [isPending, startTransition] = useTransition();
 
   const activeAttempt = data.activeAttempt;
 
   const [cameraConsent, setCameraConsent] = useState(
-    Boolean(activeAttempt?.camera_consent_granted),
+    Boolean(activeAttempt?.camera_consent_granted) &&
+      (!(data.exam.voice_monitoring_enabled ?? true) ||
+        Boolean(activeAttempt?.microphone_consent_granted)),
   );
   const [guardianConsent, setGuardianConsent] = useState(
     Boolean(activeAttempt?.guardian_consent_confirmed),
@@ -167,13 +264,20 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [isRequestingCamera, setIsRequestingCamera] = useState(false);
-  const [, setMonitorStatus] = useState<MonitorStatus>("initializing");
+  const [monitorStatus, setMonitorStatus] = useState<MonitorStatus>("initializing");
   const [videoReady, setVideoReady] = useState(false);
+  const [activeMediaStream, setActiveMediaStream] = useState<MediaStream | null>(null);
+  const [preflightCheckState, setPreflightCheckState] =
+    useState<PreflightCheckState>("waiting");
+  const [preflightReady, setPreflightReady] = useState(false);
+  const [audioMonitorActive, setAudioMonitorActive] = useState(false);
+  const audioMonitorActiveRef = useRef(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const trackCleanupRef = useRef<(() => void) | null>(null);
   const streamActivatedAtRef = useRef<number>(0);
+  const preflightDiagnosticsRef = useRef<PreflightDiagnosticSnapshot | null>(null);
 
   const initialResumeApproved = Boolean(
     activeAttempt &&
@@ -282,11 +386,73 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
       }
       mediaStreamRef.current = null;
     }
+    setActiveMediaStream(null);
     if (videoRef.current) {
       videoRef.current.srcObject = null;
     }
     setCameraActive(false);
     setVideoReady(false);
+    preflightDiagnosticsRef.current = null;
+    audioMonitorActiveRef.current = false;
+    setAudioMonitorActive(false);
+    setPreflightCheckState("waiting");
+    setPreflightReady(false);
+  }, []);
+
+  const resetPreflightChecks = useCallback(() => {
+    preflightDiagnosticsRef.current = null;
+    audioMonitorActiveRef.current = false;
+    setAudioMonitorActive(false);
+    setPreflightCheckState("waiting");
+    setPreflightReady(false);
+    setMonitorStatus("initializing");
+  }, []);
+
+  const handlePreflightDiagnostics = useCallback((diagnostics: ProctoringEngineDiagnostics) => {
+    preflightDiagnosticsRef.current = { ...diagnostics, evaluatedAt: Date.now() };
+    audioMonitorActiveRef.current = diagnostics.audioMonitorActive;
+    setAudioMonitorActive(diagnostics.audioMonitorActive);
+    if (!diagnostics.objectModelReady || diagnostics.faceEngineMode === "unavailable") {
+      setPreflightReady(false);
+      setPreflightCheckState("unavailable");
+    } else if (!diagnostics.visionFrameEvaluated) {
+      setPreflightReady(false);
+      setPreflightCheckState("waiting");
+    } else if (diagnostics.phoneCandidateInFrame) {
+      setPreflightReady(false);
+      setPreflightCheckState("phone_candidate");
+    } else if (diagnostics.multiplePeopleCandidateInFrame) {
+      setPreflightReady(false);
+      setPreflightCheckState("multiple_people");
+    } else if (!diagnostics.faceVisible) {
+      setPreflightReady(false);
+      setPreflightCheckState("face_missing");
+    } else if (
+      (data.exam.voice_monitoring_enabled ?? true) &&
+      !diagnostics.audioMonitorActive
+    ) {
+      setPreflightReady(false);
+      setPreflightCheckState("audio_unavailable");
+    } else {
+      setPreflightReady(true);
+      setPreflightCheckState("ready");
+    }
+  }, [data.exam.voice_monitoring_enabled]);
+
+  const handleActiveProctoringDiagnostics = useCallback(
+    (diagnostics: ProctoringEngineDiagnostics) => {
+      audioMonitorActiveRef.current = diagnostics.audioMonitorActive;
+      setAudioMonitorActive(diagnostics.audioMonitorActive);
+    },
+    [],
+  );
+
+  const handlePreflightMonitorStatus = useCallback((status: MonitorStatus) => {
+    setMonitorStatus(status);
+    if (status === "error" || status === "temporarily_unavailable") {
+      setPreflightReady(false);
+      setPreflightCheckState("unavailable");
+    }
   }, []);
 
   const ensureCameraVideoReady = useCallback(async (): Promise<boolean> => {
@@ -436,8 +602,14 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
     [buildCurrentDraftAnswer, stopCameraStream],
   );
 
-  const handleUnexpectedCameraLoss = useCallback(
-    (reason: "camera_permission_revoked" | "camera_disconnected", message: string) => {
+  const handleUnexpectedMediaLoss = useCallback(
+    (
+      reason:
+        | "camera_permission_revoked"
+        | "camera_disconnected"
+        | "microphone_disconnected",
+      message: string,
+    ) => {
       if (reason === "camera_disconnected") {
         const stream = mediaStreamRef.current;
         const video = videoRef.current;
@@ -445,6 +617,13 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
           cameraLossStrikesRef.current = 0;
           return;
         }
+      }
+      if (
+        reason === "microphone_disconnected" &&
+        (!(data.exam.voice_monitoring_enabled ?? true) ||
+          isLiveMicrophoneStreamHealthy(mediaStreamRef.current))
+      ) {
+        return;
       }
       stopCameraStream();
       setCameraVerified(false);
@@ -457,19 +636,25 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
         !awaitingReVerifyRef.current &&
         !isSubmittingRef.current
       ) {
-        toast.error("Camera access is required during examinations. Your exam has been paused.");
+        toast.error(
+          reason === "microphone_disconnected"
+            ? "Microphone access is required during this examination. Your exam has been paused."
+            : "Camera access is required during examinations. Your exam has been paused.",
+        );
         void recordViolation(reason, "critical", { reason: message }, true);
       } else {
         toast.warning(message);
       }
     },
-    [recordViolation, stopCameraStream],
+    [data.exam.voice_monitoring_enabled, recordViolation, stopCameraStream],
   );
 
   const requestCameraStream = useCallback(async (): Promise<boolean> => {
+    const microphoneRequested = data.exam.voice_monitoring_enabled ?? true;
     setCameraError(null);
     setIsRequestingCamera(true);
     setCameraVerified(false);
+    resetPreflightChecks();
 
     if (trackCleanupRef.current) {
       trackCleanupRef.current();
@@ -484,7 +669,7 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
 
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
       setCameraError(
-        "Your browser does not support camera access, or the page is not served over HTTPS. Please use a modern browser over HTTPS (or localhost).",
+        `Your browser does not support ${microphoneRequested ? "camera and microphone" : "camera"} access, or the page is not served over HTTPS. Use a modern browser over HTTPS (or localhost).`,
       );
       setIsRequestingCamera(false);
       return false;
@@ -515,42 +700,69 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
           height: { ideal: 480 },
           frameRate: { ideal: 15, max: 30 },
         },
-        audio: false,
+        audio: microphoneRequested
+          ? {
+              echoCancellation: true,
+              noiseSuppression: true,
+              autoGainControl: true,
+            }
+          : false,
       });
     } catch (err) {
-      setCameraError(describeCameraError(err));
+      setCameraError(describeMediaAccessError(err, microphoneRequested));
       setIsRequestingCamera(false);
       return false;
     }
 
-    if (!isLiveCameraStreamHealthy(stream, null, false)) {
+    if (
+      !isLiveCameraStreamHealthy(stream, null, false) ||
+      (microphoneRequested && !isLiveMicrophoneStreamHealthy(stream))
+    ) {
+      const microphoneUnavailable =
+        microphoneRequested && !isLiveMicrophoneStreamHealthy(stream);
       for (const tr of stream.getTracks()) tr.stop();
       setCameraError(
-        "Camera stream could not be activated. Ensure your camera is connected and not blocked by a hardware privacy shutter or another app.",
+        microphoneUnavailable
+          ? "The microphone did not provide a live audio stream. Check its permission and device, then retry."
+          : "Camera stream could not be activated. Ensure your camera is connected and not blocked by a hardware privacy shutter or another app.",
       );
       setIsRequestingCamera(false);
       return false;
     }
 
     mediaStreamRef.current = stream;
+    setActiveMediaStream(stream);
     streamActivatedAtRef.current = Date.now();
     setCameraActive(true);
 
-    // Attach immediate listeners only for tracks that have actually ended.
-    const tracks = stream.getVideoTracks();
-    const onTrackEnded = () => {
+    const videoTracks = stream.getVideoTracks();
+    const onVideoTrackEnded = () => {
       if (mediaStreamRef.current !== stream) return;
-      handleUnexpectedCameraLoss(
+      handleUnexpectedMediaLoss(
         "camera_permission_revoked",
         "Camera stream ended or camera permission was revoked. Restore camera access to continue.",
       );
     };
-    for (const tr of tracks) {
-      tr.addEventListener("ended", onTrackEnded);
+    for (const track of videoTracks) {
+      track.addEventListener("ended", onVideoTrackEnded);
+    }
+    const audioTracks = stream.getAudioTracks();
+    const onAudioTrackEnded = () => {
+      if (mediaStreamRef.current !== stream) return;
+      handleUnexpectedMediaLoss(
+        "microphone_disconnected",
+        "Microphone stream ended or microphone permission was revoked. Restore microphone access to continue.",
+      );
+    };
+    for (const track of audioTracks) {
+      track.addEventListener("ended", onAudioTrackEnded);
     }
     trackCleanupRef.current = () => {
-      for (const tr of tracks) {
-        tr.removeEventListener("ended", onTrackEnded);
+      for (const track of videoTracks) {
+        track.removeEventListener("ended", onVideoTrackEnded);
+      }
+      for (const track of audioTracks) {
+        track.removeEventListener("ended", onAudioTrackEnded);
       }
     };
 
@@ -581,11 +793,18 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
       await new Promise((resolve) => setTimeout(resolve, 120));
     }
 
-    if (!isLiveCameraStreamHealthy(stream, videoRef.current, Boolean(videoRef.current))) {
+    if (
+      !isLiveCameraStreamHealthy(stream, videoRef.current, Boolean(videoRef.current)) ||
+      (microphoneRequested && !isLiveMicrophoneStreamHealthy(stream))
+    ) {
+      const microphoneUnavailable =
+        microphoneRequested && !isLiveMicrophoneStreamHealthy(stream);
       stopCameraStream();
       setCameraVerified(false);
       setCameraError(
-        "Camera did not produce an active video stream. Please verify your webcam is functioning and uncovered, then retry.",
+        microphoneUnavailable
+          ? "The microphone stopped before verification completed. Check its permission and retry."
+          : "Camera did not produce an active video stream. Please verify your webcam is functioning and uncovered, then retry.",
       );
       setIsRequestingCamera(false);
       return false;
@@ -601,7 +820,94 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
     void preloadExamPhoneDetector().catch(() => undefined);
 
     return true;
-  }, [handleUnexpectedCameraLoss, stopCameraStream]);
+  }, [
+    data.exam.voice_monitoring_enabled,
+    handleUnexpectedMediaLoss,
+    resetPreflightChecks,
+    stopCameraStream,
+  ]);
+
+  useEffect(() => {
+    if (
+      !cameraVerified ||
+      !videoReady ||
+      (activeAttempt && !awaitingCameraReVerify)
+    ) {
+      return;
+    }
+
+    const updatePreflightState = () => {
+      const diagnostics = preflightDiagnosticsRef.current;
+      const now = Date.now();
+
+      if (monitorStatus === "error" || monitorStatus === "temporarily_unavailable") {
+        setPreflightReady(false);
+        setPreflightCheckState("unavailable");
+        return;
+      }
+
+      if (!diagnostics) {
+        setPreflightReady(false);
+        setPreflightCheckState("waiting");
+        return;
+      }
+
+      if (
+        now - diagnostics.evaluatedAt > 1500 ||
+        !diagnostics.objectModelReady ||
+        diagnostics.faceEngineMode === "unavailable"
+      ) {
+        setPreflightReady(false);
+        setPreflightCheckState(
+          monitorStatus === "active" ? "unavailable" : "waiting",
+        );
+        return;
+      }
+
+      if (!diagnostics.visionFrameEvaluated) {
+        setPreflightReady(false);
+        setPreflightCheckState("waiting");
+        return;
+      }
+      if (diagnostics.phoneCandidateInFrame) {
+        setPreflightReady(false);
+        setPreflightCheckState("phone_candidate");
+        return;
+      }
+      if (diagnostics.multiplePeopleCandidateInFrame) {
+        setPreflightReady(false);
+        setPreflightCheckState("multiple_people");
+        return;
+      }
+      if (!diagnostics.faceVisible) {
+        setPreflightReady(false);
+        setPreflightCheckState("face_missing");
+        return;
+      }
+      if (
+        (data.exam.voice_monitoring_enabled ?? true) &&
+        !diagnostics.audioMonitorActive
+      ) {
+        setPreflightReady(false);
+        setPreflightCheckState("audio_unavailable");
+        return;
+      }
+
+      setPreflightReady(true);
+      setPreflightCheckState("ready");
+    };
+
+    updatePreflightState();
+    const interval = setInterval(updatePreflightState, 200);
+    return () => clearInterval(interval);
+  }, [
+    activeAttempt,
+    awaitingCameraReVerify,
+    cameraVerified,
+    data.exam.voice_monitoring_enabled,
+    monitorStatus,
+    videoReady,
+  ]);
 
   // Realtime subscription for teacher resume approval or attempt cancellation
   useEffect(() => {
@@ -660,7 +966,7 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
       if (disposed || !permStatus) return;
       if (permStatus.state !== "granted") {
         if (cameraVerified || cameraActive || (activeAttemptRef.current && !isPausedRef.current)) {
-          handleUnexpectedCameraLoss(
+          handleUnexpectedMediaLoss(
             "camera_permission_revoked",
             "Camera permission was revoked in your browser. Restore camera permission to start or continue the examination.",
           );
@@ -683,7 +989,7 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
         permStatus.removeEventListener("change", handlePermChange);
       }
     };
-  }, [cameraActive, cameraVerified, handleUnexpectedCameraLoss]);
+  }, [cameraActive, cameraVerified, handleUnexpectedMediaLoss]);
 
   // Continuous stream-health watchdog (covers pre-exam verified stream AND active exam stream)
   useEffect(() => {
@@ -708,20 +1014,33 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
 
       const graceElapsed = Date.now() - streamActivatedAtRef.current > 3500;
       if (stream) {
-        const healthy = isLiveCameraStreamHealthy(stream, video, graceElapsed && Boolean(video));
-        if (!healthy) {
+        const cameraHealthy = isLiveCameraStreamHealthy(
+          stream,
+          video,
+          graceElapsed && Boolean(video),
+        );
+        if (!cameraHealthy) {
           if (graceElapsed) {
             cameraLossStrikesRef.current += 1;
           }
           if (cameraLossStrikesRef.current >= 5) {
             cameraLossStrikesRef.current = 0;
-            handleUnexpectedCameraLoss(
+            handleUnexpectedMediaLoss(
               "camera_disconnected",
               "Camera stream stopped or disconnected. Camera access is mandatory for examinations.",
             );
           }
         } else {
           cameraLossStrikesRef.current = 0;
+          if (
+            (data.exam.voice_monitoring_enabled ?? true) &&
+            !isLiveMicrophoneStreamHealthy(stream)
+          ) {
+            handleUnexpectedMediaLoss(
+              "microphone_disconnected",
+              "Microphone stream stopped or disconnected. Microphone access is required for voice monitoring.",
+            );
+          }
         }
       }
     }, 1000);
@@ -732,7 +1051,8 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
     awaitingCameraReVerify,
     cameraActive,
     cameraVerified,
-    handleUnexpectedCameraLoss,
+    data.exam.voice_monitoring_enabled,
+    handleUnexpectedMediaLoss,
     isPaused,
     videoReady,
   ]);
@@ -862,6 +1182,88 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
     },
     [buildCurrentDraftAnswer, router, stopCameraStream],
   );
+
+  const handleUnifiedCriticalViolation = useCallback(
+    async (event: ProctoringDetectionEvent) => {
+      await recordViolation(
+        event.eventType,
+        event.severity,
+        {
+          description: event.description,
+          studentMessage: event.studentMessage,
+          subtype: event.subtype,
+          moduleId: event.moduleId,
+          detectionSource: event.source,
+          metadata: event.metadata,
+        },
+        true,
+      );
+    },
+    [recordViolation],
+  );
+
+  const handleUnifiedWarningViolation = useCallback(
+    async (event: ProctoringDetectionEvent) => {
+      toast.warning(event.studentMessage, {
+        position: "bottom-center",
+        duration: 5000,
+        className: "border-amber-400/50 bg-amber-950/95 text-amber-50 shadow-xl",
+      });
+      await recordViolation(
+        event.eventType,
+        event.severity === "critical" ? "high" : event.severity,
+        {
+          description: event.description,
+          studentMessage: event.studentMessage,
+          subtype: event.subtype,
+          moduleId: event.moduleId,
+          detectionSource: event.source,
+          metadata: event.metadata,
+        },
+        false,
+      );
+    },
+    [recordViolation],
+  );
+
+  useEffect(() => {
+    if (
+      !activeAttempt ||
+      isPaused ||
+      awaitingCameraReVerify ||
+      !(data.exam.voice_monitoring_enabled ?? true) ||
+      audioMonitorActive
+    ) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      if (audioMonitorActiveRef.current || isPausedRef.current) return;
+      toast.warning(
+        "Microphone voice analysis is unavailable. The exam will pause to protect exam integrity.",
+        {
+          position: "bottom-center",
+          duration: 6000,
+          className: "border-amber-400/50 bg-amber-950/95 text-amber-50 shadow-xl",
+        },
+      );
+      void recordViolation(
+        "microphone_disconnected",
+        "critical",
+        { reason: "Microphone voice-analysis engine remained inactive" },
+        true,
+      );
+    }, 8000);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    activeAttempt,
+    audioMonitorActive,
+    awaitingCameraReVerify,
+    data.exam.voice_monitoring_enabled,
+    isPaused,
+    recordViolation,
+  ]);
 
   const handleFinalSubmit = useCallback(
     async (dueToExpiration = false) => {
@@ -1047,20 +1449,14 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
       }
     };
 
-    const handleCopyOrCut = (e: ClipboardEvent) => {
-      e.preventDefault();
-      toast.warning("Copying examination content is disabled.");
-      void recordViolation("copy_attempt", "medium", { eventType: e.type }, false);
-    };
-
     const handleContextMenu = (e: MouseEvent) => {
       e.preventDefault();
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && ["p", "c", "s"].includes(e.key.toLowerCase())) {
+      if ((e.ctrlKey || e.metaKey) && ["p", "s"].includes(e.key.toLowerCase())) {
         e.preventDefault();
-        toast.warning("Printing and copying shortcuts are disabled during active examinations.");
+        toast.warning("Printing and saving shortcuts are disabled during active examinations.");
         void recordViolation("prohibited_shortcut", "medium", { key: e.key }, false);
       }
       if (e.key === "PrintScreen") {
@@ -1147,21 +1543,23 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
     document.addEventListener("visibilitychange", handleVisibilityChange);
     window.addEventListener("blur", handleWindowBlur);
     document.addEventListener("fullscreenchange", handleFullscreenChange);
-    document.addEventListener("copy", handleCopyOrCut);
-    document.addEventListener("cut", handleCopyOrCut);
     document.addEventListener("contextmenu", handleContextMenu);
     window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("beforeunload", handleBeforeUnload);
     window.addEventListener("pagehide", handlePageHide);
+    const detachClipboardProtection = attachClipboardProtection({
+      onDetection: (event) => {
+        void handleUnifiedWarningViolation(event);
+      },
+    });
 
     return () => {
+      detachClipboardProtection();
       document.removeEventListener("click", handleDocumentLinkClick, true);
       window.removeEventListener("popstate", handlePopState);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("blur", handleWindowBlur);
       document.removeEventListener("fullscreenchange", handleFullscreenChange);
-      document.removeEventListener("copy", handleCopyOrCut);
-      document.removeEventListener("cut", handleCopyOrCut);
       document.removeEventListener("contextmenu", handleContextMenu);
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("beforeunload", handleBeforeUnload);
@@ -1172,6 +1570,7 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
     awaitingCameraReVerify,
     buildCurrentDraftAnswer,
     data.exam.id,
+    handleUnifiedWarningViolation,
     isPaused,
     recordViolation,
   ]);
@@ -1246,16 +1645,37 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
 
   async function handleStartExam() {
     // Re-verify live camera stream AND permission state right before entering the exam
-    if (
+    const microphoneRequired = data.exam.voice_monitoring_enabled ?? true;
+    const cameraUnavailable =
       !cameraVerified ||
-      !isLiveCameraStreamHealthy(mediaStreamRef.current, videoRef.current, true)
-    ) {
+      !isLiveCameraStreamHealthy(mediaStreamRef.current, videoRef.current, true);
+    const microphoneUnavailable =
+      microphoneRequired && !isLiveMicrophoneStreamHealthy(mediaStreamRef.current);
+    if (cameraUnavailable || microphoneUnavailable) {
       stopCameraStream();
       setCameraVerified(false);
+      const microphoneFailed = !cameraUnavailable && microphoneUnavailable;
       setCameraError(
-        "Your camera stream is not active or permission was revoked. Please enable and verify your camera before starting the examination.",
+        microphoneFailed
+          ? "A live microphone stream is required for this exam. Allow microphone access and verify your devices again."
+          : "Your camera stream is not active or permission was revoked. Please enable and verify your camera before starting the examination.",
       );
-      toast.error("Active camera verification is mandatory before entering the examination.");
+      toast.error(
+        microphoneFailed
+          ? "Camera and microphone verification are required before entering this examination."
+          : "Active camera verification is mandatory before entering the examination.",
+      );
+      return;
+    }
+
+    if (
+      !preflightReady ||
+      !hasCurrentClearPreflight(
+        preflightDiagnosticsRef.current,
+        data.exam.voice_monitoring_enabled ?? true,
+      )
+    ) {
+      toast.error(t.exams.preflightStartBlockedMessage);
       return;
     }
 
@@ -1284,6 +1704,15 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
     }
 
     if (!(await ensureCameraVideoReady())) return;
+    if (
+      !hasCurrentClearPreflight(
+        preflightDiagnosticsRef.current,
+        data.exam.voice_monitoring_enabled ?? true,
+      )
+    ) {
+      toast.error(t.exams.preflightStartBlockedMessage);
+      return;
+    }
 
     startTransition(async () => {
       const res = await studentStartExamAttemptAction({
@@ -1291,6 +1720,10 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
         cameraConsentGranted: cameraConsent,
         guardianConsentConfirmed: guardianConsent,
         cameraVerified: true,
+        microphoneConsentGranted: microphoneRequired && cameraConsent,
+        microphoneVerified: microphoneRequired
+          ? isLiveMicrophoneStreamHealthy(mediaStreamRef.current)
+          : true,
       });
       if (!res.ok) {
         toast.error(res.error);
@@ -1302,21 +1735,49 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
 
   async function handleResumeAfterCameraVerify() {
     if (!activeAttempt) return;
-    if (
+    const microphoneRequired = data.exam.voice_monitoring_enabled ?? true;
+    const cameraUnavailable =
       !cameraVerified ||
+      !isLiveCameraStreamHealthy(mediaStreamRef.current, videoRef.current, true);
+    const microphoneUnavailable =
+      microphoneRequired && !isLiveMicrophoneStreamHealthy(mediaStreamRef.current);
+    if (
       !cameraConsent ||
-      !isLiveCameraStreamHealthy(mediaStreamRef.current, videoRef.current, true)
+      cameraUnavailable ||
+      microphoneUnavailable
     ) {
       stopCameraStream();
       setCameraVerified(false);
       setCameraError(
-        "A live, functioning camera stream and consent confirmation are required before resuming.",
+        !cameraUnavailable && microphoneUnavailable
+          ? "A live microphone stream is required for this exam. Allow microphone access and verify your devices again."
+          : "A live, functioning camera stream and consent confirmation are required before resuming.",
       );
       toast.error("Please verify your live camera and confirm consent before resuming.");
       return;
     }
 
+    if (
+      !preflightReady ||
+      !hasCurrentClearPreflight(
+        preflightDiagnosticsRef.current,
+        data.exam.voice_monitoring_enabled ?? true,
+      )
+    ) {
+      toast.error(t.exams.preflightStartBlockedMessage);
+      return;
+    }
+
     if (!(await ensureCameraVideoReady())) return;
+    if (
+      !hasCurrentClearPreflight(
+        preflightDiagnosticsRef.current,
+        data.exam.voice_monitoring_enabled ?? true,
+      )
+    ) {
+      toast.error(t.exams.preflightStartBlockedMessage);
+      return;
+    }
 
     startTransition(async () => {
       const res = await studentConfirmExamResumeAction({
@@ -1324,6 +1785,9 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
         attemptId: activeAttempt.id,
         cameraVerified: true,
         cameraConsentGranted: cameraConsent,
+        microphoneVerified: microphoneRequired
+          ? isLiveMicrophoneStreamHealthy(mediaStreamRef.current)
+          : true,
       });
 
       if (!res.ok) {
@@ -1388,9 +1852,10 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
               <CardTitle className="mt-3 text-xl">Camera Re-Verification Required</CardTitle>
               <CardDescription className="text-xs leading-relaxed">
                 Your instructor authorized resuming &quot;{data.exam.title}&quot;. Before your timer
-                resumes ({formatSecondsToClock(remainingSeconds)} remaining), please activate and
-                verify a live camera stream. Your saved answers ({answeredCount} /{" "}
-                {data.questions.length}) are preserved.
+                resumes ({formatSecondsToClock(remainingSeconds)} remaining), please allow and
+                verify camera access
+                {(data.exam.voice_monitoring_enabled ?? true) ? " and microphone access" : ""}. Your saved
+                answers ({answeredCount} / {data.questions.length}) are preserved.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4 text-xs">
@@ -1408,6 +1873,35 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
                 className="aspect-video max-h-44 w-full rounded-lg border border-border bg-black object-cover"
               />
 
+              {cameraActive && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className={`rounded-lg border p-3 ${
+                    preflightReady
+                      ? "border-green-500/40 bg-green-500/10 text-green-700 dark:text-green-300"
+                      : "border-border bg-muted/40 text-muted-foreground"
+                  }`}
+                >
+                  {preflightStatusMessages[preflightCheckState]}
+                </div>
+              )}
+
+              {cameraActive && videoReady && (
+                <ExamAiMonitor
+                  videoRef={videoRef}
+                  enabled={true}
+                  voiceMonitoringEnabled={data.exam.voice_monitoring_enabled ?? true}
+                  mediaStream={activeMediaStream}
+                  onDiagnosticsChange={handlePreflightDiagnostics}
+                  onStatusChange={handlePreflightMonitorStatus}
+                />
+              )}
+
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {t.exams.mediaPermissionHint}
+              </p>
+
               {cameraError && <p className="text-xs text-destructive">{cameraError}</p>}
 
               <div className="flex flex-wrap items-center justify-center gap-2.5">
@@ -1415,18 +1909,29 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
                   type="button"
                   variant="outline"
                   size="sm"
-                  disabled={isRequestingCamera || cameraVerified}
+                  disabled={isRequestingCamera || cameraVerified || !cameraConsent}
                   onClick={() => void requestCameraStream()}
                 >
                   <Camera className="size-3.5" />
+                  {(data.exam.voice_monitoring_enabled ?? true) && (
+                    <Mic className="size-3.5" />
+                  )}
                   <span>
                     {cameraVerified
-                      ? t.exams.cameraVerifiedBadge
+                      ? (data.exam.voice_monitoring_enabled ?? true)
+                        ? t.exams.cameraMicrophoneVerifiedBadge
+                        : t.exams.cameraVerifiedBadge
                       : isRequestingCamera
-                        ? "Starting camera..."
+                        ? (data.exam.voice_monitoring_enabled ?? true)
+                          ? t.exams.startingCameraMicrophoneMessage
+                          : t.exams.startingCameraMessage
                         : cameraError
-                          ? "Retry Camera"
-                          : t.exams.verifyCameraButton}
+                          ? (data.exam.voice_monitoring_enabled ?? true)
+                            ? t.exams.retryCameraMicrophoneButton
+                            : t.exams.retryCameraButton
+                          : (data.exam.voice_monitoring_enabled ?? true)
+                            ? t.exams.verifyCameraMicrophoneButton
+                            : t.exams.verifyCameraButton}
                   </span>
                 </Button>
                 <label className="flex cursor-pointer items-start gap-2.5">
@@ -1444,7 +1949,12 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
                   type="button"
                   variant="gold"
                   size="sm"
-                  disabled={isPending || !cameraVerified || !cameraConsent}
+                  disabled={
+                    isPending ||
+                    !cameraVerified ||
+                    !cameraConsent ||
+                    !preflightReady
+                  }
                   onClick={handleResumeAfterCameraVerify}
                 >
                   <ShieldCheck className="size-3.5" />
@@ -1461,6 +1971,10 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
       const isPhonePaused = pausedReason === "PHONE_DETECTED";
       const isCameraPaused =
         pausedReason === "camera_permission_revoked" || pausedReason === "camera_disconnected";
+      const isMicrophonePaused =
+        pausedReason === "microphone_disconnected" ||
+        pausedReason === "MICROPHONE_PERMISSION_REVOKED" ||
+        pausedReason === "MICROPHONE_DISCONNECTED";
       return (
         <div className="mx-auto max-w-xl py-10">
           <Card className="border-destructive/50 bg-card text-foreground shadow-xl backdrop-blur-xl">
@@ -1473,13 +1987,15 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
                   ? "Examination Paused — Mobile Phone Detected"
                   : isCameraPaused
                     ? "Examination Paused — Camera Access Required"
+                    : isMicrophonePaused
+                      ? "Examination Paused — Microphone Access Required"
                     : "Examination Paused — Instructor Authorization Required"}
               </CardTitle>
               <CardDescription className="text-xs leading-relaxed">
-                A proctoring security event (
+                Examination Paused — Instructor Authorization Required. A proctoring security event (
                 <strong className="text-foreground">{formatViolationLabel(pausedReason)}</strong>)
                 was recorded
-                {pausedAtIso ? ` at ${pausedAtIso.slice(11, 19)} UTC` : ""}. Your examination timer
+                {pausedAtIso ? ` at ${pausedAtIso.replace("T", " ").slice(0, 19)} UTC` : ""}. Your examination timer
                 has been stopped at{" "}
                 <strong className="text-foreground">
                   {formatSecondsToClock(remainingSeconds)}
@@ -1502,9 +2018,24 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
                   for your instructor&apos;s authorization to resume.
                 </div>
               )}
+              {isMicrophonePaused && (
+                <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-3.5 text-destructive">
+                  <strong>Microphone Access Required:</strong> Voice monitoring is enabled for this
+                  examination. Restore browser microphone permission while waiting for your
+                  instructor&apos;s authorization to resume.
+                </div>
+              )}
               <div className="rounded-xl border border-border bg-muted p-3.5 text-muted-foreground">
                 You cannot continue this examination until your instructor authorizes resumption.
                 This page updates automatically in real time as soon as authorization is granted.
+                Current authorization status:{" "}
+                <strong className="text-foreground">
+                  {activeAttempt.resume_status === "approved"
+                    ? "Authorized"
+                    : activeAttempt.resume_status === "kept_paused"
+                      ? "Kept paused by instructor"
+                      : "Pending instructor review"}
+                </strong>
               </div>
               {violationReportError && (
                 <div
@@ -1815,12 +2346,33 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
 
                 {cameraError && <p className="text-xs text-destructive">{cameraError}</p>}
 
+                {(data.exam.voice_monitoring_enabled ?? true) && (
+                  <p
+                    role="status"
+                    aria-live="polite"
+                    className={`rounded-lg border p-2 text-xs ${
+                      audioMonitorActive
+                        ? "border-green-500/40 bg-green-500/10 text-green-700 dark:text-green-300"
+                        : "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200"
+                    }`}
+                  >
+                    {audioMonitorActive
+                      ? "Microphone voice monitoring is active."
+                      : "Microphone voice monitoring is reconnecting. Click or tap the exam page to activate it."}
+                  </p>
+                )}
+
                 {cameraActive && videoReady && (
                   <ExamAiMonitor
                     videoRef={videoRef}
                     enabled={true}
+                    voiceMonitoringEnabled={data.exam.voice_monitoring_enabled ?? true}
+                    mediaStream={activeMediaStream}
+                    onCriticalViolation={handleUnifiedCriticalViolation}
+                    onWarningViolation={handleUnifiedWarningViolation}
                     onPhoneDetected={handleAiPhoneDetected}
                     onStatusChange={setMonitorStatus}
+                    onDiagnosticsChange={handleActiveProctoringDiagnostics}
                   />
                 )}
               </CardContent>
@@ -2207,6 +2759,9 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
             <p className="mt-1.5 leading-relaxed text-muted-foreground">
               {t.exams.privacyNoticeBody}
             </p>
+            <p className="mt-2 leading-relaxed text-muted-foreground">
+              {t.exams.monitoringSafeguardsNotice}
+            </p>
             <p className="mt-2 flex items-start gap-2 text-[11px] text-muted-foreground">
               <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-gold-foreground" />
               <span>{t.exams.browserLimitationNotice}</span>
@@ -2222,29 +2777,53 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="flex items-center gap-2 font-semibold text-foreground">
                 <Camera className="size-4 text-gold-foreground" />
-                <span>{t.exams.cameraRequiredBadge}</span>
+                {(data.exam.voice_monitoring_enabled ?? true) && (
+                  <Mic className="size-4 text-gold-foreground" />
+                )}
+                <span>
+                  {(data.exam.voice_monitoring_enabled ?? true)
+                    ? t.exams.cameraMicrophoneRequiredBadge
+                    : t.exams.cameraRequiredBadge}
+                </span>
               </span>
               {cameraVerified ? (
-                <Badge variant="gold">{t.exams.cameraVerifiedBadge}</Badge>
+                <Badge variant="gold">
+                  {(data.exam.voice_monitoring_enabled ?? true)
+                    ? t.exams.cameraMicrophoneVerifiedBadge
+                    : t.exams.cameraVerifiedBadge}
+                </Badge>
               ) : (
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  disabled={isRequestingCamera}
+                  disabled={isRequestingCamera || !cameraConsent || !guardianConsent}
                   onClick={() => void requestCameraStream()}
                 >
                   <Camera className="size-3.5" />
+                  {(data.exam.voice_monitoring_enabled ?? true) && (
+                    <Mic className="size-3.5" />
+                  )}
                   <span>
                     {isRequestingCamera
-                      ? "Starting camera..."
+                      ? (data.exam.voice_monitoring_enabled ?? true)
+                        ? t.exams.startingCameraMicrophoneMessage
+                        : t.exams.startingCameraMessage
                       : cameraError
-                        ? "Retry Camera"
-                        : t.exams.verifyCameraButton}
+                        ? (data.exam.voice_monitoring_enabled ?? true)
+                          ? t.exams.retryCameraMicrophoneButton
+                          : t.exams.retryCameraButton
+                        : (data.exam.voice_monitoring_enabled ?? true)
+                          ? t.exams.verifyCameraMicrophoneButton
+                          : t.exams.verifyCameraButton}
                   </span>
                 </Button>
               )}
             </div>
+
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {t.exams.mediaPermissionHint}
+            </p>
 
             {cameraError && <p className="text-xs text-destructive">{cameraError}</p>}
 
@@ -2259,6 +2838,31 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
                   : "hidden"
               }
             />
+
+            {cameraActive && (
+              <div
+                role="status"
+                aria-live="polite"
+                className={`rounded-lg border p-3 text-xs ${
+                  preflightReady
+                    ? "border-green-500/40 bg-green-500/10 text-green-700 dark:text-green-300"
+                    : "border-border bg-muted/40 text-muted-foreground"
+                }`}
+              >
+                {preflightStatusMessages[preflightCheckState]}
+              </div>
+            )}
+
+            {cameraActive && videoReady && (
+              <ExamAiMonitor
+                videoRef={videoRef}
+                enabled={true}
+                voiceMonitoringEnabled={data.exam.voice_monitoring_enabled ?? true}
+                mediaStream={activeMediaStream}
+                onDiagnosticsChange={handlePreflightDiagnostics}
+                onStatusChange={handlePreflightMonitorStatus}
+              />
+            )}
 
             <label className="flex cursor-pointer items-start gap-2.5">
               <input
@@ -2299,7 +2903,13 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
             <Button
               variant="gold"
               size="lg"
-              disabled={isPending || !cameraVerified || !cameraConsent || !guardianConsent}
+              disabled={
+                isPending ||
+                !cameraVerified ||
+                !preflightReady ||
+                !cameraConsent ||
+                !guardianConsent
+              }
               onClick={() => void handleStartExam()}
             >
               <ShieldCheck className="size-4" />

@@ -481,6 +481,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
         pausedAt: null,
         resumeStatus: "pending",
         violationsCount: 1,
+        warningCount: 0,
         submittedAt: null,
         scorePercent: null,
       });
@@ -539,6 +540,23 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
       }
       setHandledReviewAttemptId(attemptId);
       toast.success("Student approved to continue. Camera re-verification is required on resume.");
+      router.refresh();
+    });
+  }
+
+  async function handleKeepPaused(attemptId: string) {
+    startTransition(async () => {
+      const res = await teacherReviewPausedExamAttemptAction({
+        attemptId,
+        decision: "kept_paused",
+        reviewNotes: "Violation reviewed. The instructor kept the examination paused.",
+      });
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      setHandledReviewAttemptId(attemptId);
+      toast.success("The examination remains paused.");
       router.refresh();
     });
   }
@@ -1470,6 +1488,9 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
           {reviewRequiredAttempts.map((att) => {
             const exam = data.exams.find((e) => e.id === att.examId);
             const student = data.assignedStudents.find((s) => s.id === att.studentId);
+            const latestViolation = data.proctoringEvents.find(
+              (event) => event.attemptId === att.attemptId,
+            );
             return (
               <div
                 key={att.attemptId}
@@ -1488,10 +1509,33 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                     {exam?.title ?? "Examination"} • {att.pausedReason ?? "Proctoring event"}
                   </p>
                   <p className="text-[11px] text-muted-foreground">
-                    Violations: {att.violationsCount}
+                    Violations: {att.violationsCount} • Warnings: {att.warningCount}/5
                   </p>
+                  {latestViolation && (
+                    <p className="text-[11px] text-muted-foreground">
+                      Latest: {latestViolation.violationType.replace(/_/g, " ")} •{" "}
+                      {latestViolation.severity} • {latestViolation.occurredAt.replace("T", " ").slice(0, 19)} UTC
+                      {typeof latestViolation.confidence === "number"
+                        ? ` • Confidence ${(latestViolation.confidence * 100).toFixed(1)}%`
+                        : ""}
+                    </p>
+                  )}
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setSelectedExamId(att.examId);
+                      toast.info(
+                        `Review ${att.pausedReason ?? "the proctoring violation"} for attempt ${att.attemptId}.`,
+                      );
+                    }}
+                  >
+                    <Eye className="mr-1 size-3" />
+                    <span>Review Violation</span>
+                  </Button>
                   <Button
                     type="button"
                     variant="gold"
@@ -1501,6 +1545,16 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                   >
                     <UserCheck className="mr-1 size-3" />
                     <span>Allow Continue</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isPending}
+                    onClick={() => void handleKeepPaused(att.attemptId)}
+                  >
+                    <ShieldCheck className="mr-1 size-3" />
+                    <span>Keep Exam Paused</span>
                   </Button>
                   <Button
                     type="button"

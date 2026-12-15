@@ -202,14 +202,32 @@ export interface StudentDictionary {
     passingScoreLabel: string;
     proctoredBadge: string;
     cameraRequiredBadge: string;
+    cameraMicrophoneRequiredBadge: string;
     instructionsHeading: string;
     privacyNoticeHeading: string;
     privacyNoticeBody: string;
+    monitoringSafeguardsNotice: string;
+    mediaPermissionHint: string;
     browserLimitationNotice: string;
     cameraConsentCheckboxLabel: string;
     guardianConsentCheckboxLabel: string;
     verifyCameraButton: string;
+    verifyCameraMicrophoneButton: string;
+    startingCameraMessage: string;
+    startingCameraMicrophoneMessage: string;
+    retryCameraButton: string;
+    retryCameraMicrophoneButton: string;
     cameraVerifiedBadge: string;
+    cameraMicrophoneVerifiedBadge: string;
+    preflightWaitingMessage: string;
+    preflightAudioUnavailableMessage: string;
+    preflightFaceMissingMessage: string;
+    preflightPhoneDetectedMessage: string;
+    preflightMultiplePeopleMessage: string;
+    preflightConfirmingMessage: string;
+    preflightReadyMessage: string;
+    preflightUnavailableMessage: string;
+    preflightStartBlockedMessage: string;
     confirmStartExamButton: string;
     timeRemainingLabel: string;
     autoSavedBadge: string;
@@ -453,18 +471,45 @@ const en: StudentDictionary = {
     passingScoreLabel: "Passing Score",
     proctoredBadge: "Proctored Session",
     cameraRequiredBadge: "Camera Monitoring Enabled",
+    cameraMicrophoneRequiredBadge: "Camera & microphone check required",
     instructionsHeading: "Examination Instructions & Integrity Agreement",
-    privacyNoticeHeading: "Camera Monitoring & Privacy Notice",
+    privacyNoticeHeading: "Exam Monitoring & Privacy Notice",
     privacyNoticeBody:
-      "When camera monitoring is enabled by your instructor, your webcam is activated strictly during the active examination session with a visible indicator. Event metadata and timestamps are retained only for the configured academic retention period and are never activated secretly. Uncertain automated detections never automatically fail your exam; all alerts are reviewed by your assigned teacher.",
+      "After you grant browser permission, the webcam is active during the pre-exam device check and your examination, with a visible preview or indicator. If your instructor enables voice monitoring, your microphone may also be activated during the device check and is used for audio checks during the active examination. Media is never activated secretly. Event metadata and timestamps are retained for the configured academic retention period. Automated alerts do not automatically fail your exam; your assigned teacher reviews them.",
+    monitoringSafeguardsNotice:
+      "Before starting, the camera check requires a visible face and no detected phone or additional person. During the exam, checks may flag a phone, multiple people, or prolonged face absence; when enabled by the instructor, audio checks may flag multiple speakers. The site also monitors tab/window focus, fullscreen exits, copy/cut/paste actions, and selected restricted shortcuts. Suspicious warnings 1–4 do not stop the exam; a confirmed critical event or fifth distinct warning pauses it for instructor review.",
+    mediaPermissionHint:
+      "Check the consent box or boxes shown on this screen, then click the button to trigger your browser's camera permission prompt. If voice monitoring is enabled, this also requests microphone access. Browsers require this explicit click; access is not requested silently.",
     browserLimitationNotice:
-      "Technical Transparency: Web browsers cannot guarantee complete OS-level screenshot prevention. Dynamic watermarks, focus/tab monitoring, and copy/print deterrence are active during this session.",
+      "Web browsers cannot reliably block operating-system screenshots, external cameras, or all screen recording. This page displays a dynamic watermark and can detect only certain browser-level events; it cannot guarantee that every capture method is prevented or detected.",
     cameraConsentCheckboxLabel:
-      "I understand how camera & browser monitoring work and explicitly consent to session monitoring during this exam.",
+      "I understand and explicitly consent to webcam and browser monitoring; microphone monitoring is also included when enabled by my instructor.",
     guardianConsentCheckboxLabel:
       "I confirm student / parent-guardian consent for examination integrity monitoring under platform privacy policy.",
-    verifyCameraButton: "Verify Camera Availability",
+    verifyCameraButton: "Allow & Verify Camera",
+    verifyCameraMicrophoneButton: "Allow & Verify Camera and Microphone",
+    startingCameraMessage: "Starting camera...",
+    startingCameraMicrophoneMessage: "Starting camera and microphone...",
+    retryCameraButton: "Retry Camera",
+    retryCameraMicrophoneButton: "Retry Camera and Microphone",
     cameraVerifiedBadge: "Camera Verified & Ready",
+    cameraMicrophoneVerifiedBadge: "Camera & microphone verified",
+    preflightWaitingMessage: "Loading and checking required camera models. Keep your face in view.",
+    preflightAudioUnavailableMessage:
+      "Microphone voice analysis is not active. Click or tap the page to enable it before starting.",
+    preflightFaceMissingMessage: "Face not clearly detected. Center your face in the camera frame.",
+    preflightPhoneDetectedMessage:
+      "A phone or phone-like object may be visible. Remove it from the frame and wait for the check to clear.",
+    preflightMultiplePeopleMessage:
+      "More than one person may be visible. Ensure you are the only person in the frame.",
+    preflightConfirmingMessage:
+      "Your face is detected; no phone or extra person is currently detected. Confirming a clear view...",
+    preflightReadyMessage:
+      "Ready: the check currently sees your face and no phone or additional person. You may start.",
+    preflightUnavailableMessage:
+      "Required camera checks are unavailable. The exam cannot start until the checks are working.",
+    preflightStartBlockedMessage:
+      "The camera check is not ready yet. Keep your face in frame, remove any phone or other person, and wait for the ready message.",
     confirmStartExamButton: "Confirm & Begin Examination",
     timeRemainingLabel: "Time Remaining",
     autoSavedBadge: "Answers Auto-Saved",
@@ -705,18 +750,45 @@ const ar: StudentDictionary = {
     passingScoreLabel: "نسبة النجاح",
     proctoredBadge: "مراقبة مفعّلة",
     cameraRequiredBadge: "مراقبة الكاميرا مطلوبة",
+    cameraMicrophoneRequiredBadge: "التحقق من الكاميرا والميكروفون مطلوب",
     instructionsHeading: "تعليمات الاختبار وميثاق النزاهة",
-    privacyNoticeHeading: "إشعار الخصوصية ومراقبة الكاميرا",
+    privacyNoticeHeading: "إشعار الخصوصية ومراقبة الاختبار",
     privacyNoticeBody:
-      "عند تفعيل مراقبة الكاميرا من قِبل المعلم، تعمل الكاميرا حصرياً أثناء جلسة الاختبار النشطة مع مؤشر مرئي واضح، ولا يتم تشغيلها سراً أبداً. يتم الاحتفاظ ببيانات الأحداث والتوقيتات فقط خلال فترة الحفظ المحددة، ولا تؤدي التنبيهات الآلية غير المؤكدة إلى الرسوب التلقائي بل تُعرض على المعلم للمراجعة.",
+      "بعد منح إذن المتصفح، تعمل الكاميرا أثناء فحص الأجهزة قبل الاختبار وأثناء الاختبار، مع معاينة أو مؤشر مرئي. إذا فعّل المعلم مراقبة الصوت، فقد يُفعّل الميكروفون أثناء فحص الأجهزة ويُستخدم لفحوصات الصوت أثناء الاختبار. لا تُفعّل الوسائط سراً. تُحفظ بيانات الأحداث والتوقيتات خلال فترة الحفظ الأكاديمية المحددة، ولا تؤدي التنبيهات الآلية إلى الرسوب تلقائياً؛ بل يراجعها المعلم المسؤول.",
+    monitoringSafeguardsNotice:
+      "قبل البدء، يشترط فحص الكاميرا ظهور الوجه وعدم رصد هاتف أو شخص إضافي. أثناء الاختبار، قد ترصد الفحوصات الهاتف أو تعدد الأشخاص أو غياب الوجه لفترة ممتدة. وعند تفعيل مراقبة الصوت، قد ترصد وجود عدة متحدثين. تراقب المنصة أيضاً تبديل التبويبات وفقدان تركيز النافذة والخروج من ملء الشاشة ومحاولات النسخ والقص واللصق وبعض اختصارات لوحة المفاتيح. التحذيرات المريبة الأربعة الأولى لا توقف الاختبار؛ أما المخالفة الحرجة المؤكدة أو التحذير المميز الخامس فيوقف المحاولة لمراجعة المعلم.",
+    mediaPermissionHint:
+      "ضع علامة على مربع أو مربعات الموافقة الظاهرة هنا، ثم اضغط الزر لعرض طلب إذن الكاميرا من المتصفح. إذا كانت مراقبة الصوت مفعّلة، سيُطلب إذن الميكروفون أيضاً. يتطلب المتصفح هذا الضغط الصريح ولا يُطلب الوصول سراً.",
     browserLimitationNotice:
-      "شفافية تقنية: متصفحات الويب لا يمكنها منع التقاط الشاشة على مستوى نظام التشغيل بالكامل؛ لذلك يتم تفعيل العلامة المائية الديناميكية ومراقبة تبديل التبويبات ومنع النسخ والطباعة.",
+      "لا تستطيع متصفحات الويب منع لقطات الشاشة على مستوى نظام التشغيل أو التصوير بكاميرا خارجية أو كل أشكال تسجيل الشاشة بشكل موثوق. تعرض الصفحة علامة مائية ديناميكية ويمكنها رصد بعض أحداث المتصفح فقط، ولا تضمن منع كل طرق الالتقاط أو اكتشافها.",
     cameraConsentCheckboxLabel:
-      "أفهم آلية عمل مراقبة الكاميرا والمتصفح وأوافق صراحةً على مراقبة الجلسة أثناء هذا الاختبار.",
+      "أفهم وأوافق صراحةً على مراقبة الكاميرا والمتصفح؛ وتشمل الموافقة مراقبة الميكروفون إذا فعّلها المعلم.",
     guardianConsentCheckboxLabel:
       "أؤكد موافقة الطالب / ولي الأمر على شروط نزاهة الاختبار وسياسة الخصوصية.",
-    verifyCameraButton: "التحقق من جاهزية الكاميرا",
+    verifyCameraButton: "السماح بالكاميرا والتحقق منها",
+    verifyCameraMicrophoneButton: "السماح بالكاميرا والميكروفون والتحقق منهما",
+    startingCameraMessage: "جارٍ تشغيل الكاميرا...",
+    startingCameraMicrophoneMessage: "جارٍ تشغيل الكاميرا والميكروفون...",
+    retryCameraButton: "إعادة محاولة الكاميرا",
+    retryCameraMicrophoneButton: "إعادة محاولة الكاميرا والميكروفون",
     cameraVerifiedBadge: "الكاميرا جاهزة ومفعّلة",
+    cameraMicrophoneVerifiedBadge: "الكاميرا والميكروفون جاهزان",
+    preflightWaitingMessage: "جارٍ تحميل فحوصات الكاميرا والتحقق منها. أبقِ وجهك داخل الإطار.",
+    preflightAudioUnavailableMessage:
+      "تحليل أصوات الميكروفون غير نشط. اضغط على الصفحة لتفعيله قبل بدء الاختبار.",
+    preflightFaceMissingMessage: "لم يتم رصد الوجه بوضوح. ضع وجهك في منتصف إطار الكاميرا.",
+    preflightPhoneDetectedMessage:
+      "قد يكون هاتف أو جسم يشبه الهاتف ظاهرًا. أخرجه من الإطار وانتظر حتى ينجح الفحص.",
+    preflightMultiplePeopleMessage:
+      "قد يظهر أكثر من شخص. تأكد من وجودك وحدك داخل إطار الكاميرا.",
+    preflightConfirmingMessage:
+      "تم رصد وجهك ولا يظهر حاليًا هاتف أو شخص إضافي. جارٍ تأكيد وضوح الإطار...",
+    preflightReadyMessage:
+      "جاهز: يرصد الفحص وجهك حاليًا ولا يرصد هاتفًا أو شخصًا إضافيًا. يمكنك بدء الاختبار.",
+    preflightUnavailableMessage:
+      "فحوصات الكاميرا المطلوبة غير متاحة. لا يمكن بدء الاختبار حتى تعمل الفحوصات.",
+    preflightStartBlockedMessage:
+      "فحص الكاميرا لم يكتمل بعد. أبقِ وجهك داخل الإطار وأخرج أي هاتف أو شخص آخر وانتظر ظهور رسالة الجاهزية.",
     confirmStartExamButton: "تأكيد وبدء الاختبار الآن",
     timeRemainingLabel: "الوقت المتبقي",
     autoSavedBadge: "تم الحفظ تلقائياً",
@@ -970,18 +1042,47 @@ const de: StudentDictionary = {
     passingScoreLabel: "Bestehenspunktzahl",
     proctoredBadge: "Überwachte Sitzung",
     cameraRequiredBadge: "Kameraüberwachung aktiviert",
+    cameraMicrophoneRequiredBadge: "Kamera- und Mikrofonprüfung erforderlich",
     instructionsHeading: "Prüfungsanweisungen & Integritätsvereinbarung",
-    privacyNoticeHeading: "Kameraüberwachung & Datenschutzhinweis",
+    privacyNoticeHeading: "Prüfungsüberwachung & Datenschutzhinweis",
     privacyNoticeBody:
-      "Wenn die Kameraüberwachung von Ihrem Dozenten aktiviert ist, wird Ihre Webcam streng während der aktiven Prüfungssitzung mit einem sichtbaren Indikator aktiviert. Ereignismetadaten und Zeitstempel werden nur für den konfigurierten akademischen Aufbewahrungszeitraum gespeichert und niemals heimlich aktiviert. Ungewisse automatische Detektionen führen nie automatisch zum Nichtbestehen Ihrer Prüfung; alle Warnungen werden von Ihrem zugewiesenen Dozenten geprüft.",
+      "Nach Ihrer Browserfreigabe ist die Webcam während der Geräteprüfung vor der Prüfung und während der Prüfung mit sichtbarer Vorschau oder Anzeige aktiv. Wenn Ihre Lehrkraft die Sprachüberwachung aktiviert, kann das Mikrofon während der Geräteprüfung aktiviert werden und wird während der Prüfung für Audio-Prüfungen verwendet. Medien werden niemals heimlich aktiviert. Ereignismetadaten und Zeitstempel werden für den festgelegten akademischen Aufbewahrungszeitraum gespeichert. Automatische Warnungen führen nicht automatisch zum Nichtbestehen; Ihre Lehrkraft prüft sie.",
+    monitoringSafeguardsNotice:
+      "Vor dem Start verlangt die Kameraprüfung ein sichtbares Gesicht und darf kein Telefon oder keine weitere Person erkennen. Während der Prüfung können Telefon, mehrere Personen oder ein längeres Fehlen des Gesichts erkannt werden. Bei aktivierter Sprachüberwachung können mehrere Sprecher erkannt werden. Die Website überwacht außerdem Tab-/Fensterfokus, das Verlassen des Vollbildmodus, Kopier-/Ausschneide-/Einfügeaktionen und bestimmte gesperrte Tastenkombinationen. Die ersten vier verdächtigen Warnungen stoppen die Prüfung nicht; ein bestätigter kritischer Vorfall oder die fünfte unterschiedliche Warnung pausiert sie zur Prüfung durch die Lehrkraft.",
+    mediaPermissionHint:
+      "Aktivieren Sie die auf diesem Bildschirm angezeigten Zustimmungsfelder und klicken Sie dann auf die Schaltfläche, um die Browserabfrage für die Kamera auszulösen. Wenn die Sprachüberwachung aktiviert ist, wird auch Mikrofonzugriff angefordert. Der Browser erfordert diesen ausdrücklichen Klick; der Zugriff wird nicht stillschweigend angefordert.",
     browserLimitationNotice:
-      "Technische Transparenz: Webbrowser können eine vollständige OS-Level-Screenshot-Verhinderung nicht garantieren. Dynamische Wasserzeichen, Fokus/Tab-Monitoring und Kopie/Druck-Abschreckung sind während dieser Sitzung aktiv.",
+      "Webbrowser können Betriebssystem-Screenshots, externe Kameras oder jede Bildschirmaufnahme nicht zuverlässig blockieren. Diese Seite zeigt ein dynamisches Wasserzeichen und erkennt nur bestimmte Browserereignisse; sie kann nicht garantieren, dass jede Aufnahmemethode verhindert oder erkannt wird.",
     cameraConsentCheckboxLabel:
-      "Ich verstehe, wie Kamera- und Browserüberwachung funktionieren, und stimme ausdrücklich der Sitzungsüberwachung während dieser Prüfung zu.",
+      "Ich verstehe die Webcam- und Browserüberwachung und stimme ihr ausdrücklich zu; bei Aktivierung durch meine Lehrkraft umfasst dies auch die Mikrofonüberwachung.",
     guardianConsentCheckboxLabel:
       "Ich bestätige die Zustimmung des Studenten / Erziehungsberechtigten zur Prüfungsintegritätsüberwachung gemäß der Plattform-Datenschutzrichtlinie.",
-    verifyCameraButton: "Kameraverfügbarkeit prüfen",
+    verifyCameraButton: "Kamera erlauben und prüfen",
+    verifyCameraMicrophoneButton: "Kamera und Mikrofon erlauben und prüfen",
+    startingCameraMessage: "Kamera wird gestartet...",
+    startingCameraMicrophoneMessage: "Kamera und Mikrofon werden gestartet...",
+    retryCameraButton: "Kamera erneut versuchen",
+    retryCameraMicrophoneButton: "Kamera und Mikrofon erneut versuchen",
     cameraVerifiedBadge: "Kamera verifiziert & bereit",
+    cameraMicrophoneVerifiedBadge: "Kamera und Mikrofon verifiziert",
+    preflightWaitingMessage:
+      "Erforderliche Kameramodelle werden geladen und geprüft. Halten Sie Ihr Gesicht im Bild.",
+    preflightAudioUnavailableMessage:
+      "Die Mikrofon-Sprachanalyse ist nicht aktiv. Klicken oder tippen Sie auf die Seite, um sie vor dem Start zu aktivieren.",
+    preflightFaceMissingMessage:
+      "Das Gesicht wurde nicht eindeutig erkannt. Zentrieren Sie Ihr Gesicht im Kamerabild.",
+    preflightPhoneDetectedMessage:
+      "Möglicherweise ist ein Telefon oder ein ähnlicher Gegenstand sichtbar. Entfernen Sie ihn aus dem Bild und warten Sie auf die Freigabe.",
+    preflightMultiplePeopleMessage:
+      "Möglicherweise sind mehrere Personen sichtbar. Stellen Sie sicher, dass nur Sie im Bild sind.",
+    preflightConfirmingMessage:
+      "Ihr Gesicht wird erkannt; derzeit kein Telefon oder keine weitere Person. Das klare Bild wird bestätigt...",
+    preflightReadyMessage:
+      "Bereit: Die Prüfung erkennt derzeit Ihr Gesicht und kein Telefon oder keine weitere Person. Sie können starten.",
+    preflightUnavailableMessage:
+      "Die erforderlichen Kameraprüfungen sind nicht verfügbar. Die Prüfung kann erst beginnen, wenn sie funktionieren.",
+    preflightStartBlockedMessage:
+      "Die Kameraprüfung ist noch nicht bereit. Halten Sie Ihr Gesicht im Bild, entfernen Sie Telefon oder weitere Personen und warten Sie auf die Bereitschaftsmeldung.",
     confirmStartExamButton: "Bestätigen & Prüfung beginnen",
     timeRemainingLabel: "Verbleibende Zeit",
     autoSavedBadge: "Antworten automatisch gespeichert",
@@ -1232,18 +1333,47 @@ const it: StudentDictionary = {
     passingScoreLabel: "Punteggio di Superamento",
     proctoredBadge: "Sessione Sorvegliata",
     cameraRequiredBadge: "Monitoraggio Telecamera Abilitato",
+    cameraMicrophoneRequiredBadge: "Verifica di fotocamera e microfono richiesta",
     instructionsHeading: "Istruzioni Esame e Accordo di Integrità",
-    privacyNoticeHeading: "Avviso Privacy e Monitoraggio Telecamera",
+    privacyNoticeHeading: "Avviso Privacy e Monitoraggio Esame",
     privacyNoticeBody:
-      "Quando il monitoraggio telecamera è abilitato dal tuo insegnante, la tua webcam è attivata rigorosamente durante la sessione d'esame attiva con un indicatore visibile. Metadati degli eventi e timestamp sono conservati solo per il periodo di conservazione accademico configurato e non vengono mai attivati segretamente. Rilevazioni automatiche incerte non fanno mai bocciare automaticamente il tuo esame; tutte le allerte sono esaminate dal tuo insegnante assegnato.",
+      "Dopo aver concesso l'autorizzazione del browser, la webcam è attiva durante il controllo dei dispositivi pre-esame e durante l'esame, con anteprima o indicatore visibile. Se l'insegnante abilita il monitoraggio vocale, il microfono può essere attivato durante il controllo dei dispositivi ed è utilizzato per i controlli audio durante l'esame. I dispositivi multimediali non vengono mai attivati di nascosto. Metadati degli eventi e timestamp sono conservati per il periodo accademico configurato. Gli avvisi automatici non determinano automaticamente una bocciatura; vengono esaminati dall'insegnante.",
+    monitoringSafeguardsNotice:
+      "Prima di iniziare, il controllo della fotocamera richiede un volto visibile e nessun telefono o altra persona rilevata. Durante l'esame, i controlli possono segnalare un telefono, più persone o l'assenza prolungata del volto; quando abilitato dall'insegnante, l'audio può segnalare più interlocutori. Il sito monitora anche focus della finestra/scheda, uscita dallo schermo intero, azioni di copia/taglio/incolla e alcune scorciatoie vietate. I primi quattro avvisi di comportamento sospetto non fermano l'esame; un evento critico confermato o il quinto avviso distinto mette in pausa il tentativo per la revisione dell'insegnante.",
+    mediaPermissionHint:
+      "Seleziona le caselle di consenso visualizzate in questa schermata, poi premi il pulsante per visualizzare la richiesta di autorizzazione della fotocamera del browser. Se il monitoraggio vocale è attivo, verrà richiesto anche l'accesso al microfono. Il browser richiede questo clic esplicito; l'accesso non viene richiesto di nascosto.",
     browserLimitationNotice:
-      "Trasparenza Tecnica: I browser web non possono garantire la completa prevenzione di screenshot a livello di sistema operativo. Filigrane dinamiche, monitoraggio focus/tab e deterrente copia/stampa sono attivi durante questa sessione.",
+      "I browser non possono bloccare in modo affidabile gli screenshot del sistema operativo, le fotocamere esterne o ogni registrazione dello schermo. Questa pagina mostra una filigrana dinamica e può rilevare solo alcuni eventi del browser; non può garantire la prevenzione o il rilevamento di ogni metodo di acquisizione.",
     cameraConsentCheckboxLabel:
-      "Comprendo come funzionano il monitoraggio telecamera e browser e acconsento esplicitamente al monitoraggio della sessione durante questo esame.",
+      "Comprendo e acconsento esplicitamente al monitoraggio di webcam e browser; se abilitato dall'insegnante, comprende anche il monitoraggio del microfono.",
     guardianConsentCheckboxLabel:
       "Confermo il consenso dello studente / genitore-tutore al monitoraggio dell'integrità dell'esame secondo la politica sulla privacy della piattaforma.",
-    verifyCameraButton: "Verifica Disponibilità Telecamera",
+    verifyCameraButton: "Consenti e verifica la fotocamera",
+    verifyCameraMicrophoneButton: "Consenti e verifica fotocamera e microfono",
+    startingCameraMessage: "Avvio della fotocamera...",
+    startingCameraMicrophoneMessage: "Avvio della fotocamera e del microfono...",
+    retryCameraButton: "Riprova fotocamera",
+    retryCameraMicrophoneButton: "Riprova fotocamera e microfono",
     cameraVerifiedBadge: "Telecamera Verificata e Pronto",
+    cameraMicrophoneVerifiedBadge: "Fotocamera e microfono verificati",
+    preflightWaitingMessage:
+      "Caricamento e verifica dei modelli della fotocamera. Mantieni il volto nell'inquadratura.",
+    preflightAudioUnavailableMessage:
+      "L'analisi vocale del microfono non è attiva. Fai clic o tocca la pagina per attivarla prima di iniziare.",
+    preflightFaceMissingMessage:
+      "Volto non rilevato chiaramente. Centra il volto nell'inquadratura della fotocamera.",
+    preflightPhoneDetectedMessage:
+      "Potrebbe essere visibile un telefono o un oggetto simile. Rimuovilo dall'inquadratura e attendi che il controllo sia superato.",
+    preflightMultiplePeopleMessage:
+      "Potrebbero essere visibili più persone. Assicurati di essere l'unica persona nell'inquadratura.",
+    preflightConfirmingMessage:
+      "Il volto è rilevato; al momento non risultano telefoni o altre persone. Verifica dell'inquadratura in corso...",
+    preflightReadyMessage:
+      "Pronto: il controllo rileva il tuo volto e al momento nessun telefono o altra persona. Puoi iniziare.",
+    preflightUnavailableMessage:
+      "I controlli richiesti della fotocamera non sono disponibili. L'esame non può iniziare finché non funzionano.",
+    preflightStartBlockedMessage:
+      "Il controllo della fotocamera non è ancora pronto. Mantieni il volto nell'inquadratura, rimuovi telefoni o altre persone e attendi il messaggio di pronto.",
     confirmStartExamButton: "Conferma e Inizia Esame",
     timeRemainingLabel: "Tempo Rimanente",
     autoSavedBadge: "Risposte Auto-Salvate",
@@ -1496,18 +1626,47 @@ const fr: StudentDictionary = {
     passingScoreLabel: "Seuil de Réussite",
     proctoredBadge: "Session Surveillée",
     cameraRequiredBadge: "Surveillance par Caméra Activée",
+    cameraMicrophoneRequiredBadge: "Vérification de la caméra et du microphone requise",
     instructionsHeading: "Instructions d'Examen et Accord d'Intégrité",
-    privacyNoticeHeading: "Avis de Confidentialité et Surveillance par Caméra",
+    privacyNoticeHeading: "Avis de Confidentialité et Surveillance de l'Examen",
     privacyNoticeBody:
-      "Lorsque la surveillance par caméra est activée par votre enseignant, votre webcam est activée strictement pendant la session d'examen active avec un indicateur visible. Les métadonnées des événements et les horodatages sont conservés uniquement pendant la période de conservation académique configurée et ne sont jamais activés secrètement. Les détections automatiques incertaines ne provoquent jamais un échec automatique de votre examen ; toutes les alertes sont examinées par votre enseignant attribué.",
+      "Après votre autorisation dans le navigateur, la webcam est active pendant la vérification des appareils avant l'examen et pendant l'examen, avec un aperçu ou un indicateur visible. Si votre enseignant active la surveillance vocale, le microphone peut également être activé pendant la vérification et sert aux contrôles audio pendant l'examen. Les appareils multimédias ne sont jamais activés secrètement. Les métadonnées et horodatages sont conservés pendant la période académique configurée. Les alertes automatiques n'entraînent pas automatiquement un échec ; elles sont examinées par votre enseignant.",
+    monitoringSafeguardsNotice:
+      "Avant de commencer, le contrôle caméra exige un visage visible et ne doit détecter ni téléphone ni personne supplémentaire. Pendant l'examen, les contrôles peuvent signaler un téléphone, plusieurs personnes ou une absence prolongée du visage ; si la surveillance vocale est activée, l'audio peut signaler plusieurs interlocuteurs. Le site surveille aussi le focus de l'onglet/de la fenêtre, les sorties du plein écran, les actions de copie/coupe/collage et certains raccourcis interdits. Les quatre premiers avertissements distincts de comportement suspect n'arrêtent pas l'examen ; un événement critique confirmé ou le cinquième avertissement distinct met l'examen en pause pour examen par l'enseignant.",
+    mediaPermissionHint:
+      "Cochez la ou les cases de consentement affichées sur cet écran, puis cliquez sur le bouton pour afficher la demande d'autorisation de la caméra du navigateur. Si la surveillance vocale est activée, l'accès au microphone sera aussi demandé. Le navigateur exige ce clic explicite ; l'accès n'est jamais demandé silencieusement.",
     browserLimitationNotice:
-      "Transparence Technique : Les navigateurs web ne peuvent pas garantir une prévention complète des captures d'écran au niveau du système d'exploitation. Les filigranes dynamiques, la surveillance des onglets/focus et la dissuasion à la copie/impression sont actifs pendant cette session.",
+      "Les navigateurs ne peuvent pas bloquer de manière fiable les captures du système d'exploitation, les caméras externes ou tout enregistrement d'écran. Cette page affiche un filigrane dynamique et ne peut détecter que certains événements du navigateur ; elle ne garantit pas la prévention ou la détection de toutes les méthodes de capture.",
     cameraConsentCheckboxLabel:
-      "Je comprends le fonctionnement de la surveillance par caméra et navigateur et consente expressément à la surveillance de la session pendant cet examen.",
+      "Je comprends et consens expressément à la surveillance par webcam et navigateur ; si elle est activée par mon enseignant, cela inclut aussi le microphone.",
     guardianConsentCheckboxLabel:
       "Je confirme le consentement de l'étudiant / parent-tuteur à la surveillance de l'intégrité de l'examen conformément à la politique de confidentialité de la plateforme.",
-    verifyCameraButton: "Vérifier la Disponibilité de la Caméra",
+    verifyCameraButton: "Autoriser et vérifier la caméra",
+    verifyCameraMicrophoneButton: "Autoriser et vérifier la caméra et le microphone",
+    startingCameraMessage: "Démarrage de la caméra...",
+    startingCameraMicrophoneMessage: "Démarrage de la caméra et du microphone...",
+    retryCameraButton: "Réessayer la caméra",
+    retryCameraMicrophoneButton: "Réessayer la caméra et le microphone",
     cameraVerifiedBadge: "Caméra Vérifiée et Prête",
+    cameraMicrophoneVerifiedBadge: "Caméra et microphone vérifiés",
+    preflightWaitingMessage:
+      "Chargement et vérification des modèles de caméra. Gardez votre visage dans le cadre.",
+    preflightAudioUnavailableMessage:
+      "L'analyse vocale du microphone est inactive. Cliquez ou touchez la page pour l'activer avant de commencer.",
+    preflightFaceMissingMessage:
+      "Visage non détecté clairement. Centrez votre visage dans le cadre de la caméra.",
+    preflightPhoneDetectedMessage:
+      "Un téléphone ou un objet ressemblant à un téléphone est peut-être visible. Retirez-le du cadre et attendez la validation.",
+    preflightMultiplePeopleMessage:
+      "Plusieurs personnes sont peut-être visibles. Assurez-vous d'être seul dans le cadre.",
+    preflightConfirmingMessage:
+      "Votre visage est détecté ; aucun téléphone ni personne supplémentaire n'est actuellement détecté. Vérification du cadre en cours...",
+    preflightReadyMessage:
+      "Prêt : le contrôle détecte actuellement votre visage et aucun téléphone ni personne supplémentaire. Vous pouvez commencer.",
+    preflightUnavailableMessage:
+      "Les contrôles caméra requis sont indisponibles. L'examen ne peut pas commencer avant leur rétablissement.",
+    preflightStartBlockedMessage:
+      "Le contrôle caméra n'est pas encore prêt. Gardez votre visage dans le cadre, retirez les téléphones ou autres personnes et attendez le message de validation.",
     confirmStartExamButton: "Confirmer et Commencer l'Examen",
     timeRemainingLabel: "Temps Restant",
     autoSavedBadge: "Réponses Enregistrées Automatiquement",

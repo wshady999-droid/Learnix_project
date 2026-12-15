@@ -7,7 +7,12 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
 
-  serverExternalPackages: ["onnxruntime-web", "rtmlib-ts", "@napi-rs/canvas"],
+  serverExternalPackages: [
+    "@mediapipe/tasks-vision",
+    "onnxruntime-web",
+    "rtmlib-ts",
+    "@napi-rs/canvas",
+  ],
 
   images: {
     formats: ["image/avif", "image/webp"],

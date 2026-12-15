@@ -8,6 +8,7 @@ import {
   embedQueryForRag,
   formatPgVector,
   parsePgVector,
+  embedTextsWithConfiguredProvider,
 } from "@/services/ai/embeddings";
 import {
   callServerAiProvider,
@@ -1119,7 +1120,12 @@ export async function executeTeacherHybridRagPipeline(params: {
   }
 
   // 5. Parallel Hybrid Retrieval: Structured SQL Records + Vector/FTS Document Chunks
-  const queryEmbedding = await embedQueryForRag(params.prompt);
+  const realQueryEmbedding = await embedTextsWithConfiguredProvider([params.prompt], "query");
+  const usesRealEmbeddings =
+    realQueryEmbedding?.embeddings.length === 1 && realQueryEmbedding.embeddings[0]?.length === 1024;
+  const queryEmbedding = usesRealEmbeddings
+    ? realQueryEmbedding.embeddings[0]!
+    : await embedQueryForRag(params.prompt);
   const rpcCourseFilter = scopeRes.selectedCourse?.id ?? null;
 
   const [examsRes, resultsRes, assignmentsRes, vectorRpcRes, lessonsFallbackRes] =
@@ -1148,12 +1154,19 @@ export async function executeTeacherHybridRagPipeline(params: {
             .in("course_id", effectiveCourseIds)
         : Promise.resolve({ data: [], error: null }),
       effectiveCourseIds.length > 0
-        ? params.supabase.rpc("match_teacher_document_chunks", {
-            p_query_embedding: formatPgVector(queryEmbedding),
-            p_query_text: params.prompt,
-            p_course_id: rpcCourseFilter,
-            p_match_count: 14,
-          })
+        ? usesRealEmbeddings
+          ? params.supabase.rpc("match_teacher_document_chunks_v2", {
+              p_query_embedding: formatPgVector(queryEmbedding),
+              p_query_text: params.prompt,
+              p_course_id: rpcCourseFilter,
+              p_match_count: 14,
+            })
+          : params.supabase.rpc("match_teacher_document_chunks", {
+              p_query_embedding: formatPgVector(queryEmbedding),
+              p_query_text: params.prompt,
+              p_course_id: rpcCourseFilter,
+              p_match_count: 14,
+            })
         : Promise.resolve({ data: null, error: null }),
       effectiveCourseIds.length > 0
         ? params.supabase

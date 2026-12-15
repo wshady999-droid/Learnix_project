@@ -2,6 +2,11 @@ import { NextResponse } from "next/server";
 
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { chunkDocumentText } from "@/services/ai/engine";
+import {
+  embedTextsForRag,
+  embedTextsWithConfiguredProvider,
+  formatPgVector,
+} from "@/services/ai/embeddings";
 import { extractStructuredDocumentContent } from "@/services/ai/file-extractor";
 import { requireRole } from "@/services/db/utils";
 
@@ -140,6 +145,16 @@ export async function POST(request: Request) {
     );
   }
 
+  const legacyEmbeddings = await embedTextsForRag(
+    chunks.map((content) => `${file.name}\n${content}`),
+  );
+  const realResult = await embedTextsWithConfiguredProvider(
+    chunks.map((content) => `${file.name}\n${content}`),
+    "document",
+  );
+  const realEmbeddings =
+    realResult?.embeddings.length === chunks.length ? realResult.embeddings : null;
+
   const rows = chunks.map((content, idx) => ({
     course_id: courseId,
     lesson_id: lessonId,
@@ -148,9 +163,25 @@ export async function POST(request: Request) {
     source_type: lowerName.endsWith(".pdf") ? "pdf" : "resource",
     chunk_index: idx,
     content,
+    embedding: formatPgVector(legacyEmbeddings[idx]!),
   }));
 
-  const { error } = await supabase.from("ai_document_chunks").insert(rows);
+  let error: { message: string } | null = null;
+  if (realEmbeddings) {
+    const extendedRows = rows.map((row, idx) => ({
+      ...row,
+      embedding_v2: formatPgVector(realEmbeddings[idx]!),
+    }));
+    const extendedInsert = await supabase.from("ai_document_chunks").insert(extendedRows);
+    error = extendedInsert.error;
+  } else {
+    const legacyInsert = await supabase.from("ai_document_chunks").insert(rows);
+    error = legacyInsert.error;
+  }
+  if (error && realEmbeddings) {
+    const legacyInsert = await supabase.from("ai_document_chunks").insert(rows);
+    error = legacyInsert.error;
+  }
   if (error) {
     return NextResponse.json({ ok: false, error: error.message }, { status: 403 });
   }

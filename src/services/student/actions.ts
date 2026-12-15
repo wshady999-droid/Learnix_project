@@ -5,7 +5,8 @@ import { z } from "zod";
 
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requireRole } from "@/services/db/utils";
-import type { Json, ServiceResult } from "@/types";
+import { recordServerProctoringEvent } from "@/services/proctoring/server-enforcement";
+import type { ServiceResult } from "@/types";
 
 // -----------------------------------------------------------------------------
 // 1. COURSE ENROLLMENT ACTION
@@ -648,6 +649,8 @@ const startExamAttemptSchema = z.object({
   cameraConsentGranted: z.boolean().default(false),
   guardianConsentConfirmed: z.boolean().default(false),
   cameraVerified: z.boolean().default(false),
+  microphoneConsentGranted: z.boolean().default(false),
+  microphoneVerified: z.boolean().default(false),
 });
 
 export async function studentStartExamAttemptAction(
@@ -709,11 +712,26 @@ export async function studentStartExamAttemptAction(
       error: "A verified, active camera stream is required before entering any examination.",
     };
   }
+  const requiresVoice = exam.voice_monitoring_enabled ?? true;
+  if (requiresVoice && !parsed.data.microphoneVerified) {
+    return {
+      ok: false,
+      error:
+        "Microphone permission and an active audio stream are required for multiple-voice proctoring before starting this examination.",
+    };
+  }
+  if (requiresVoice && !parsed.data.microphoneConsentGranted) {
+    return {
+      ok: false,
+      error:
+        "Explicit microphone monitoring consent is required before starting this examination.",
+    };
+  }
   if (!parsed.data.cameraConsentGranted || !parsed.data.guardianConsentConfirmed) {
     return {
       ok: false,
       error:
-        "Explicit camera monitoring and student/guardian privacy consent are required before starting this examination.",
+        "Explicit camera/audio monitoring and student/guardian privacy consent are required before starting this examination.",
     };
   }
 
@@ -732,22 +750,22 @@ export async function studentStartExamAttemptAction(
     return { ok: true, data: { attemptId: active.id } };
   }
 
-  // Block starting a new attempt if there is an unresolved PHONE_DETECTED violation awaiting teacher review
+  // Block starting a new attempt if there is an unresolved critical violation awaiting teacher review
   if ((existingAttempts ?? []).length > 0) {
     const attemptIds = (existingAttempts ?? []).map((a) => a.id);
-    const { data: pendingPhoneEvents } = await supabase
+    const { data: pendingCriticalEvents } = await supabase
       .from("exam_violations")
       .select("id")
       .in("attempt_id", attemptIds)
-      .eq("violation_type", "PHONE_DETECTED")
-      .eq("review_status", "pending")
+      .eq("triggered_pause", true)
+      .in("review_status", ["pending", "PENDING_REVIEW", "REVIEWED_KEPT_PAUSED"])
       .limit(1);
 
-    if ((pendingPhoneEvents ?? []).length > 0) {
+    if ((pendingCriticalEvents ?? []).length > 0) {
       return {
         ok: false,
         error:
-          "A previous attempt has a pending AI phone-detection event awaiting instructor review. Please wait for your instructor's decision before starting a new attempt.",
+          "A previous attempt has a pending proctoring violation awaiting instructor review. Please wait for your instructor's decision before starting a new attempt.",
       };
     }
   }
@@ -798,6 +816,8 @@ export async function studentStartExamAttemptAction(
       assigned_question_ids: drawnIds,
       camera_consent_granted: true,
       guardian_consent_confirmed: true,
+      microphone_consent_granted: requiresVoice && parsed.data.microphoneConsentGranted,
+      microphone_verified_at: requiresVoice ? now.toISOString() : null,
       consent_recorded_at:
         parsed.data.cameraConsentGranted || parsed.data.guardianConsentConfirmed
           ? now.toISOString()
@@ -911,58 +931,28 @@ const logViolationSchema = z.object({
   severity: z.enum(["low", "medium", "high", "critical"]).default("medium"),
   pauseExam: z.boolean().default(false),
   remainingSeconds: z.coerce.number().int().min(0).optional(),
+  confidence: z.coerce.number().min(0).max(1).nullable().optional(),
+  source: z.string().trim().max(120).nullable().optional(),
+  description: z.string().trim().max(1000).nullable().optional(),
   draftAnswer: draftAnswerInlineSchema,
   details: z.record(z.string(), z.unknown()).default({}),
 });
 
-async function flushDraftAnswerBeforePause(params: {
-  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>;
-  attemptId: string;
-  draftAnswer: z.infer<typeof draftAnswerInlineSchema>;
-  nowIso: string;
-}) {
-  const draft = params.draftAnswer;
-  if (
-    !draft ||
-    (!draft.selectedOptionId &&
-      draft.selectedOptionIds.length === 0 &&
-      !(draft.answerText && draft.answerText.trim().length > 0))
-  ) {
-    return;
-  }
-
-  const { data: existing } = await params.supabase
-    .from("student_answers")
-    .select("id")
-    .eq("attempt_id", params.attemptId)
-    .eq("question_id", draft.questionId)
-    .maybeSingle();
-
-  if (existing) {
-    await params.supabase
-      .from("student_answers")
-      .update({
-        selected_option_id: draft.selectedOptionId ?? null,
-        selected_option_ids: draft.selectedOptionIds,
-        answer_text: draft.answerText ?? null,
-        answered_at: params.nowIso,
-      })
-      .eq("id", existing.id);
-  } else {
-    await params.supabase.from("student_answers").insert({
-      attempt_id: params.attemptId,
-      question_id: draft.questionId,
-      selected_option_id: draft.selectedOptionId ?? null,
-      selected_option_ids: draft.selectedOptionIds,
-      answer_text: draft.answerText ?? null,
-      answered_at: params.nowIso,
-    });
-  }
+export interface StudentViolationLogResult {
+  recorded: boolean;
+  deduplicated?: boolean;
+  paused: boolean;
+  pausedReason?: string | null;
+  pausedAtIso?: string | null;
+  remainingSeconds?: number;
+  warningCount?: number;
+  activeWarningCount?: number;
+  maxWarnings?: number;
 }
 
 export async function studentLogExamViolationAction(
   input: z.infer<typeof logViolationSchema>,
-): Promise<ServiceResult<{ recorded: boolean; paused: boolean }>> {
+): Promise<ServiceResult<StudentViolationLogResult>> {
   const auth = await requireRole(["student", "teacher", "admin"]);
   if (!auth.ok) return auth;
 
@@ -975,101 +965,49 @@ export async function studentLogExamViolationAction(
   }
 
   const supabase = await createSupabaseServerClient();
-  const nowIso = new Date().toISOString();
+  const outcome = await recordServerProctoringEvent({
+    supabase,
+    studentId: auth.data.userId,
+    studentNameFallback: auth.data.fullName || auth.data.email,
+    attemptId: parsed.data.attemptId,
+    violationType: parsed.data.violationType,
+    severity: parsed.data.severity,
+    clientRequestedPause: parsed.data.pauseExam,
+    remainingSeconds: parsed.data.remainingSeconds,
+    confidence: parsed.data.confidence ?? null,
+    source: parsed.data.source ?? null,
+    description: parsed.data.description ?? null,
+    draftAnswer: parsed.data.draftAnswer,
+    details: parsed.data.details,
+  });
 
-  const { data: attempt } = await supabase
-    .from("exam_attempts")
-    .select("id, exam_id, expires_at, is_paused, status")
-    .eq("id", parsed.data.attemptId)
-    .eq("student_id", auth.data.userId)
-    .maybeSingle();
-
-  if (!attempt || attempt.status !== "in_progress") {
-    return { ok: false, error: "Active examination attempt not found." };
+  if (!outcome.ok) {
+    return { ok: false, error: outcome.error ?? "Failed to record proctoring event." };
   }
-
-  // Save current answer before pausing so student progress is preserved atomically
-  if (parsed.data.pauseExam && !attempt.is_paused && parsed.data.draftAnswer) {
-    await flushDraftAnswerBeforePause({
-      supabase,
-      attemptId: attempt.id,
-      draftAnswer: parsed.data.draftAnswer,
-      nowIso,
-    });
-  }
-
-  const enrichedDetails = {
-    ...parsed.data.details,
-    recordedAt: nowIso,
-  };
-
-  if (parsed.data.pauseExam) {
-    const rpcPause = await supabase.rpc("pause_exam_attempt", {
-      p_attempt_id: attempt.id,
-      p_reason: parsed.data.violationType,
-      p_severity: parsed.data.severity,
-      p_client_remaining_seconds: parsed.data.remainingSeconds ?? null,
-      p_details: enrichedDetails as Json,
-    });
-
-    if (rpcPause.error) {
-      // Fallback when Migration 28 RPC has not been manually executed yet
-      const serverRem = Math.max(
-        0,
-        Math.floor((new Date(attempt.expires_at).getTime() - Date.now()) / 1000),
-      );
-      const computedRem =
-        typeof parsed.data.remainingSeconds === "number"
-          ? Math.min(serverRem, Math.max(0, parsed.data.remainingSeconds))
-          : serverRem;
-
-      if (!attempt.is_paused) {
-        await supabase
-          .from("exam_attempts")
-          .update({
-            is_paused: true,
-            paused_at: nowIso,
-            remaining_seconds: computedRem,
-            paused_reason: parsed.data.violationType,
-            resume_status: "pending",
-          })
-          .eq("id", attempt.id)
-          .eq("student_id", auth.data.userId);
-      }
-
-      const { error: violErr } = await supabase.from("exam_violations").insert({
-        attempt_id: parsed.data.attemptId,
-        student_id: auth.data.userId,
-        violation_type: parsed.data.violationType,
-        severity: parsed.data.severity,
-        triggered_pause: true,
-        details: enrichedDetails as Json,
-      });
-
-      if (violErr) return { ok: false, error: violErr.message };
-    }
-  } else {
-    const { error } = await supabase.from("exam_violations").insert({
-      attempt_id: parsed.data.attemptId,
-      student_id: auth.data.userId,
-      violation_type: parsed.data.violationType,
-      severity: parsed.data.severity,
-      triggered_pause: false,
-      details: enrichedDetails as Json,
-    });
-
-    if (error) return { ok: false, error: error.message };
-  }
-
-  // Note: Teacher notification is dispatched automatically by the database trigger
-  // `on_exam_violation_logged` (`private.handle_exam_violation_insert`), avoiding duplicate alerts.
 
   revalidatePath("/teacher");
   revalidatePath("/teacher/exams");
+  revalidatePath("/teacher/grading");
   revalidatePath("/teacher/assignments");
-  revalidatePath(`/student/exams/${attempt.exam_id}`);
+  if (outcome.examId) {
+    revalidatePath(`/student/exams/${outcome.examId}`);
+  }
   revalidatePath("/student/ai-assistant");
-  return { ok: true, data: { recorded: true, paused: parsed.data.pauseExam } };
+
+  return {
+    ok: true,
+    data: {
+      recorded: outcome.recorded,
+      deduplicated: outcome.deduplicated,
+      paused: outcome.paused,
+      pausedReason: outcome.pausedReason,
+      pausedAtIso: outcome.pausedAtIso,
+      remainingSeconds: outcome.remainingSeconds,
+      warningCount: outcome.warningCount,
+      activeWarningCount: outcome.activeWarningCount,
+      maxWarnings: outcome.maxWarnings,
+    },
+  };
 }
 
 const logPhoneDetectionSchema = z.object({
@@ -1082,15 +1020,11 @@ const logPhoneDetectionSchema = z.object({
 });
 
 /**
- * Records an AI phone-detection incident, saves current answers, immediately pauses
- * the exam timer, notifies the teacher, and requires teacher authorization before resuming.
+ * Records a confirmed AI phone-detection incident via the unified server proctoring engine.
  */
 export async function studentLogPhoneDetectionAction(
   input: z.infer<typeof logPhoneDetectionSchema>,
-): Promise<ServiceResult<{ recorded: boolean; paused: boolean }>> {
-  const auth = await requireRole(["student", "teacher", "admin"]);
-  if (!auth.ok) return auth;
-
+): Promise<ServiceResult<StudentViolationLogResult>> {
   const parsed = logPhoneDetectionSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -1099,106 +1033,97 @@ export async function studentLogPhoneDetectionAction(
     };
   }
 
-  const supabase = await createSupabaseServerClient();
-  const nowIso = new Date().toISOString();
-
-  const { data: attempt } = await supabase
-    .from("exam_attempts")
-    .select("id, exam_id, expires_at, is_paused, status")
-    .eq("id", parsed.data.attemptId)
-    .eq("student_id", auth.data.userId)
-    .maybeSingle();
-
-  if (!attempt || attempt.status !== "in_progress") {
-    return { ok: false, error: "Active examination attempt not found." };
-  }
-
-  if (!attempt.is_paused && parsed.data.draftAnswer) {
-    await flushDraftAnswerBeforePause({
-      supabase,
-      attemptId: attempt.id,
-      draftAnswer: parsed.data.draftAnswer,
-      nowIso,
-    });
-  }
-
-  const enrichedDetails = {
-    ...parsed.data.details,
+  return studentLogExamViolationAction({
+    attemptId: parsed.data.attemptId,
+    violationType: "PHONE_DETECTED",
+    severity: "critical",
+    pauseExam: true,
+    remainingSeconds: parsed.data.remainingSeconds,
     confidence: parsed.data.confidence,
-    detectionSource: parsed.data.source,
-    recordedAt: nowIso,
-  };
-
-  const rpcPause = await supabase.rpc("pause_exam_attempt", {
-    p_attempt_id: attempt.id,
-    p_reason: "PHONE_DETECTED",
-    p_severity: "critical",
-    p_client_remaining_seconds: parsed.data.remainingSeconds ?? null,
-    p_details: enrichedDetails as Json,
-    p_detection_confidence: parsed.data.confidence,
-    p_detection_source: parsed.data.source,
+    source: parsed.data.source,
+    description: `Mobile phone confirmed in camera frame (confidence ${(parsed.data.confidence * 100).toFixed(1)}%).`,
+    draftAnswer: parsed.data.draftAnswer,
+    details: {
+      ...parsed.data.details,
+      confidence: parsed.data.confidence,
+      detectionSource: parsed.data.source,
+    },
   });
+}
 
-  if (rpcPause.error) {
-    // Fallback when Migration 28 RPC has not been manually executed yet
-    const serverRem = Math.max(
-      0,
-      Math.floor((new Date(attempt.expires_at).getTime() - Date.now()) / 1000),
-    );
-    const computedRem =
-      typeof parsed.data.remainingSeconds === "number"
-        ? Math.min(serverRem, Math.max(0, parsed.data.remainingSeconds))
-        : serverRem;
+export async function studentCheckExamAuthorizationStatusAction(params: {
+  attemptId: string;
+}): Promise<
+  ServiceResult<{
+    status: string;
+    isPaused: boolean;
+    pausedReason: string | null;
+    pausedAt: string | null;
+    resumeStatus: string;
+    resumeReviewedAt: string | null;
+    resumeReviewNotes: string | null;
+    remainingSeconds: number;
+    savedAnswersCount: number;
+  }>
+> {
+  const auth = await requireRole(["student", "teacher", "admin"]);
+  if (!auth.ok) return auth;
 
-    if (!attempt.is_paused) {
-      const { error: pauseErr } = await supabase
-        .from("exam_attempts")
-        .update({
-          is_paused: true,
-          paused_at: nowIso,
-          remaining_seconds: computedRem,
-          paused_reason: "PHONE_DETECTED",
-          resume_status: "pending",
-        })
-        .eq("id", attempt.id)
-        .eq("student_id", auth.data.userId);
+  const supabase = await createSupabaseServerClient();
+  const [attemptRes, answersCountRes] = await Promise.all([
+    supabase
+      .from("exam_attempts")
+      .select(
+        "id, status, is_paused, paused_reason, paused_at, resume_status, resume_reviewed_at, resume_review_notes, remaining_seconds, expires_at",
+      )
+      .eq("id", params.attemptId)
+      .eq("student_id", auth.data.userId)
+      .maybeSingle(),
+    supabase
+      .from("student_answers")
+      .select("id", { count: "exact", head: true })
+      .eq("attempt_id", params.attemptId),
+  ]);
 
-      if (pauseErr) {
-        return { ok: false, error: pauseErr.message };
-      }
-    }
-
-    const { error: violErr } = await supabase.from("exam_violations").insert({
-      attempt_id: parsed.data.attemptId,
-      student_id: auth.data.userId,
-      violation_type: "PHONE_DETECTED",
-      severity: "critical",
-      triggered_pause: true,
-      details: enrichedDetails as Json,
-    });
-
-    if (violErr) {
-      return { ok: false, error: violErr.message };
-    }
+  if (attemptRes.error || !attemptRes.data) {
+    return { ok: false, error: "Examination attempt not found." };
   }
 
-  revalidatePath("/teacher");
-  revalidatePath("/teacher/exams");
-  revalidatePath(`/student/exams/${attempt.exam_id}`);
-  revalidatePath("/student/ai-assistant");
-  return { ok: true, data: { recorded: true, paused: true } };
+  const att = attemptRes.data;
+  const remaining =
+    (att.is_paused || att.resume_status === "approved") && typeof att.remaining_seconds === "number"
+      ? Math.max(0, att.remaining_seconds)
+      : Math.max(0, Math.floor((new Date(att.expires_at).getTime() - Date.now()) / 1000));
+
+  return {
+    ok: true,
+    data: {
+      status: att.status,
+      isPaused: Boolean(att.is_paused),
+      pausedReason: att.paused_reason,
+      pausedAt: att.paused_at,
+      resumeStatus: att.resume_status,
+      resumeReviewedAt: att.resume_reviewed_at,
+      resumeReviewNotes: att.resume_review_notes,
+      remainingSeconds: remaining,
+      savedAnswersCount: answersCountRes.count ?? 0,
+    },
+  };
 }
 
 const confirmExamResumeSchema = z.object({
   examId: z.string().uuid(),
   attemptId: z.string().uuid(),
   cameraVerified: z.boolean(),
+  microphoneVerified: z.boolean().default(false),
   cameraConsentGranted: z.boolean(),
 });
 
 /**
  * Completes the 2-step resume handshake after the teacher approves resumption and
- * the student re-verifies a live camera stream.
+ * the student re-verifies live camera (and microphone when voice monitoring is enabled).
+ * Preserves the exact remaining examination timer without resetting or inflating it,
+ * and prevents duplicate resume operations.
  */
 export async function studentConfirmExamResumeAction(
   input: z.infer<typeof confirmExamResumeSchema>,
@@ -1220,34 +1145,47 @@ export async function studentConfirmExamResumeAction(
 
   const supabase = await createSupabaseServerClient();
 
-  const rpcRes = await supabase.rpc("student_confirm_exam_resumed", {
-    p_attempt_id: parsed.data.attemptId,
-  });
+  const [attemptRes, examRes] = await Promise.all([
+    supabase
+      .from("exam_attempts")
+      .select("*")
+      .eq("id", parsed.data.attemptId)
+      .eq("student_id", auth.data.userId)
+      .maybeSingle(),
+    supabase
+      .from("exams")
+      .select("id, voice_monitoring_enabled, available_until")
+      .eq("id", parsed.data.examId)
+      .maybeSingle(),
+  ]);
 
-  if (!rpcRes.error && rpcRes.data && typeof rpcRes.data === "object") {
-    const payload = rpcRes.data as { expires_at?: string; remaining_seconds?: number };
-    revalidatePath(`/student/exams/${parsed.data.examId}`);
-    revalidatePath("/student/ai-assistant");
-    revalidatePath("/teacher/exams");
+  const attempt = attemptRes.data;
+  if (!attempt || attempt.status !== "in_progress") {
+    return { ok: false, error: "Active examination attempt not found." };
+  }
+
+  const requiresVoice = examRes.data?.voice_monitoring_enabled ?? true;
+  if (requiresVoice && !parsed.data.microphoneVerified) {
     return {
-      ok: true,
-      data: {
-        expiresAt: payload.expires_at ?? new Date(Date.now() + 60000).toISOString(),
-        remainingSeconds: Number(payload.remaining_seconds ?? 60),
-      },
+      ok: false,
+      error:
+        "Microphone permission and an active audio stream are required before resuming this examination.",
     };
   }
 
-  // Fallback when Migration 28 RPC has not been manually executed yet
-  const { data: attempt } = await supabase
-    .from("exam_attempts")
-    .select("*")
-    .eq("id", parsed.data.attemptId)
-    .eq("student_id", auth.data.userId)
-    .maybeSingle();
-
-  if (!attempt || attempt.status !== "in_progress") {
-    return { ok: false, error: "Active examination attempt not found." };
+  // Idempotent guard against duplicate concurrent resume requests
+  if (!attempt.is_paused && attempt.resume_status === "none") {
+    const remNow = Math.max(
+      1,
+      Math.floor((new Date(attempt.expires_at).getTime() - Date.now()) / 1000),
+    );
+    return {
+      ok: true,
+      data: {
+        expiresAt: attempt.expires_at,
+        remainingSeconds: remNow,
+      },
+    };
   }
 
   if (attempt.resume_status !== "approved") {
@@ -1257,39 +1195,36 @@ export async function studentConfirmExamResumeAction(
     };
   }
 
-  const resumeSec = Math.max(
-    30,
-    attempt.remaining_seconds ??
-      Math.max(30, Math.floor((new Date(attempt.expires_at).getTime() - Date.now()) / 1000)),
-  );
-  const nextExpiresAt = new Date(Date.now() + resumeSec * 1000).toISOString();
+  const savedExactRemaining =
+    typeof attempt.remaining_seconds === "number"
+      ? Math.max(1, attempt.remaining_seconds)
+      : Math.max(1, Math.floor((new Date(attempt.expires_at).getTime() - Date.now()) / 1000));
 
-  const { error: updateErr } = await supabase
-    .from("exam_attempts")
-    .update({
-      is_paused: false,
-      paused_at: null,
-      resume_status: "none",
-      remaining_seconds: resumeSec,
-      expires_at: nextExpiresAt,
-      camera_consent_granted: true,
-    })
-    .eq("id", attempt.id)
-    .eq("student_id", auth.data.userId);
+  const rpcRes = await supabase.rpc("student_confirm_exam_resumed", {
+    p_attempt_id: parsed.data.attemptId,
+  });
 
-  if (updateErr) {
-    return { ok: false, error: updateErr.message };
+  if (!rpcRes.error && rpcRes.data && typeof rpcRes.data === "object") {
+    const payload = rpcRes.data as { expires_at?: string; remaining_seconds?: number };
+    const finalRemaining = Number(payload.remaining_seconds ?? savedExactRemaining);
+    const finalExpiresAt =
+      payload.expires_at ?? new Date(Date.now() + savedExactRemaining * 1000).toISOString();
+
+    revalidatePath(`/student/exams/${parsed.data.examId}`);
+    revalidatePath("/student/ai-assistant");
+    revalidatePath("/teacher/exams");
+    return {
+      ok: true,
+      data: {
+        expiresAt: finalExpiresAt,
+        remainingSeconds: finalRemaining,
+      },
+    };
   }
 
-  revalidatePath(`/student/exams/${parsed.data.examId}`);
-  revalidatePath("/student/ai-assistant");
-  revalidatePath("/teacher/exams");
   return {
-    ok: true,
-    data: {
-      expiresAt: nextExpiresAt,
-      remainingSeconds: resumeSec,
-    },
+    ok: false,
+    error: "The authorized resume could not be completed securely. Please contact your instructor.",
   };
 }
 

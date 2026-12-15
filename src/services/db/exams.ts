@@ -35,7 +35,7 @@ const createExamSchema = z.object({
   shuffle_options: z.boolean().default(true),
   show_results_immediately: z.boolean().default(false),
   strict_proctoring: z.boolean().default(true),
-  max_violations_allowed: z.number().int().min(0).max(20).default(3),
+  max_violations_allowed: z.number().int().min(1).max(25).default(5),
 });
 
 export async function listCourseExams(courseId: string): Promise<ServiceResult<ExamRow[]>> {
