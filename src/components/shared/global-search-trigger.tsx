@@ -171,7 +171,7 @@ export function GlobalSearchTrigger() {
                     <Link
                       key={l.id}
                       href={
-                        results.role === "teacher" ? "/teacher/courses" : `/student/courses/${l.id}`
+                        results.role === "teacher" ? "/teacher/courses" : `/student/lessons/${l.id}`
                       }
                       onClick={() => setOpen(false)}
                       className="flex items-center justify-between rounded-lg border border-border/80 p-2.5 hover:bg-muted/50"

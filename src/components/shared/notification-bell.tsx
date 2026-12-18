@@ -23,10 +23,12 @@ import {
   sharedMarkNotificationReadAction,
 } from "@/services/shared/actions";
 import {
+  formatNotificationDate,
   getNotificationStrings,
   translateNotificationType,
 } from "@/i18n/notification-translations";
 import { useLocale } from "@/components/i18n/locale-provider";
+import { getExamProctoringNotificationTarget } from "@/lib/proctoring/notification-navigation";
 
 interface BellItem {
   recipientId: string;
@@ -35,6 +37,7 @@ interface BellItem {
   body: string;
   category: string;
   actionUrl: string | null;
+  metadata: unknown;
   isRead: boolean;
   createdAt: string;
 }
@@ -63,7 +66,7 @@ export function NotificationBell({ canDeleteGlobally = false }: { canDeleteGloba
     const { data: recipients, error } = await supabase
       .from("notification_recipients")
       .select(
-        "id, notification_id, is_read, created_at, notifications(id, title, body, notification_type, action_url)",
+        "id, notification_id, is_read, created_at, notifications(id, title, body, notification_type, action_url, metadata)",
       )
       .eq("recipient_id", uid)
       .order("created_at", { ascending: false })
@@ -93,6 +96,7 @@ export function NotificationBell({ canDeleteGlobally = false }: { canDeleteGloba
           body: n.body,
           category: n.notification_type,
           actionUrl: n.action_url,
+          metadata: n.metadata,
           isRead: r.is_read,
           createdAt: r.created_at,
         };
@@ -198,9 +202,7 @@ export function NotificationBell({ canDeleteGlobally = false }: { canDeleteGloba
 
   function handleDeleteAll() {
     if (
-      !window.confirm(
-        "Delete all notifications permanently? This only removes them from your inbox.",
-      )
+      !window.confirm(notifT.deleteAllConfirm)
     ) {
       return;
     }
@@ -211,14 +213,14 @@ export function NotificationBell({ canDeleteGlobally = false }: { canDeleteGloba
         return;
       }
       await loadNotifications();
-      toast.success("All notifications deleted.");
+      toast.success(notifT.deleteAllSuccess);
       router.refresh();
     });
   }
 
   function handleDeleteForEveryone(e: React.MouseEvent, item: BellItem) {
     e.stopPropagation();
-    if (!window.confirm("Delete this notification for every recipient? This cannot be undone.")) {
+    if (!window.confirm(notifT.deleteForEveryoneConfirm)) {
       return;
     }
 
@@ -232,7 +234,7 @@ export function NotificationBell({ canDeleteGlobally = false }: { canDeleteGloba
       }
 
       await loadNotifications();
-      toast.success("Notification deleted for all recipients.");
+      toast.success(notifT.deleteForEveryoneSuccess);
       router.refresh();
     });
   }
@@ -246,7 +248,10 @@ export function NotificationBell({ canDeleteGlobally = false }: { canDeleteGloba
         });
         await loadNotifications();
       }
-      if (item.actionUrl) {
+      const proctoringTarget = getExamProctoringNotificationTarget(item.actionUrl, item.metadata);
+      if (proctoringTarget) {
+        router.push(proctoringTarget);
+      } else if (item.actionUrl) {
         router.push(item.actionUrl);
       }
     });
@@ -258,7 +263,7 @@ export function NotificationBell({ canDeleteGlobally = false }: { canDeleteGloba
         <Button
           variant="outline"
           size="sm"
-          aria-label="Notifications"
+          aria-label={notifT.bellAria}
           className="relative size-9 rounded-full p-0"
         >
           <Bell className="size-4" />
@@ -341,19 +346,19 @@ export function NotificationBell({ canDeleteGlobally = false }: { canDeleteGloba
                         type="button"
                         disabled={isPending}
                         onClick={(e) => handleDeleteForEveryone(e, item)}
-                        title="Delete for all recipients"
-                        aria-label={`Delete ${item.title} for all recipients`}
+                        title={notifT.deleteForEveryone}
+                        aria-label={notifT.deleteForEveryoneAria(item.title)}
                         className="flex items-center gap-0.5 rounded p-1 text-destructive/80 transition-colors hover:bg-destructive/15 hover:text-destructive"
                       >
                         <Trash2 className="size-3.5" />
-                        <span className="text-[9px] font-semibold">All</span>
+                        <span className="text-[9px] font-semibold">{notifT.filterAll}</span>
                       </button>
                     )}
                   </div>
                 </div>
                 <p className="mt-1 line-clamp-2 text-[11px]">{item.body}</p>
                 <p className="mt-1 font-mono text-[10px] opacity-70">
-                  {item.createdAt.slice(0, 16).replace("T", " ")}
+                  {formatNotificationDate(locale, item.createdAt)}
                 </p>
               </div>
             ))

@@ -2,9 +2,18 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import {
+  buildStudentScopeRefusal,
+  buildStudentSolutionRefusal,
   buildLearnixScopeAndRedirectionPolicy,
+  buildCourseCatalogClarification,
+  buildTeacherRecommendationClarification,
+  classifyStudentAssistantIntent,
   detectAssistantLanguage,
   detectClearlyUnrelatedOffTopicPrompt,
+  extractCourseCatalogSearchQuery,
+  extractTeacherRecommendationSubject,
+  isCourseCatalogSubjectFollowUp,
+  isTeacherRecommendationSubjectFollowUp,
 } from "@/lib/ai-assistant-scope";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
@@ -110,6 +119,40 @@ export function detectPromptLanguage(prompt: string): "ar" | "en" {
   return detectAssistantLanguage(prompt);
 }
 
+async function renderStudentAnswerInPromptLanguage(params: {
+  userMessage: string;
+  verifiedAnswer: string;
+  conversationHistory: AiAgentHistoryTurn[];
+}): Promise<{ text: string; provider: string; failed: boolean }> {
+  const result = await runStudentAiAgentLoop({
+    systemInstruction: [
+      "You are a multilingual response renderer for the Learnix student assistant.",
+      "Identify the language of the student's latest message and render the supplied verified response naturally in that same language. Support any language you can understand; do not default to Arabic or English when the student uses another language.",
+      "Translate only the supplied verified response. Do not answer the student's question independently, add facts, omit information, or change its meaning.",
+      "Preserve names, course titles, course codes, IDs, URLs, numbers, and markdown structure.",
+      "If the latest message is only a short fragment, use the language of the recent conversation.",
+      "Output only the rendered response, with no translation notes or language label.",
+    ].join("\n"),
+    conversationHistory: params.conversationHistory.slice(-4),
+    userPrompt: [
+      `Latest student message (use only to identify the response language):\n${params.userMessage}`,
+      `Verified response to render:\n${params.verifiedAnswer}`,
+    ].join("\n\n"),
+    tools: [],
+    executeTool: async () => {
+      throw new Error("Response rendering does not allow tool calls.");
+    },
+    maxIterations: 1,
+  });
+
+  const text = result.text.trim();
+  return {
+    text: text || params.verifiedAnswer,
+    provider: result.provider,
+    failed: result.providerFailed || !text,
+  };
+}
+
 function classifyAndValidateFile(file: File): {
   ok: boolean;
   error?: string;
@@ -211,16 +254,16 @@ export function buildUnifiedStudentAgentSystemInstruction(params: {
       ? `Active UI Selected Course Context: ${params.selectedCourseLabel}.`
       : "Active UI Selected Course Context: General AI Assistant (No specific course pre-selected).",
     `Requested Study Mode: ${params.mode}.`,
-    "AUTOMATIC LANGUAGE RULE: Detect the language used in the student's latest text or voice message and respond in that EXACT same language (Arabic -> natural, friendly Arabic; English -> clear, friendly English).",
+    "AUTOMATIC LANGUAGE RULE: Detect the language used in the student's latest text or voice message and respond naturally in that exact language, whatever the language is. Do not restrict replies to Arabic and English. For mixed-language messages, use the dominant language while preserving technical terms and proper names.",
     "AGENTIC TOOL-CALLING & EDUCATIONAL ASSISTANCE POLICY:",
-    "1. COURSE CATALOG DISCOVERY & COMPARISONS: Call `search_published_courses`, `get_published_course_details`, `compare_published_courses`, or `get_available_course_categories` when the student asks what courses exist on Learnix, asks about courses in a subject/category, or compares courses.",
+    "1. COURSE CATALOG & INSTRUCTOR RECOMMENDATIONS: Use `search_published_courses`, `get_published_course_details`, `compare_published_courses`, or `get_available_course_categories` for course catalog questions. Use `get_teacher_recommendations` for subject-specific instructor recommendations, and cite only approved published rating counts and published Learnix course/specialty data.",
     "2. COURSE DURATION & STRUCTURED METADATA: Call `get_course_duration` or `get_course_metadata` when the student asks how many hours/minutes a course takes or what its metadata is. Report ONLY the verified duration from the tool (`courses.estimated_hours` when > 0, or the complete sum of published `lessons.duration_seconds`). Never fabricate course metadata.",
-    "3. COURSE CONTENT & ACADEMIC / TECHNICAL QUESTIONS: Call `search_enrolled_course_content` first when the student asks about their course lessons, uploaded materials, summaries, flashcards, or practice questions so you ground your answer in their actual course content. IMPORTANT: Do NOT reject legitimate educational, academic, or course-related technical questions (such as programming, SQL, databases, mathematics, algorithms, cybersecurity, data analysis, or exam preparation) simply because they are not explicitly written in the current lesson! If the question is educational or relevant to the student's course/subject, explain it clearly and helpfully. Only if the student specifically asks to open internal lessons of a published course in which they are NOT enrolled (`accessDeniedNotEnrolled: true`), explain how they can enroll via 'Explore Courses' (`/student/courses`).",
+    "3. COURSE CONTENT: For every learning/content question, use `search_enrolled_course_content` and answer ONLY from the relevant retrieved lesson/document passages. Never answer from general model knowledge, even for simple math or commonly known facts. If no relevant source is found, say so and ask the student to specify an enrolled course or lesson. Search all of the student's enrolled courses when no specific course is selected; if a selected course is active, search only that course. Never expose content from a course the student is not enrolled in.",
     "4. PERSONAL GRADES, PROGRESS, ASSIGNMENTS, EXAMS & ATTENDANCE: Call `get_my_enrolled_courses`, `get_my_enrollment_details`, `get_my_assignments`, `get_assignment_details`, `get_assignment_submission_status`, `get_my_exams`, `get_exam_details`, `get_my_exam_results`, `get_my_grades`, `get_my_academic_progress`, `get_my_attendance`, or `get_my_academic_report` when the student asks about their personal records. Never fabricate grades/progress, and refuse requests for another student's private records.",
     "5. PLATFORM HELP & WORKFLOWS: Call `get_platform_help_and_navigation` whenever the user asks how to use Learnix, Learnix platform features, or student/teacher workflows.",
     "6. PRACTICE QUIZ OUTPUT FORMAT: Whenever `mode` is `practice_quiz` or the student asks you to generate quiz/multiple-choice questions, output ONLY sequential questions (`Question 1:`, `Question 2:`, ...) and clearly labeled answer choices (`A.`, `B.`, `C.`, `D.`). Do NOT display course codes, subject codes, course names, internal IDs, introductory AI descriptions before Question 1, or unrelated commentary between questions.",
     "7. AMBIGUITY & FOLLOW-UPS: Use conversation history for follow-ups. When a question is ambiguous, ask a short, helpful clarification instead of rejecting it immediately.",
-    "8. ACADEMIC INTEGRITY: Never solve active official exams or reveal official exam answer keys.",
+    "8. ACADEMIC INTEGRITY: Never provide ready-made solutions to exam or assignment questions, even if an exam is paused. Offer to explain the concept using retrieved course materials without solving the question for the student.",
     buildLearnixScopeAndRedirectionPolicy(),
   ].join("\n");
 }
@@ -238,10 +281,6 @@ export function buildSafeAgentProviderFailureResponse(params: {
   errorStatus?: number;
 }): string {
   const code = (params.errorCode ?? "PROVIDER_UNAVAILABLE").toUpperCase();
-  const statusTag = [code, params.errorStatus ? `HTTP ${params.errorStatus}` : null]
-    .filter(Boolean)
-    .join(" • ");
-
   if (params.toolOutcomes.length > 0) {
     const summaries = params.toolOutcomes
       .map((o) => (params.detectedLang === "ar" ? o.summaryTextAr : o.summaryTextEn))
@@ -262,14 +301,14 @@ export function buildSafeAgentProviderFailureResponse(params: {
 
     if (params.detectedLang === "ar") {
       return [
-        `### تحليل المستندات المرفقة (${statusTag})`,
+        "### تحليل المستندات المرفقة",
         `تعذر الاتصال بخدمة Learnix AI في الوقت الحالي، ولكن تم استخراج المحتوى النصي الموثق من ملفاتك المرفقة بنجاح:`,
         docList,
       ].join("\n\n");
     }
 
     return [
-      `### Uploaded Document Excerpts (${statusTag})`,
+      "### Uploaded Document Excerpts",
       `The Learnix AI service is temporarily unavailable, but here is the verified content extracted from your uploaded document(s):`,
       docList,
     ].join("\n\n");
@@ -294,40 +333,40 @@ export function buildSafeAgentProviderFailureResponse(params: {
 
   if (params.detectedLang === "ar") {
     if (isRateLimit) {
-      return `### تم الوصول للحد المؤقت للطلبات (${statusTag})\n\nخدمة Learnix AI تشهد ضغطاً مؤقتاً حالياً. يرجى الانتظار لحظات والمحاولة مرة أخرى.`;
+      return "خدمة Learnix AI مشغولة مؤقتاً. انتظر قليلاً ثم حاول مرة أخرى.";
     }
     if (isTimeout) {
-      return `### انتهت مهلة الاتصال بخدمة الذكاء الاصطناعي (${statusTag})\n\nاستغرق الطلب وقتاً أطول من المهلة المحددة للاتصال بخدمة Learnix AI. يرجى المحاولة مرة أخرى بعد قليل.`;
+      return "استغرق الاتصال بخدمة Learnix AI وقتاً أطول من المتوقع. حاول مرة أخرى بعد قليل.";
     }
     if (isAuthOrConfig) {
-      return `### خطأ في إعدادات الاتصال بخدمة الذكاء الاصطناعي (${statusTag})\n\nخدمة الذكاء الاصطناعي بحاجة إلى التحقق من إعدادات مفتاح الخادم.`;
+      return "خدمة Learnix AI غير متاحة مؤقتاً. حاول مرة أخرى لاحقاً.";
     }
     if (isInvalidModel) {
-      return `### نموذج الذكاء الاصطناعي المحدد غير متاح (${statusTag})\n\nالنموذج المحدد في إعدادات الخادم (\`GROQ_MODEL\`) غير متاح حالياً أو تم إيقافه من قِبل المزود. يرجى تحديث \`GROQ_MODEL\` إلى نموذج مدعوم (مثل \`openai/gpt-oss-120b\`).`;
+      return "نموذج Learnix AI غير متاح حالياً. يرجى المحاولة لاحقاً.";
     }
     if (isInvalidRequest) {
-      return `### تعذر معالجة الطلب عبر خدمة الذكاء الاصطناعي (${statusTag})\n\nتعذر معالجة صيغة الطلب الحالية عبر مزود الذكاء الاصطناعي.`;
+      return "تعذر على Learnix AI معالجة الطلب حالياً. حاول صياغته بطريقة أبسط أو أعد المحاولة لاحقاً.";
     }
-    return `### تعذر إكمال الطلب عبر خدمة الذكاء الاصطناعي (${statusTag})\n\nعذراً، خدمة Learnix AI تواجه ضغطاً مؤقتاً أو غير متاحة حالياً لمعالجة هذا الطلب. يرجى المحاولة مرة أخرى بعد قليل.`;
+    return "تعذر إكمال الطلب حالياً عبر Learnix AI. حاول مرة أخرى بعد قليل.";
   }
 
   if (isRateLimit) {
-    return `### AI Rate Limit Reached (${statusTag})\n\nThe Learnix AI service is momentarily rate-limited. Please wait a few seconds and try again.`;
+    return "Learnix AI is temporarily busy. Please wait a moment and try again.";
   }
   if (isTimeout) {
-    return `### AI Request Timed Out (${statusTag})\n\nThe request to the Learnix AI service timed out before a response was received. Please try again shortly.`;
+    return "The Learnix AI request took longer than expected. Please try again shortly.";
   }
   if (isAuthOrConfig) {
-    return `### AI Provider Configuration Error (${statusTag})\n\nThe server could not authenticate with the configured AI provider.`;
+    return "Learnix AI is temporarily unavailable. Please try again later.";
   }
   if (isInvalidModel) {
-    return `### Configured AI Model Unavailable (${statusTag})\n\nThe configured \`GROQ_MODEL\` does not exist, was decommissioned by Groq, or is not enabled for this API key. Update \`GROQ_MODEL\` to an active model such as \`openai/gpt-oss-120b\`.`;
+    return "The Learnix AI model is currently unavailable. Please try again later.";
   }
   if (isInvalidRequest) {
-    return `### AI Request Error (${statusTag})\n\nThe AI provider rejected the request parameters or endpoint.`;
+    return "Learnix AI could not process that request. Please simplify it or try again later.";
   }
 
-  return `### AI Service Temporarily Unavailable (${statusTag})\n\nThe Learnix AI service is temporarily unavailable right now. Please try your request again shortly.`;
+  return "Learnix AI is temporarily unavailable. Please try again shortly.";
 }
 
 export async function POST(request: Request) {
@@ -637,6 +676,8 @@ export async function POST(request: Request) {
   // so follow-up questions work seamlessly even when `selectedCourseId = null` (strictly isolated by `conversation_id` and `user_id`).
   const conversationHistory: AiAgentHistoryTurn[] = [];
   const priorConversationDocumentBlocks: string[] = [];
+  let previousAssistantFollowUpIntent:
+    "teacher_recommendation_subject" | "course_catalog_subject" | null = null;
   if (conversationId) {
     const { data: recentMsgs } = await supabase
       .from("ai_messages")
@@ -647,6 +688,23 @@ export async function POST(request: Request) {
       .limit(8);
 
     if (recentMsgs && recentMsgs.length > 0) {
+      const latestMessage = recentMsgs[0];
+      if (
+        latestMessage &&
+        latestMessage.sender === "assistant" &&
+        latestMessage.structured_payload &&
+        typeof latestMessage.structured_payload === "object" &&
+        !Array.isArray(latestMessage.structured_payload)
+      ) {
+        const payload = latestMessage.structured_payload as Record<string, unknown>;
+        if (
+          payload.followUpIntent === "teacher_recommendation_subject" ||
+          payload.followUpIntent === "course_catalog_subject"
+        ) {
+          previousAssistantFollowUpIntent = payload.followUpIntent;
+        }
+      }
+
       for (const m of [...recentMsgs].reverse()) {
         conversationHistory.push({
           sender: m.sender === "user" ? "user" : "assistant",
@@ -707,6 +765,91 @@ export async function POST(request: Request) {
       : attachmentSummaries.some((a) => a.isVoiceRecording)
         ? "🎤 Voice Message"
         : `Attached: ${attachmentSummaries.map((a) => a.fileName).join(", ")}`);
+  const userLanguageSample = promptText || clientSpeechTranscript || displayUserMessage;
+  const previousAssistantMessage =
+    [...conversationHistory].reverse().find((turn) => turn.sender === "assistant")?.content ?? "";
+  const isTeacherSubjectFollowUp = isTeacherRecommendationSubjectFollowUp(
+    effectiveUserQuestion,
+    previousAssistantMessage,
+    previousAssistantFollowUpIntent === "teacher_recommendation_subject",
+  );
+  const isCourseSubjectFollowUp = isCourseCatalogSubjectFollowUp(
+    effectiveUserQuestion,
+    previousAssistantMessage,
+    previousAssistantFollowUpIntent === "course_catalog_subject",
+  );
+  const assistantIntent = isTeacherSubjectFollowUp
+    ? "teacher_recommendation"
+    : isCourseSubjectFollowUp
+      ? "course_catalog"
+      : classifyStudentAssistantIntent(effectiveUserQuestion);
+
+  const returnGroundedAssistantAnswer = async (params: {
+    answer: string;
+    provider: string;
+    citations?: AiCitation[];
+    calledTools?: string[];
+    followUpIntent?: "teacher_recommendation_subject" | "course_catalog_subject";
+  }) => {
+    const localized = await renderStudentAnswerInPromptLanguage({
+      userMessage: userLanguageSample,
+      verifiedAnswer: params.answer,
+      conversationHistory,
+    });
+    const responseProvider = localized.failed
+      ? params.provider
+      : `${params.provider}+${localized.provider}`;
+
+    const savedTurn = await persistAiConversationTurn({
+      conversationId,
+      userId,
+      roleContext: "student",
+      courseId: selectedCourseId,
+      lessonId: null,
+      mode,
+      userMessage: displayUserMessage,
+      assistantMessage: localized.text,
+      citations: params.citations ?? [],
+      structuredPayload: {
+        provider: responseProvider,
+        ...(localized.failed ? { localizationFallback: true } : {}),
+        ...(params.followUpIntent ? { followUpIntent: params.followUpIntent } : {}),
+        ...(params.calledTools?.length ? { calledTools: params.calledTools } : {}),
+      },
+    });
+
+    await logAiUsage({
+      userId,
+      roleContext: "student",
+      feature: `student:${mode}`,
+      provider: responseProvider,
+      courseId: selectedCourseId,
+      promptChars: displayUserMessage.length,
+      responseChars: localized.text.length,
+      status: localized.failed ? "error" : "success",
+      errorMessage: localized.failed ? "RESPONSE_LANGUAGE_RENDERING_FAILED" : undefined,
+    });
+
+    return NextResponse.json({
+      ok: true,
+      data: {
+        conversationId: savedTurn.conversationId,
+        messageId: savedTurn.assistantMessageId,
+        userMessage: displayUserMessage,
+        content: localized.text,
+        citations: params.citations ?? [],
+        attachments: attachmentSummaries,
+        calledTools: params.calledTools ?? [],
+        provider: responseProvider,
+        usage: {
+          usedLastMinute: rateLimit.usedLastMinute + 1,
+          minuteLimit: rateLimit.minuteLimit,
+          usedLastDay: rateLimit.usedLastDay + 1,
+          dailyLimit: rateLimit.dailyLimit,
+        },
+      },
+    });
+  };
 
   // Polite redirection when the student asks an unmistakably non-educational, off-topic question
   if (uploadedFiles.length === 0) {
@@ -714,6 +857,12 @@ export async function POST(request: Request) {
       `${promptText} ${clientSpeechTranscript}`.trim(),
     );
     if (offTopicCheck.isOffTopic && offTopicCheck.redirectionMessage) {
+      const localized = await renderStudentAnswerInPromptLanguage({
+        userMessage: userLanguageSample,
+        verifiedAnswer: offTopicCheck.redirectionMessage,
+        conversationHistory,
+      });
+
       const savedOffTopicTurn = await persistAiConversationTurn({
         conversationId,
         userId,
@@ -722,11 +871,12 @@ export async function POST(request: Request) {
         lessonId: null,
         mode,
         userMessage: displayUserMessage,
-        assistantMessage: offTopicCheck.redirectionMessage,
+        assistantMessage: localized.text,
         citations: [],
         structuredPayload: {
           offTopicRedirected: true,
-          provider: "learnix-scope-guard",
+          provider: localized.failed ? "learnix-scope-guard" : localized.provider,
+          ...(localized.failed ? { localizationFallback: true } : {}),
         },
       });
 
@@ -737,8 +887,9 @@ export async function POST(request: Request) {
         provider: "learnix-scope-guard",
         courseId: selectedCourseId,
         promptChars: displayUserMessage.length,
-        responseChars: offTopicCheck.redirectionMessage.length,
-        status: "success",
+        responseChars: localized.text.length,
+        status: localized.failed ? "error" : "success",
+        errorMessage: localized.failed ? "RESPONSE_LANGUAGE_RENDERING_FAILED" : undefined,
       });
 
       return NextResponse.json({
@@ -747,11 +898,11 @@ export async function POST(request: Request) {
           conversationId: savedOffTopicTurn.conversationId,
           messageId: savedOffTopicTurn.assistantMessageId,
           userMessage: displayUserMessage,
-          content: offTopicCheck.redirectionMessage,
+          content: localized.text,
           citations: [],
           attachments: [],
           calledTools: [],
-          provider: "learnix-scope-guard",
+          provider: localized.failed ? "learnix-scope-guard" : localized.provider,
           usage: {
             usedLastMinute: rateLimit.usedLastMinute + 1,
             minuteLimit: rateLimit.minuteLimit,
@@ -761,6 +912,85 @@ export async function POST(request: Request) {
         },
       });
     }
+  }
+
+  if (assistantIntent === "direct_solution_request") {
+    return returnGroundedAssistantAnswer({
+      answer: buildStudentSolutionRefusal(detectedLang),
+      provider: "learnix-academic-integrity-guard",
+    });
+  }
+
+  if (assistantIntent === "course_catalog" || assistantIntent === "teacher_recommendation") {
+    if (assistantIntent === "course_catalog") {
+      const query = extractCourseCatalogSearchQuery(effectiveUserQuestion);
+      if (!query) {
+        return returnGroundedAssistantAnswer({
+          answer: buildCourseCatalogClarification(detectedLang),
+          provider: "learnix-course-catalog-clarification",
+          followUpIntent: "course_catalog_subject",
+        });
+      }
+
+      const outcome = await executeStudentAiTool({
+        toolName: "search_published_courses",
+        rawArgs: { query },
+        context: {
+          authenticatedStudentId: userId,
+          studentDisplayName,
+          selectedCourseId,
+        },
+      });
+      return returnGroundedAssistantAnswer({
+        answer: detectedLang === "ar" ? outcome.summaryTextAr : outcome.summaryTextEn,
+        provider: "learnix-verified-catalog",
+        citations: outcome.citations,
+        calledTools: ["search_published_courses"],
+      });
+    }
+
+    const query = extractTeacherRecommendationSubject(effectiveUserQuestion);
+    if (!query) {
+      return returnGroundedAssistantAnswer({
+        answer: buildTeacherRecommendationClarification(detectedLang),
+        provider: "learnix-teacher-recommendation-clarification",
+        followUpIntent: "teacher_recommendation_subject",
+      });
+    }
+
+    const outcome = await executeStudentAiTool({
+      toolName: "get_teacher_recommendations",
+      rawArgs: { query },
+      context: {
+        authenticatedStudentId: userId,
+        studentDisplayName,
+        selectedCourseId,
+      },
+    });
+    return returnGroundedAssistantAnswer({
+      answer: detectedLang === "ar" ? outcome.summaryTextAr : outcome.summaryTextEn,
+      provider: "learnix-verified-catalog",
+      citations: outcome.citations,
+      calledTools: ["get_teacher_recommendations"],
+    });
+  }
+
+  if (assistantIntent === "platform_help") {
+    const outcome = await executeStudentAiTool({
+      toolName: "get_platform_help_and_navigation",
+      rawArgs: { topic: effectiveUserQuestion },
+      context: {
+        authenticatedStudentId: userId,
+        studentDisplayName,
+        selectedCourseId,
+      },
+    });
+    return returnGroundedAssistantAnswer({
+      answer: detectedLang === "ar" ? outcome.summaryTextAr : outcome.summaryTextEn,
+      provider: "learnix-platform-guide",
+      citations: outcome.citations,
+      calledTools: ["get_platform_help_and_navigation"],
+    });
   }
 
   // 5. Assemble current turn prompt for the Unified Learnix Student AI Assistant (Groq)
@@ -800,6 +1030,40 @@ export async function POST(request: Request) {
     );
   }
 
+  let requiredCourseMaterialOutcome: AiAgentToolExecutionOutcome | null = null;
+  if (assistantIntent === "course_material" && extractedDocumentBlocks.length === 0) {
+    const outcome = await executeStudentAiTool({
+      toolName: "search_enrolled_course_content",
+      rawArgs: {
+        query: effectiveUserQuestion,
+        ...(selectedCourseId ? { courseIdentifier: selectedCourseId } : {}),
+      },
+      context: {
+        authenticatedStudentId: userId,
+        studentDisplayName,
+        selectedCourseId,
+      },
+    });
+
+    if (!outcome.ok || outcome.data.hasRelevantMatches !== true) {
+      return returnGroundedAssistantAnswer({
+        answer: buildStudentScopeRefusal(detectedLang),
+        provider: "learnix-course-scope-guard",
+        citations: outcome.citations,
+        calledTools: ["search_enrolled_course_content"],
+      });
+    }
+
+    requiredCourseMaterialOutcome = outcome;
+    const context = outcome.data.retrievedPassagesContext;
+    if (typeof context === "string" && context.trim()) {
+      userPromptParts.push(
+        `\nMANDATORY RETRIEVED LEARNIX COURSE SOURCES (answer only from these passages):\n${context}`,
+      );
+    }
+    documentCitations.push(...outcome.citations);
+  }
+
   // 6. Execute Unified Learnix Student Agent Loop (Groq `llama-3.3-70b-versatile`) with Server-Validated Tools
   const agentResult = await runStudentAiAgentLoop({
     systemInstruction,
@@ -807,8 +1071,11 @@ export async function POST(request: Request) {
     userPrompt: userPromptParts.join("\n"),
     mediaParts: inlineMediaParts,
     tools: STUDENT_AI_TOOLS,
-    executeTool: async (toolName, rawArgs) =>
-      executeStudentAiTool({
+    executeTool: async (toolName, rawArgs) => {
+      if (toolName === "search_enrolled_course_content" && requiredCourseMaterialOutcome) {
+        return requiredCourseMaterialOutcome;
+      }
+      return executeStudentAiTool({
         toolName,
         rawArgs,
         context: {
@@ -816,7 +1083,8 @@ export async function POST(request: Request) {
           studentDisplayName,
           selectedCourseId,
         },
-      }),
+      });
+    },
     maxIterations: 4,
   });
 

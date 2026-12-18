@@ -35,6 +35,7 @@ export interface TeacherDictionary {
     easy: string;
     medium: string;
     hard: string;
+    balanced: string;
     exportExcel: string;
     exportPdf: string;
     pageOf: string;
@@ -136,6 +137,7 @@ export interface TeacherDictionary {
     totalPointsLabel: string;
     passingScoreLabel: string;
     maxAttemptsLabel: string;
+    attemptsTakenLabel: string;
     randomQuestionCountLabel: string;
     versionCountLabel: string;
     availableFromLabel: string;
@@ -153,6 +155,7 @@ export interface TeacherDictionary {
     typeMultipleChoice: string;
     typeTrueFalse: string;
     typeEssay: string;
+    typeShortAnswer: string;
     difficultyLabel: string;
     pointsLabel: string;
     promptLabel: string;
@@ -313,6 +316,7 @@ const en: TeacherDictionary = {
     easy: "Easy",
     medium: "Medium",
     hard: "Hard",
+    balanced: "Balanced Mix",
     exportExcel: "Export CSV / Excel",
     exportPdf: "Export PDF Report",
     pageOf: "Page",
@@ -419,6 +423,7 @@ const en: TeacherDictionary = {
     totalPointsLabel: "Total Marks",
     passingScoreLabel: "Passing Percentage (%)",
     maxAttemptsLabel: "Allowed Attempts",
+    attemptsTakenLabel: "Attempts Taken",
     randomQuestionCountLabel: "Random Question Draw Count (0 = All)",
     versionCountLabel: "Exam Versions (A, B, C...)",
     availableFromLabel: "Start Date & Time",
@@ -436,6 +441,7 @@ const en: TeacherDictionary = {
     typeMultipleChoice: "Multiple Choice (Multiple Correct)",
     typeTrueFalse: "True / False",
     typeEssay: "Essay / Long Response",
+    typeShortAnswer: "Short Written Answer",
     difficultyLabel: "Difficulty Level",
     pointsLabel: "Question Marks",
     promptLabel: "Question Prompt",
@@ -603,6 +609,7 @@ const ar: TeacherDictionary = {
     easy: "سهل",
     medium: "متوسط",
     hard: "صعب",
+    balanced: "مزيج متوازن",
     exportExcel: "تصدير CSV / Excel",
     exportPdf: "تصدير تقرير PDF",
     pageOf: "صفحة",
@@ -707,6 +714,7 @@ const ar: TeacherDictionary = {
     totalPointsLabel: "إجمالي الدرجات",
     passingScoreLabel: "نسبة النجاح (%)",
     maxAttemptsLabel: "عدد المحاولات المسموحة",
+    attemptsTakenLabel: "المحاولات المنفذة",
     randomQuestionCountLabel: "عدد الأسئلة العشوائية (0 = الكل)",
     versionCountLabel: "عدد نماذج الاختبار (A, B, C...)",
     availableFromLabel: "تاريخ ووقت البدء",
@@ -724,6 +732,7 @@ const ar: TeacherDictionary = {
     typeMultipleChoice: "اختيار من متعدد (عدة إجابات)",
     typeTrueFalse: "صح / خطأ",
     typeEssay: "سؤال مقالي",
+    typeShortAnswer: "إجابة كتابية قصيرة",
     difficultyLabel: "مستوى الصعوبة",
     pointsLabel: "درجة السؤال",
     promptLabel: "نص السؤال",
@@ -889,6 +898,7 @@ const de: TeacherDictionary = {
     easy: "Leicht",
     medium: "Mittel",
     hard: "Schwer",
+    balanced: "Ausgewogener Mix",
     exportExcel: "Excel exportieren (CSV)",
     exportPdf: "PDF-Bericht exportieren",
     pageOf: "Seite",
@@ -999,6 +1009,7 @@ const de: TeacherDictionary = {
     totalPointsLabel: "Gesamtpunkte",
     passingScoreLabel: "Bestehensprozentsatz (%)",
     maxAttemptsLabel: "Erlaubte Versuche",
+    attemptsTakenLabel: "Durchgeführte Versuche",
     randomQuestionCountLabel: "Zufällige Fragenanzahl (0 = Alle)",
     versionCountLabel: "Prüfungsversionen (A, B, C…)",
     availableFromLabel: "Startdatum & Uhrzeit",
@@ -1016,6 +1027,7 @@ const de: TeacherDictionary = {
     typeMultipleChoice: "Multiple Choice (Mehrere Richtige)",
     typeTrueFalse: "Wahr / Falsch",
     typeEssay: "Essay / Langform-Antwort",
+    typeShortAnswer: "Kurze schriftliche Antwort",
     difficultyLabel: "Schwierigkeitsgrad",
     pointsLabel: "Fragenpunkte",
     promptLabel: "Fragenstellung",
@@ -1184,6 +1196,7 @@ const it: TeacherDictionary = {
     easy: "Facile",
     medium: "Medio",
     hard: "Difficile",
+    balanced: "Mix equilibrato",
     exportExcel: "Esporta CSV / Excel",
     exportPdf: "Esporta Rapporto PDF",
     pageOf: "Pagina",
@@ -1292,6 +1305,7 @@ const it: TeacherDictionary = {
     totalPointsLabel: "Punteggio Totale",
     passingScoreLabel: "Percentuale di Passaggio (%)",
     maxAttemptsLabel: "Tentativi Consentiti",
+    attemptsTakenLabel: "Tentativi effettuati",
     randomQuestionCountLabel: "Numero Domande Casuali (0 = Tutte)",
     versionCountLabel: "Versioni Esame (A, B, C...)",
     availableFromLabel: "Data e Ora Inizio",
@@ -1309,6 +1323,7 @@ const it: TeacherDictionary = {
     typeMultipleChoice: "Scelta Multipla (Più Corrette)",
     typeTrueFalse: "Vero / Falso",
     typeEssay: "Saggio / Risposta Lunga",
+    typeShortAnswer: "Risposta scritta breve",
     difficultyLabel: "Livello di Difficoltà",
     pointsLabel: "Punti Domanda",
     promptLabel: "Testo Domanda",
@@ -1477,6 +1492,7 @@ const fr: TeacherDictionary = {
     easy: "Facile",
     medium: "Moyen",
     hard: "Difficile",
+    balanced: "Mélange équilibré",
     exportExcel: "Exporter CSV / Excel",
     exportPdf: "Exporter Rapport PDF",
     pageOf: "Page",
@@ -1587,6 +1603,7 @@ const fr: TeacherDictionary = {
     totalPointsLabel: "Points Totaux",
     passingScoreLabel: "Pourcentage de Réussite (%)",
     maxAttemptsLabel: "Tentatives Autorisées",
+    attemptsTakenLabel: "Tentatives effectuées",
     randomQuestionCountLabel: "Nombre de Questions Aléatoires (0 = Toutes)",
     versionCountLabel: "Versions d'Examen (A, B, C...)",
     availableFromLabel: "Date et Heure de Début",
@@ -1604,6 +1621,7 @@ const fr: TeacherDictionary = {
     typeMultipleChoice: "Choix Multi (Plusieurs Bonnes Réponses)",
     typeTrueFalse: "Vrai / Faux",
     typeEssay: "Dissertation / Réponse Longue",
+    typeShortAnswer: "Réponse écrite courte",
     difficultyLabel: "Niveau de Difficulté",
     pointsLabel: "Points de la Question",
     promptLabel: "Énoncé de Question",

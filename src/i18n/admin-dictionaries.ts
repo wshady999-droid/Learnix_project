@@ -194,6 +194,9 @@ export interface AdminDictionary {
   notifications: {
     title: string;
     subtitle: string;
+    tabAnnouncements: string;
+    tabContactMessages: string;
+    nonReplyableDescription: string;
     composeTitle: string;
     audienceLabel: string;
     audienceAllStudents: string;
@@ -202,14 +205,45 @@ export interface AdminDictionary {
     audienceDepartment: string;
     audienceClass: string;
     audienceIndividual: string;
+    audienceOneStudent: string;
+    audienceOneTeacher: string;
     typeLabel: string;
     titleLabel: string;
     bodyLabel: string;
     scheduleForLabel: string;
     isAnnouncementLabel: string;
+    selectStudentLabel: string;
+    selectTeacherLabel: string;
+    selectStudentPlaceholder: string;
+    selectTeacherPlaceholder: string;
+    titlePlaceholder: string;
+    bodyPlaceholder: string;
+    officialReadOnlyNotice: string;
     sendNotificationButton: string;
     sentSuccessToast: string;
     historyTitle: string;
+    historyDescription: string;
+    deliveryReadHeader: string;
+    sentAtHeader: string;
+    actionsHeader: string;
+    announcementBadge: string;
+    readCountSuffix: string;
+    hideAnnouncementAria: string;
+    hideAnnouncementTitle: string;
+    confirmHideAnnouncement: string;
+    announcementHiddenToast: string;
+    contactMessagesTitle: string;
+    contactMessagesDescription: string;
+    noContactInquiries: string;
+    contactInquiriesEmptyDescription: string;
+    senderHeader: string;
+    subjectHeader: string;
+    messageHeader: string;
+    submittedHeader: string;
+    hideContactMessageAria: string;
+    hideContactMessageTitle: string;
+    confirmHideContactMessage: string;
+    contactMessageHiddenToast: string;
   };
   settings: {
     title: string;
@@ -437,6 +471,9 @@ const en: AdminDictionary = {
     title: "Notification & Announcement Center",
     subtitle:
       "Broadcast targeted notifications or scheduled announcements to all students, all teachers, specific classes, or individual users.",
+    tabAnnouncements: "Announcements & Alerts",
+    tabContactMessages: "Public Contact Messages",
+    nonReplyableDescription: "Admin announcements cannot be replied to by students or teachers.",
     composeTitle: "Compose Notification / Announcement",
     audienceLabel: "Target Audience",
     audienceAllStudents: "All Students",
@@ -445,14 +482,47 @@ const en: AdminDictionary = {
     audienceDepartment: "Specific Department",
     audienceClass: "Specific Class Cohort",
     audienceIndividual: "Individual User",
+    audienceOneStudent: "One Student",
+    audienceOneTeacher: "One Teacher",
     typeLabel: "Category",
     titleLabel: "Notification Title",
     bodyLabel: "Message Content",
     scheduleForLabel: "Schedule Delivery (Optional UTC/Local Time)",
     isAnnouncementLabel: "Pin as Official Platform Announcement",
+    selectStudentLabel: "Select Student *",
+    selectTeacherLabel: "Select Teacher *",
+    selectStudentPlaceholder: "— Select a Student —",
+    selectTeacherPlaceholder: "— Select a Teacher —",
+    titlePlaceholder: "Official Platform Announcement...",
+    bodyPlaceholder: "Write your announcement message...",
+    officialReadOnlyNotice:
+      "Published as an official read-only announcement created by your administrator account.",
     sendNotificationButton: "Dispatch Notification",
     sentSuccessToast: "Notification dispatched to recipients.",
     historyTitle: "Broadcast & Scheduled Notification History",
+    historyDescription:
+      "Announcements created by your administrator account, with live delivery and read receipt counts.",
+    deliveryReadHeader: "Delivery / Read",
+    sentAtHeader: "Sent At",
+    actionsHeader: "Actions",
+    announcementBadge: "Announcement",
+    readCountSuffix: "read",
+    hideAnnouncementAria: "Hide announcement from my history",
+    hideAnnouncementTitle: "Hide from my history",
+    confirmHideAnnouncement: "Hide this announcement from your admin history only?",
+    announcementHiddenToast: "Announcement hidden from your history.",
+    contactMessagesTitle: "Public Contact Form Submissions",
+    contactMessagesDescription: "Messages submitted via the public Contact page.",
+    noContactInquiries: "No Contact Inquiries",
+    contactInquiriesEmptyDescription: "Visitors who submit the public Contact form appear here.",
+    senderHeader: "Sender",
+    subjectHeader: "Subject",
+    messageHeader: "Message",
+    submittedHeader: "Submitted",
+    hideContactMessageAria: "Hide contact message from my view",
+    hideContactMessageTitle: "Hide from my view",
+    confirmHideContactMessage: "Hide this contact message from your admin view only?",
+    contactMessageHiddenToast: "Contact message hidden from your view.",
   },
   settings: {
     title: "Admin Platform Settings",
@@ -677,6 +747,9 @@ const ar: AdminDictionary = {
     title: "مركز الإشعارات والإعلانات",
     subtitle:
       "بث الإشعارات المستهدفة أو الإعلانات المجدولة إلى جميع الطلاب، جميع المعلمين، فصول محددة، أو مستخدمين فرديين.",
+    tabAnnouncements: "الإعلانات والتنبيهات",
+    tabContactMessages: "رسائل التواصل العامة",
+    nonReplyableDescription: "إعلانات الإدارة لا يمكن للطلاب أو المعلمين الرد عليها.",
     composeTitle: "تأليف إشعار / إعلان",
     audienceLabel: "الجمهور المستهدف",
     audienceAllStudents: "جميع الطلاب",
@@ -685,14 +758,45 @@ const ar: AdminDictionary = {
     audienceDepartment: "قسم محدد",
     audienceClass: "مجموعة فصل محددة",
     audienceIndividual: "مستخدم فردي",
+    audienceOneStudent: "طالب واحد",
+    audienceOneTeacher: "معلم واحد",
     typeLabel: "الفئة",
     titleLabel: "عنوان الإشعار",
     bodyLabel: "محتوى الرسالة",
     scheduleForLabel: "جدولة التسليم (UTC/وقت محلي اختياري)",
     isAnnouncementLabel: "تثبيت كإعلان رسمي للمنصة",
+    selectStudentLabel: "اختر الطالب *",
+    selectTeacherLabel: "اختر المعلم *",
+    selectStudentPlaceholder: "— اختر طالبًا —",
+    selectTeacherPlaceholder: "— اختر معلمًا —",
+    titlePlaceholder: "إعلان رسمي للمنصة...",
+    bodyPlaceholder: "اكتب رسالة الإعلان...",
+    officialReadOnlyNotice: "سيُنشر كإعلان رسمي للقراءة فقط من حساب مدير المنصة.",
     sendNotificationButton: "إرسال الإشعار",
     sentSuccessToast: "تم إرسال الإشعار إلى المستلمين.",
     historyTitle: "تاريخ البث والإشعارات المجدولة",
+    historyDescription: "إعلانات حساب الإدارة مع أعداد التسليم وإيصالات القراءة المباشرة.",
+    deliveryReadHeader: "التسليم / القراءة",
+    sentAtHeader: "تاريخ الإرسال",
+    actionsHeader: "الإجراءات",
+    announcementBadge: "إعلان",
+    readCountSuffix: "مقروء",
+    hideAnnouncementAria: "إخفاء الإعلان من سجلي",
+    hideAnnouncementTitle: "إخفاء من سجلي",
+    confirmHideAnnouncement: "هل تريد إخفاء هذا الإعلان من سجل الإدارة لديك فقط؟",
+    announcementHiddenToast: "تم إخفاء الإعلان من سجلك.",
+    contactMessagesTitle: "رسائل نموذج التواصل العام",
+    contactMessagesDescription: "الرسائل المرسلة عبر صفحة التواصل العامة.",
+    noContactInquiries: "لا توجد استفسارات تواصل",
+    contactInquiriesEmptyDescription: "تظهر هنا رسائل الزوار المرسلة عبر نموذج التواصل العام.",
+    senderHeader: "المرسل",
+    subjectHeader: "الموضوع",
+    messageHeader: "الرسالة",
+    submittedHeader: "تاريخ الإرسال",
+    hideContactMessageAria: "إخفاء رسالة التواصل من العرض",
+    hideContactMessageTitle: "إخفاء من العرض",
+    confirmHideContactMessage: "هل تريد إخفاء رسالة التواصل من عرض الإدارة لديك فقط؟",
+    contactMessageHiddenToast: "تم إخفاء رسالة التواصل من عرضك.",
   },
   settings: {
     title: "إعدادات المنصة للمدير",
@@ -923,6 +1027,9 @@ const de: AdminDictionary = {
     title: "Benachrichtigungs- & Ankündigungszentrum",
     subtitle:
       "Zielgerichtete Benachrichtigungen oder geplante Ankündigungen an alle Studierenden, alle Lehrkräfte, bestimmte Klassen oder einzelne Benutzer senden.",
+    tabAnnouncements: "Ankündigungen & Hinweise",
+    tabContactMessages: "Öffentliche Kontaktanfragen",
+    nonReplyableDescription: "Admin-Ankündigungen können von Studierenden und Lehrkräften nicht beantwortet werden.",
     composeTitle: "Benachrichtigung / Ankündigung verfassen",
     audienceLabel: "Zielgruppe",
     audienceAllStudents: "Alle Studierenden",
@@ -931,14 +1038,45 @@ const de: AdminDictionary = {
     audienceDepartment: "Bestimmter Fachbereich",
     audienceClass: "Bestimmte Klassenkohorte",
     audienceIndividual: "Einzelner Benutzer",
+    audienceOneStudent: "Ein Studierender",
+    audienceOneTeacher: "Eine Lehrkraft",
     typeLabel: "Kategorie",
     titleLabel: "Benachrichtigungstitel",
     bodyLabel: "Nachrichteninhalt",
     scheduleForLabel: "Zustellung planen (optional UTC/Lokalzeit)",
     isAnnouncementLabel: "Als offizielle Plattformankündigung festpinnen",
+    selectStudentLabel: "Studierenden auswählen *",
+    selectTeacherLabel: "Lehrkraft auswählen *",
+    selectStudentPlaceholder: "— Studierenden auswählen —",
+    selectTeacherPlaceholder: "— Lehrkraft auswählen —",
+    titlePlaceholder: "Offizielle Plattformankündigung...",
+    bodyPlaceholder: "Ankündigungstext verfassen...",
+    officialReadOnlyNotice: "Wird als offizielle, schreibgeschützte Ankündigung Ihres Admin-Kontos veröffentlicht.",
     sendNotificationButton: "Benachrichtigung versenden",
     sentSuccessToast: "Benachrichtigung an Empfänger versandt.",
     historyTitle: "Verlauf gesendeter & geplanter Benachrichtigungen",
+    historyDescription: "Ankündigungen Ihres Admin-Kontos mit Live-Zustell- und Lesebestätigungen.",
+    deliveryReadHeader: "Zugestellt / Gelesen",
+    sentAtHeader: "Gesendet am",
+    actionsHeader: "Aktionen",
+    announcementBadge: "Ankündigung",
+    readCountSuffix: "gelesen",
+    hideAnnouncementAria: "Ankündigung aus meinem Verlauf ausblenden",
+    hideAnnouncementTitle: "Aus meinem Verlauf ausblenden",
+    confirmHideAnnouncement: "Diese Ankündigung nur aus Ihrem Admin-Verlauf ausblenden?",
+    announcementHiddenToast: "Ankündigung aus Ihrem Verlauf ausgeblendet.",
+    contactMessagesTitle: "Öffentliche Kontaktformular-Nachrichten",
+    contactMessagesDescription: "Nachrichten über die öffentliche Kontaktseite.",
+    noContactInquiries: "Keine Kontaktanfragen",
+    contactInquiriesEmptyDescription: "Hier erscheinen Nachrichten aus dem öffentlichen Kontaktformular.",
+    senderHeader: "Absender",
+    subjectHeader: "Betreff",
+    messageHeader: "Nachricht",
+    submittedHeader: "Eingereicht",
+    hideContactMessageAria: "Kontaktnachricht aus meiner Ansicht ausblenden",
+    hideContactMessageTitle: "Aus meiner Ansicht ausblenden",
+    confirmHideContactMessage: "Diese Kontaktnachricht nur aus Ihrer Admin-Ansicht ausblenden?",
+    contactMessageHiddenToast: "Kontaktnachricht aus Ihrer Ansicht ausgeblendet.",
   },
   settings: {
     title: "Admin-Plattform-Einstellungen",
@@ -1170,6 +1308,9 @@ const it: AdminDictionary = {
     title: "Centro Notifiche e Annunci",
     subtitle:
       "Invia notifiche mirate o annunci programmati a tutti gli studenti, tutti i docenti, classi specifiche o singoli utenti.",
+    tabAnnouncements: "Annunci e avvisi",
+    tabContactMessages: "Messaggi dal modulo di contatto",
+    nonReplyableDescription: "Gli studenti e i docenti non possono rispondere agli annunci dell'amministratore.",
     composeTitle: "Componi Notifica / Annuncio",
     audienceLabel: "Pubblico di Riferimento",
     audienceAllStudents: "Tutti gli Studenti",
@@ -1178,14 +1319,45 @@ const it: AdminDictionary = {
     audienceDepartment: "Dipartimento Specifico",
     audienceClass: "Classe Coorte Specifica",
     audienceIndividual: "Utente Singolo",
+    audienceOneStudent: "Uno studente",
+    audienceOneTeacher: "Un docente",
     typeLabel: "Categoria",
     titleLabel: "Titolo Notifica",
     bodyLabel: "Contenuto Messaggio",
     scheduleForLabel: "Programma Consegna (Orario UTC/Locale Opzionale)",
     isAnnouncementLabel: "Fissa come Annuncio Ufficiale della Piattaforma",
+    selectStudentLabel: "Seleziona studente *",
+    selectTeacherLabel: "Seleziona docente *",
+    selectStudentPlaceholder: "— Seleziona uno studente —",
+    selectTeacherPlaceholder: "— Seleziona un docente —",
+    titlePlaceholder: "Annuncio ufficiale della piattaforma...",
+    bodyPlaceholder: "Scrivi il testo dell'annuncio...",
+    officialReadOnlyNotice: "Pubblicato come annuncio ufficiale di sola lettura dal tuo account amministratore.",
     sendNotificationButton: "Invia Notifica",
     sentSuccessToast: "Notifica inviata ai destinatari.",
     historyTitle: "Cronologia Annunci e Notifiche Programmate",
+    historyDescription: "Annunci creati dall'amministratore, con conteggi in tempo reale di consegna e lettura.",
+    deliveryReadHeader: "Consegnate / lette",
+    sentAtHeader: "Inviato il",
+    actionsHeader: "Azioni",
+    announcementBadge: "Annuncio",
+    readCountSuffix: "lette",
+    hideAnnouncementAria: "Nascondi annuncio dalla mia cronologia",
+    hideAnnouncementTitle: "Nascondi dalla cronologia",
+    confirmHideAnnouncement: "Nascondere questo annuncio solo dalla cronologia amministrativa?",
+    announcementHiddenToast: "Annuncio nascosto dalla cronologia.",
+    contactMessagesTitle: "Invii del modulo di contatto pubblico",
+    contactMessagesDescription: "Messaggi inviati tramite la pagina Contatti pubblica.",
+    noContactInquiries: "Nessuna richiesta di contatto",
+    contactInquiriesEmptyDescription: "Qui appariranno i messaggi inviati dal modulo Contatti pubblico.",
+    senderHeader: "Mittente",
+    subjectHeader: "Oggetto",
+    messageHeader: "Messaggio",
+    submittedHeader: "Inviato",
+    hideContactMessageAria: "Nascondi messaggio di contatto dalla mia vista",
+    hideContactMessageTitle: "Nascondi dalla mia vista",
+    confirmHideContactMessage: "Nascondere questo messaggio solo dalla vista amministrativa?",
+    contactMessageHiddenToast: "Messaggio di contatto nascosto dalla tua vista.",
   },
   settings: {
     title: "Impostazioni Piattaforma Admin",
@@ -1418,6 +1590,9 @@ const fr: AdminDictionary = {
     title: "Centre de Notifications et d'Annonces",
     subtitle:
       "Diffusez des notifications ciblées ou des annonces programmées à tous les étudiants, tous les enseignants, des classes spécifiques ou des utilisateurs individuels.",
+    tabAnnouncements: "Annonces et alertes",
+    tabContactMessages: "Messages du formulaire de contact",
+    nonReplyableDescription: "Les étudiants et les enseignants ne peuvent pas répondre aux annonces administratives.",
     composeTitle: "Rédiger une Notification / Annonce",
     audienceLabel: "Public Cible",
     audienceAllStudents: "Tous les Étudiants",
@@ -1426,14 +1601,45 @@ const fr: AdminDictionary = {
     audienceDepartment: "Département Spécifique",
     audienceClass: "Cohorte de Classe Spécifique",
     audienceIndividual: "Utilisateur Individuel",
+    audienceOneStudent: "Un étudiant",
+    audienceOneTeacher: "Un enseignant",
     typeLabel: "Catégorie",
     titleLabel: "Titre de la Notification",
     bodyLabel: "Contenu du Message",
     scheduleForLabel: "Planifier la Livraison (Heure UTC/Locale Optionnelle)",
     isAnnouncementLabel: "Épingler comme Annonce Officielle de la Plateforme",
+    selectStudentLabel: "Sélectionner un étudiant *",
+    selectTeacherLabel: "Sélectionner un enseignant *",
+    selectStudentPlaceholder: "— Sélectionner un étudiant —",
+    selectTeacherPlaceholder: "— Sélectionner un enseignant —",
+    titlePlaceholder: "Annonce officielle de la plateforme...",
+    bodyPlaceholder: "Rédigez le message de l'annonce...",
+    officialReadOnlyNotice: "Publiée comme annonce officielle en lecture seule depuis votre compte administrateur.",
     sendNotificationButton: "Envoyer la Notification",
     sentSuccessToast: "Notification envoyée aux destinataires.",
     historyTitle: "Historique des Annonces et Notifications Programmées",
+    historyDescription: "Annonces créées par l'administration, avec les statistiques de livraison et de lecture.",
+    deliveryReadHeader: "Livrées / lues",
+    sentAtHeader: "Envoyé le",
+    actionsHeader: "Actions",
+    announcementBadge: "Annonce",
+    readCountSuffix: "lues",
+    hideAnnouncementAria: "Masquer l'annonce de mon historique",
+    hideAnnouncementTitle: "Masquer de mon historique",
+    confirmHideAnnouncement: "Masquer cette annonce uniquement de votre historique administrateur ?",
+    announcementHiddenToast: "Annonce masquée de votre historique.",
+    contactMessagesTitle: "Messages du formulaire de contact public",
+    contactMessagesDescription: "Messages envoyés via la page Contact publique.",
+    noContactInquiries: "Aucune demande de contact",
+    contactInquiriesEmptyDescription: "Les messages du formulaire Contact public apparaîtront ici.",
+    senderHeader: "Expéditeur",
+    subjectHeader: "Sujet",
+    messageHeader: "Message",
+    submittedHeader: "Envoyé le",
+    hideContactMessageAria: "Masquer le message de contact de ma vue",
+    hideContactMessageTitle: "Masquer de ma vue",
+    confirmHideContactMessage: "Masquer ce message uniquement de votre vue administrateur ?",
+    contactMessageHiddenToast: "Message de contact masqué de votre vue.",
   },
   settings: {
     title: "Paramètres de la Plateforme Admin",

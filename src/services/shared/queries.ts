@@ -11,6 +11,7 @@ export interface SharedNotificationItem {
   body: string;
   category: string;
   actionUrl: string | null;
+  metadata: unknown;
   isAnnouncement: boolean;
   isRead: boolean;
   createdAt: string;
@@ -43,7 +44,7 @@ export async function getMyNotificationsData(): Promise<
     supabase
       .from("notification_recipients")
       .select(
-        "id, notification_id, is_read, created_at, notifications(id, title, body, notification_type, action_url, is_announcement)",
+        "id, notification_id, is_read, created_at, notifications(id, title, body, notification_type, action_url, is_announcement, metadata)",
       )
       .eq("recipient_id", userId)
       .order("created_at", { ascending: false })
@@ -78,6 +79,7 @@ export async function getMyNotificationsData(): Promise<
         body: n.body,
         category: n.notification_type,
         actionUrl: n.action_url,
+        metadata: n.metadata,
         isAnnouncement: Boolean(n.is_announcement),
         isRead: nr.is_read,
         createdAt: nr.created_at,

@@ -43,6 +43,7 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/input";
 import { getStudentDictionary } from "@/i18n/student-dictionaries";
+import { getWorkspaceDictionary } from "@/i18n/workspace-dictionaries";
 import {
   getOptionLetter,
   sanitizeQuizOptionText,
@@ -239,6 +240,7 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
   const router = useRouter();
   const { locale } = useLocale();
   const t = getStudentDictionary(locale);
+  const ui = getWorkspaceDictionary(locale).studentExams;
   const preflightStatusMessages: Record<PreflightCheckState, string> = {
     waiting: t.exams.preflightWaitingMessage,
     audio_unavailable: t.exams.preflightAudioUnavailableMessage,
@@ -1849,18 +1851,20 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
               <div className="mx-auto flex size-14 items-center justify-center rounded-2xl border border-gold-primary/40 bg-gold-primary/15 text-gold-foreground">
                 <Camera className="size-7" />
               </div>
-              <CardTitle className="mt-3 text-xl">Camera Re-Verification Required</CardTitle>
+              <CardTitle className="mt-3 text-xl">{ui.cameraReverificationRequired}</CardTitle>
               <CardDescription className="text-xs leading-relaxed">
-                Your instructor authorized resuming &quot;{data.exam.title}&quot;. Before your timer
-                resumes ({formatSecondsToClock(remainingSeconds)} remaining), please allow and
-                verify camera access
-                {(data.exam.voice_monitoring_enabled ?? true) ? " and microphone access" : ""}. Your saved
-                answers ({answeredCount} / {data.questions.length}) are preserved.
+                {ui.cameraReverificationDescription(
+                  data.exam.title,
+                  formatSecondsToClock(remainingSeconds),
+                  answeredCount,
+                  data.questions.length,
+                  data.exam.voice_monitoring_enabled ?? true,
+                )}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4 text-xs">
               <div className="rounded-xl border border-border bg-muted p-3.5 text-muted-foreground">
-                Your examination timer remains paused until live camera verification is completed.
+                {ui.timerPausedUntilVerification}
               </div>
 
               {/* MODIFIED: Removed 'hidden' class to ensure video element is always rendered for play() */}
@@ -1958,7 +1962,7 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
                   onClick={handleResumeAfterCameraVerify}
                 >
                   <ShieldCheck className="size-3.5" />
-                  <span>{isPending ? "Resuming..." : "Resume Examination"}</span>
+                  <span>{isPending ? ui.resuming : ui.resumeExamination}</span>
                 </Button>
               </div>
             </CardContent>
@@ -1984,57 +1988,49 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
               </div>
               <CardTitle className="mt-3 text-xl">
                 {isPhonePaused
-                  ? "Examination Paused — Mobile Phone Detected"
+                  ? ui.pausedPhone
                   : isCameraPaused
-                    ? "Examination Paused — Camera Access Required"
+                    ? ui.pausedCamera
                     : isMicrophonePaused
-                      ? "Examination Paused — Microphone Access Required"
-                    : "Examination Paused — Instructor Authorization Required"}
+                      ? ui.pausedMicrophone
+                    : ui.pausedAuthorization}
               </CardTitle>
               <CardDescription className="text-xs leading-relaxed">
-                Examination Paused — Instructor Authorization Required. A proctoring security event (
-                <strong className="text-foreground">{formatViolationLabel(pausedReason)}</strong>)
-                was recorded
-                {pausedAtIso ? ` at ${pausedAtIso.replace("T", " ").slice(0, 19)} UTC` : ""}. Your examination timer
-                has been stopped at{" "}
-                <strong className="text-foreground">
-                  {formatSecondsToClock(remainingSeconds)}
-                </strong>
-                , your current answers ({answeredCount} / {data.questions.length}) have been saved.
+                {ui.pausedDescription(
+                  formatViolationLabel(pausedReason),
+                  pausedAtIso ? new Date(pausedAtIso).toLocaleString(locale, { timeZone: "UTC" }) : "",
+                  formatSecondsToClock(remainingSeconds),
+                  answeredCount,
+                  data.questions.length,
+                )}
                 {violationReportStatus === "pending"
-                  ? " Notifying your instructor..."
+                  ? ` ${ui.notifyingInstructor}`
                   : violationReportStatus === "sent"
-                    ? " Your instructor has been notified."
+                    ? ` ${ui.instructorNotified}`
                     : violationReportStatus === "failed"
-                      ? " Your instructor was not notified."
+                      ? ` ${ui.instructorNotNotified}`
                       : ""}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4 text-xs">
               {isCameraPaused && (
                 <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-3.5 text-destructive">
-                  <strong>Camera Access Mandatory:</strong> Active camera monitoring is required
-                  throughout the entire examination. Restore browser camera permission while waiting
-                  for your instructor&apos;s authorization to resume.
+                  <strong>{ui.cameraAccessMandatory}</strong> {ui.cameraMonitoringPaused}
                 </div>
               )}
               {isMicrophonePaused && (
                 <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-3.5 text-destructive">
-                  <strong>Microphone Access Required:</strong> Voice monitoring is enabled for this
-                  examination. Restore browser microphone permission while waiting for your
-                  instructor&apos;s authorization to resume.
+                  <strong>{ui.microphoneAccessRequired}</strong> {ui.microphoneMonitoringPaused}
                 </div>
               )}
               <div className="rounded-xl border border-border bg-muted p-3.5 text-muted-foreground">
-                You cannot continue this examination until your instructor authorizes resumption.
-                This page updates automatically in real time as soon as authorization is granted.
-                Current authorization status:{" "}
+                {ui.cannotContinueUntilAuthorized} {ui.authorizationStatus}{" "}
                 <strong className="text-foreground">
                   {activeAttempt.resume_status === "approved"
-                    ? "Authorized"
+                    ? ui.authorized
                     : activeAttempt.resume_status === "kept_paused"
-                      ? "Kept paused by instructor"
-                      : "Pending instructor review"}
+                      ? ui.keptPausedByInstructor
+                      : ui.pendingInstructorReview}
                 </strong>
               </div>
               {violationReportError && (
@@ -2049,14 +2045,14 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
               <div className="flex flex-wrap items-center justify-center gap-2.5">
                 <Button type="button" variant="gold" size="sm" onClick={() => router.refresh()}>
                   <RefreshCw className="size-3.5" />
-                  <span>Check Authorization Status</span>
+                  <span>{ui.checkAuthorizationStatus}</span>
                 </Button>
                 <Button asChild variant="outline" size="sm">
                   <Link
                     href={`/messages?userId=${data.course.teacher_id}&courseId=${data.course.id}`}
                   >
                     <MessageSquare className="size-3.5" />
-                    <span>Message Instructor</span>
+                    <span>{ui.messageInstructor}</span>
                   </Link>
                 </Button>
               </div>
@@ -2233,7 +2229,7 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
                         value={currentAnswer.answerText}
                         onChange={(e) => handleEssayTextChange(currentQuestion.id, e.target.value)}
                         onBlur={() => void persistAnswer(currentQuestion.id, currentAnswer)}
-                        placeholder="Write your detailed response here. Your answer auto-saves when you move away or click Save..."
+                        placeholder={ui.answerPlaceholder}
                       />
                       <div className="flex justify-end">
                         <Button
@@ -2242,7 +2238,7 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
                           onClick={() => void persistAnswer(currentQuestion.id, currentAnswer)}
                         >
                           <Save className="size-3.5" />
-                          <span>Save Written Response</span>
+                          <span>{ui.saveWrittenResponse}</span>
                         </Button>
                       </div>
                     </div>
@@ -2256,7 +2252,7 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
                       onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
                     >
                       <ArrowLeft className="size-3.5" />
-                      <span>Previous</span>
+                      <span>{ui.previous}</span>
                     </Button>
 
                     {currentIndex < data.questions.length - 1 ? (
@@ -2267,7 +2263,7 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
                           setCurrentIndex((i) => Math.min(data.questions.length - 1, i + 1))
                         }
                       >
-                        <span>Next Question</span>
+                        <span>{ui.nextQuestion}</span>
                         <ArrowRight className="size-3.5" />
                       </Button>
                     ) : (
@@ -2334,7 +2330,7 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
                   />
                   {!cameraActive && (
                     <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/60 text-center text-[11px] text-white">
-                      Camera is not active. {cameraError ? "See error below." : ""}
+                      {cameraError ? t.exams.monitorStatusError : t.exams.monitorStatusUnavailable}
                     </div>
                   )}
                   {cameraActive && !videoReady && (
@@ -2357,8 +2353,8 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
                     }`}
                   >
                     {audioMonitorActive
-                      ? "Microphone voice monitoring is active."
-                      : "Microphone voice monitoring is reconnecting. Click or tap the exam page to activate it."}
+                      ? t.exams.monitorStatusActive
+                      : t.exams.monitorStatusUnavailable}
                   </p>
                 )}
 
@@ -2410,7 +2406,7 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-destructive">
                 <AlertTriangle className="size-5" />
-                <span>Leave Active Examination?</span>
+                <span>{ui.leaveActiveExam}</span>
               </DialogTitle>
               <DialogDescription>
                 Leaving this examination page will immediately pause your exam, stop your timer,
@@ -2456,7 +2452,7 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
             <Button asChild variant="ghost" size="sm" className="-ml-2">
               <Link href="/student/exams">
                 <ArrowLeft className="size-4" />
-                <span>Back to Examinations</span>
+                <span>{ui.backToExams}</span>
               </Link>
             </Button>
             <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground">
@@ -2478,7 +2474,7 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
             <div className="grid gap-4 sm:grid-cols-3">
               <Card className="border-gold-primary/60 bg-gold-primary/5">
                 <CardContent className="p-5">
-                  <p className="text-xs text-muted-foreground">Final Grade</p>
+                  <p className="text-xs text-muted-foreground">{ui.finalGrade}</p>
                   <p className="mt-1 text-3xl font-bold text-foreground">
                     {Number(data.publishedResult.score_percent).toFixed(1)}%
                   </p>
@@ -2486,14 +2482,14 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
                     variant={data.publishedResult.passed ? "gold" : "destructive"}
                     className="mt-2"
                   >
-                    {data.publishedResult.passed ? "Passed" : "Needs Revision"}
+                    {data.publishedResult.passed ? ui.passed : ui.needsRevision}
                   </Badge>
                 </CardContent>
               </Card>
 
               <Card>
                 <CardContent className="p-5">
-                  <p className="text-xs text-muted-foreground">Earned Marks</p>
+                  <p className="text-xs text-muted-foreground">{ui.earnedMarks}</p>
                   <p className="mt-1 text-3xl font-bold text-foreground">
                     {Number(data.publishedResult.earned_points)} /{" "}
                     {Number(data.publishedResult.total_points)}
@@ -2506,9 +2502,9 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
 
               <Card>
                 <CardContent className="p-5">
-                  <p className="text-xs text-muted-foreground">Teacher Feedback</p>
+                  <p className="text-xs text-muted-foreground">{ui.teacherFeedback}</p>
                   <p className="mt-2 text-sm text-foreground">
-                    {data.publishedResult.feedback || "Auto-graded upon submission."}
+                    {data.publishedResult.feedback || ui.autoGraded}
                   </p>
                 </CardContent>
               </Card>
@@ -2534,7 +2530,7 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
                       {item.earned} / {item.max} marks ({item.count} questions)
                     </p>
                     {item.count > 0 && item.pct < 70 && (
-                      <p className="mt-1.5 text-destructive">Recommended for targeted revision.</p>
+                      <p className="mt-1.5 text-destructive">{ui.recommendedRevision}</p>
                     )}
                   </div>
                 ))}
@@ -2612,21 +2608,21 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
 
                         {ans?.answer_text && (
                           <p className="mt-2 rounded-lg bg-muted/40 p-2.5 text-muted-foreground">
-                            <strong className="text-foreground">Your Response: </strong>
+                            <strong className="text-foreground">{ui.yourResponse}: </strong>
                             {ans.answer_text}
                           </p>
                         )}
 
                         {ans?.teacher_feedback && (
                           <p className="mt-2 text-gold-foreground">
-                            <strong>Teacher Feedback: </strong>
+                            <strong>{ui.teacherFeedback}: </strong>
                             {ans.teacher_feedback}
                           </p>
                         )}
 
                         {q.explanation && (
                           <p className="mt-2 text-muted-foreground">
-                            <strong className="text-foreground">Explanation: </strong>
+                            <strong className="text-foreground">{ui.explanation}: </strong>
                             {q.explanation}
                           </p>
                         )}
@@ -2651,7 +2647,7 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
         <Button asChild variant="ghost" size="sm" className="mb-4 -ml-2">
           <Link href="/student/exams">
             <ArrowLeft className="size-4" />
-            <span>Back to Examinations</span>
+            <span>{ui.backToExams}</span>
           </Link>
         </Button>
         <Card className="border-destructive/50 bg-card text-foreground shadow-xl backdrop-blur-xl">
@@ -2659,7 +2655,7 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
             <div className="mx-auto flex size-14 items-center justify-center rounded-2xl border border-destructive/40 bg-destructive/15 text-destructive">
               <AlertTriangle className="size-7" />
             </div>
-            <CardTitle className="mt-3 text-xl">Exam Time Expired</CardTitle>
+            <CardTitle className="mt-3 text-xl">{ui.examTimeExpired}</CardTitle>
             <CardDescription className="text-xs leading-relaxed">
               The examination availability period for{" "}
               <strong className="text-foreground">{data.exam.title}</strong> has ended. You can no
@@ -2686,7 +2682,7 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
               <Button asChild variant="outline" size="sm">
                 <Link href="/student/exams">
                   <ArrowLeft className="size-3.5" />
-                  <span>Back to Examinations</span>
+                  <span>{ui.backToExams}</span>
                 </Link>
               </Button>
             </div>
@@ -2701,7 +2697,7 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
       <Button asChild variant="ghost" size="sm" className="-ml-2">
         <Link href="/student/exams">
           <ArrowLeft className="size-4" />
-          <span>Back to Examinations</span>
+          <span>{ui.backToExams}</span>
         </Link>
       </Button>
 
@@ -2709,7 +2705,7 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
         <CardHeader>
           <div className="flex flex-wrap items-center justify-end gap-2">
             <Badge variant="gold">
-              Attempt {data.attemptsUsed + 1} of {data.exam.max_attempts}
+              {ui.attemptOf(data.attemptsUsed + 1, data.exam.max_attempts)}
             </Badge>
           </div>
           <CardTitle className="mt-2 text-2xl">{data.exam.title}</CardTitle>
@@ -2738,7 +2734,7 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
             </div>
             <div className="rounded-lg border border-border p-3 text-center">
               <p className="text-base font-bold text-foreground">{data.exam.version_count}</p>
-              <p className="text-muted-foreground">Exam Versions</p>
+              <p className="text-muted-foreground">{ui.examVersions}</p>
             </div>
           </div>
 

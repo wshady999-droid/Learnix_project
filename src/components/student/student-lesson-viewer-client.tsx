@@ -12,7 +12,6 @@ import {
   CheckCircle2,
   Clock,
   FileText,
-  Film,
   HelpCircle,
   NotebookPen,
   PlayCircle,
@@ -256,13 +255,67 @@ export function StudentLessonViewerClient({ data }: StudentLessonViewerClientPro
         </div>
       </div>
 
-      {/* Main Split View: Media Player & Tabs on Left, Curriculum Outline on Right */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          {data.previousLessonId ? (
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/student/lessons/${data.previousLessonId}`}>
+                <ArrowLeft className="size-3.5" />
+                <span>{t.lessonViewer.previousLesson}</span>
+              </Link>
+            </Button>
+          ) : (
+            <div />
+          )}
+
+          {data.nextLessonId && (
+            <Button asChild variant="gold" size="sm">
+              <Link href={`/student/lessons/${data.nextLessonId}`}>
+                <span>{t.lessonViewer.nextLesson}</span>
+                <ArrowRight className="size-3.5" />
+              </Link>
+            </Button>
+          )}
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant={activeTab === "overview" ? "gold" : "outline"}
+            size="sm"
+            onClick={() => setActiveTab("overview")}
+          >
+            {t.lessonViewer.tabOverviewMaterials}
+          </Button>
+          <Button
+            variant={activeTab === "notes" ? "gold" : "outline"}
+            size="sm"
+            onClick={() => setActiveTab("notes")}
+          >
+            {t.lessonViewer.tabPersonalNotes} ({data.notes.length})
+          </Button>
+          <Button
+            variant={activeTab === "quiz" ? "gold" : "outline"}
+            size="sm"
+            onClick={() => setActiveTab("quiz")}
+          >
+            {t.lessonViewer.tabPracticeQuiz}
+          </Button>
+          <Button
+            variant={activeTab === "related" ? "gold" : "outline"}
+            size="sm"
+            onClick={() => setActiveTab("related")}
+          >
+            {t.lessonViewer.tabRelatedLessons}
+          </Button>
+        </div>
+      </div>
+
+      {/* Lesson Content & Curriculum Outline */}
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-8">
-          {/* Video / Media Stage */}
-          <Card className="overflow-hidden border-border/80">
-            <CardContent className="p-0">
-              {data.signedVideoUrl ? (
+          {data.signedVideoUrl && (
+            <Card className="overflow-hidden border-border/80">
+              <CardContent className="p-0">
                 <div className="relative aspect-video w-full overflow-hidden bg-black">
                   <video
                     ref={videoRef}
@@ -316,114 +369,31 @@ export function StudentLessonViewerClient({ data }: StudentLessonViewerClientPro
                     </div>
                   )}
                 </div>
-              ) : data.lesson.attachment_storage_path ? (
-                <div className="bg-muted/20 p-2 sm:p-4">
-                  <LearnixFilePreview
-                    bucketId={
-                      data.lesson.content_type === "presentation"
-                        ? "course-presentations"
-                        : data.lesson.content_type === "pdf"
-                          ? "course-pdfs"
-                          : "course-materials"
-                    }
-                    storagePath={data.lesson.attachment_storage_path}
-                    fileName={
-                      data.lesson.attachment_storage_path.split("/").pop() || `${data.lesson.title}`
-                    }
-                  />
-                </div>
-              ) : (
-                <div className="flex aspect-video flex-col items-center justify-center gap-3 bg-gradient-to-br from-charcoal to-black p-6 text-center text-white">
-                  <Film className="text-gold-highlight size-10" />
-                  <div className="max-w-md space-y-1">
-                    <p className="text-base font-semibold">{data.lesson.title}</p>
-                    <p className="text-xs text-neutral-300">
-                      {data.lesson.summary ||
-                        "Interactive lesson stage. Use the controls below to save your timestamp or download attached learning materials."}
-                    </p>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 bg-muted/40 p-3 text-xs">
+                  <div className="flex items-center gap-2">
+                    <Clock className="size-4 text-gold-foreground" />
+                    <span>{t.courses.resumeFromSecondLabel} (sec):</span>
+                    <Input
+                      type="number"
+                      value={resumePosition}
+                      onChange={(e) => setResumePosition(e.target.value)}
+                      className="h-8 w-24 font-mono text-xs"
+                    />
                   </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={isPending}
+                    loading={isPending}
+                    onClick={() => handleSaveResumePosition(false)}
+                  >
+                    {t.lessonViewer.saveResumePositionButton}
+                  </Button>
                 </div>
-              )}
-
-              {/* Video Resume Position Saver Bar */}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 bg-muted/40 p-3 text-xs">
-                <div className="flex items-center gap-2">
-                  <Clock className="size-4 text-gold-foreground" />
-                  <span>{t.courses.resumeFromSecondLabel} (sec):</span>
-                  <Input
-                    type="number"
-                    value={resumePosition}
-                    onChange={(e) => setResumePosition(e.target.value)}
-                    className="h-8 w-24 font-mono text-xs"
-                  />
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={isPending}
-                  loading={isPending}
-                  onClick={() => handleSaveResumePosition(false)}
-                >
-                  {t.lessonViewer.saveResumePositionButton}
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Previous / Next Lesson Navigation */}
-          <div className="flex items-center justify-between gap-2">
-            {data.previousLessonId ? (
-              <Button asChild variant="outline" size="sm">
-                <Link href={`/student/lessons/${data.previousLessonId}`}>
-                  <ArrowLeft className="size-3.5" />
-                  <span>{t.lessonViewer.previousLesson}</span>
-                </Link>
-              </Button>
-            ) : (
-              <div />
-            )}
-
-            {data.nextLessonId && (
-              <Button asChild variant="gold" size="sm">
-                <Link href={`/student/lessons/${data.nextLessonId}`}>
-                  <span>{t.lessonViewer.nextLesson}</span>
-                  <ArrowRight className="size-3.5" />
-                </Link>
-              </Button>
-            )}
-          </div>
-
-          {/* Lesson Tabs: Overview & Attachments, Notes, Practice Quiz, Related Lessons */}
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant={activeTab === "overview" ? "gold" : "outline"}
-              size="sm"
-              onClick={() => setActiveTab("overview")}
-            >
-              {t.lessonViewer.tabOverviewMaterials}
-            </Button>
-            <Button
-              variant={activeTab === "notes" ? "gold" : "outline"}
-              size="sm"
-              onClick={() => setActiveTab("notes")}
-            >
-              {t.lessonViewer.tabPersonalNotes} ({data.notes.length})
-            </Button>
-            <Button
-              variant={activeTab === "quiz" ? "gold" : "outline"}
-              size="sm"
-              onClick={() => setActiveTab("quiz")}
-            >
-              {t.lessonViewer.tabPracticeQuiz}
-            </Button>
-            <Button
-              variant={activeTab === "related" ? "gold" : "outline"}
-              size="sm"
-              onClick={() => setActiveTab("related")}
-            >
-              {t.lessonViewer.tabRelatedLessons}
-            </Button>
-          </div>
+              </CardContent>
+            </Card>
+          )}
 
           {activeTab === "overview" && (
             <Card>
@@ -432,12 +402,6 @@ export function StudentLessonViewerClient({ data }: StudentLessonViewerClientPro
                 {data.lesson.summary && <CardDescription>{data.lesson.summary}</CardDescription>}
               </CardHeader>
               <CardContent className="space-y-4 text-sm">
-                <div className="rounded-lg border border-border/70 bg-muted/30 p-4 text-xs leading-relaxed whitespace-pre-wrap text-foreground">
-                  {data.lesson.content_markdown ||
-                    data.lesson.summary ||
-                    "Review the lesson lecture and attached materials below."}
-                </div>
-
                 {data.lesson.attachment_storage_path && (
                   <LearnixFilePreview
                     bucketId={
@@ -453,6 +417,12 @@ export function StudentLessonViewerClient({ data }: StudentLessonViewerClientPro
                     }
                   />
                 )}
+
+                <div className="rounded-lg border border-border/70 bg-muted/30 p-4 text-xs leading-relaxed whitespace-pre-wrap text-foreground">
+                  {data.lesson.content_markdown ||
+                    data.lesson.summary ||
+                    "Review the lesson lecture and attached materials below."}
+                </div>
               </CardContent>
             </Card>
           )}
@@ -568,7 +538,7 @@ export function StudentLessonViewerClient({ data }: StudentLessonViewerClientPro
                         <p className="text-muted-foreground">{qz.summary || "Post-Lesson Quiz"}</p>
                       </div>
                       <Button asChild variant="gold" size="sm">
-                        <Link href={`/student/courses/${qz.id}`}>Open Quiz</Link>
+                        <Link href={`/student/lessons/${qz.id}`}>Open Quiz</Link>
                       </Button>
                     </div>
                   ))
@@ -598,7 +568,7 @@ export function StudentLessonViewerClient({ data }: StudentLessonViewerClientPro
                         <p className="text-muted-foreground">{rel.content_type.toUpperCase()}</p>
                       </div>
                       <Button asChild variant="outline" size="sm">
-                        <Link href={`/student/courses/${rel.id}`}>
+                        <Link href={`/student/lessons/${rel.id}`}>
                           <PlayCircle className="size-3.5" />
                           <span>{t.common.open}</span>
                         </Link>
@@ -627,7 +597,7 @@ export function StudentLessonViewerClient({ data }: StudentLessonViewerClientPro
               return (
                 <Link
                   key={item.id}
-                  href={`/student/courses/${item.id}`}
+                  href={`/student/lessons/${item.id}`}
                   className={
                     isCurrent
                       ? "flex items-center justify-between rounded-lg border border-gold-primary bg-gold-primary/10 p-2.5 font-semibold text-foreground"

@@ -289,7 +289,7 @@ export async function studentToggleFavoriteLessonAction(params: {
     const { error } = await supabase.from("favorites").delete().eq("id", existing.id);
     if (error) return { ok: false, error: error.message };
     revalidatePath("/student/courses");
-    revalidatePath(`/student/courses/${params.lessonId}`);
+    revalidatePath(`/student/lessons/${params.lessonId}`);
     return { ok: true, data: { isFavorited: false } };
   }
 
@@ -301,7 +301,7 @@ export async function studentToggleFavoriteLessonAction(params: {
 
   if (error) return { ok: false, error: error.message };
   revalidatePath("/student/courses");
-  revalidatePath(`/student/courses/${params.lessonId}`);
+  revalidatePath(`/student/lessons/${params.lessonId}`);
   return { ok: true, data: { isFavorited: true } };
 }
 
@@ -360,7 +360,7 @@ export async function studentDeleteLessonNoteAction(params: {
     .eq("student_id", auth.data.userId);
 
   if (error) return { ok: false, error: error.message };
-  revalidatePath(`/student/courses/${params.lessonId}`);
+  revalidatePath(`/student/lessons/${params.lessonId}`);
   return { ok: true, data: { deleted: true } };
 }
 
@@ -1545,7 +1545,7 @@ export async function studentToggleLessonCompletionAction(params: {
   revalidatePath("/student");
   revalidatePath("/student/my-learning");
   revalidatePath("/student/courses");
-  revalidatePath(`/student/courses/${params.lessonId}`);
+  revalidatePath(`/student/lessons/${params.lessonId}`);
   revalidatePath("/student/performance");
   return recalculated;
 }

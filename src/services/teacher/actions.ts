@@ -700,7 +700,7 @@ export async function teacherSaveLessonAction(
         title: `Lesson Published: ${parsed.data.title}`,
         body: `"${parsed.data.title}" is now available in your course.`,
         type: "course",
-        actionUrl: `/student/courses/${parsed.data.courseId}/lessons/${data.id}`,
+        actionUrl: `/student/lessons/${data.id}`,
       });
     }
     revalidatePath("/teacher/courses");
@@ -720,7 +720,7 @@ export async function teacherSaveLessonAction(
       title: `New Lesson Published: ${parsed.data.title}`,
       body: `New learning content "${parsed.data.title}" is now available in your course.`,
       type: "course",
-      actionUrl: `/student/courses/${parsed.data.courseId}/lessons/${data.id}`,
+      actionUrl: `/student/lessons/${data.id}`,
     });
   }
 
@@ -818,7 +818,7 @@ export async function teacherToggleLessonPublishedAction(params: {
       title: `Lesson Published: ${data.title}`,
       body: `"${data.title}" is now available in your course.`,
       type: "course",
-      actionUrl: `/student/courses/${params.courseId}/lessons/${data.id}`,
+      actionUrl: `/student/lessons/${data.id}`,
     });
   }
 

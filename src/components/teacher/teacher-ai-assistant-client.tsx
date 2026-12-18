@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { useLocale } from "@/components/i18n/locale-provider";
 import {
   AlertCircle,
   BarChart3,
@@ -50,6 +51,8 @@ import {
   sanitizeQuizQuestionPrompt,
 } from "@/lib/quiz-format";
 import { cn } from "@/lib/utils";
+import { getTeacherDictionary } from "@/i18n/teacher-dictionaries";
+import { getWorkspaceDictionary } from "@/i18n/workspace-dictionaries";
 import { aiDeleteConversationAction } from "@/services/ai/actions";
 import type { AiCitation } from "@/services/ai/engine";
 import type { AiWorkspaceHistoryData } from "@/services/ai/queries";
@@ -356,6 +359,9 @@ export function TeacherAiAssistantClient({
   gradingData,
   history,
 }: TeacherAiAssistantClientProps) {
+  const { locale } = useLocale();
+  const aiText = getWorkspaceDictionary(locale).teacherAi;
+  const aiDictionary = getTeacherDictionary(locale).aiAssistant;
   const router = useRouter();
   const [, startTransition] = useTransition();
 
@@ -479,17 +485,17 @@ export function TeacherAiAssistantClient({
 
   async function handleDeleteConversation(e: React.MouseEvent, convId: string) {
     e.stopPropagation();
-    if (!window.confirm("Are you sure you want to delete this conversation?")) {
+    if (!window.confirm(aiText.deleteConversationConfirm)) {
       return;
     }
     setDeletingId(convId);
     try {
       const res = await aiDeleteConversationAction(convId);
       if (!res.ok) {
-        toast.error(res.error || "Failed to delete conversation.");
+        toast.error(res.error || aiText.uploadFailed);
         return;
       }
-      toast.success("Conversation deleted.");
+      toast.success(aiText.conversationDeleted);
       if (activeConversationId === convId) {
         startNewConversation();
       }
@@ -503,7 +509,7 @@ export function TeacherAiAssistantClient({
     const files = Array.from(e.target.files ?? []);
     if (files.length === 0) return;
     if (!selectedCourseId) {
-      toast.error("Select a course before uploading files.");
+      toast.error(aiText.noCourseSelected);
       e.target.value = "";
       return;
     }
@@ -535,13 +541,13 @@ export function TeacherAiAssistantClient({
           indexedCount += 1;
         } catch (error) {
           failures.push(
-            `${file.name}: ${error instanceof Error ? error.message : "Upload failed."}`,
+            `${file.name}: ${error instanceof Error ? error.message : aiText.uploadFailed}`,
           );
         }
       }
 
       if (indexedCount > 0) {
-        toast.success(`Indexed ${indexedCount} of ${files.length} selected file(s).`);
+        toast.success(`${aiText.uploadedFiles}: ${indexedCount} / ${files.length}`);
         router.refresh();
       }
       if (failures.length > 0) {
@@ -561,11 +567,11 @@ export function TeacherAiAssistantClient({
 
   async function startVoiceRecording() {
     if (!selectedCourseId) {
-      toast.error("Select a course first.");
+      toast.error(aiText.selectCourseFirst);
       return;
     }
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
-      toast.error("Voice recording is not supported in this browser.");
+      toast.error(aiText.voiceNotSupported);
       return;
     }
 
@@ -644,7 +650,7 @@ export function TeacherAiAssistantClient({
         }
       }
     } catch {
-      toast.error("Microphone access denied. Allow microphone permissions to send voice messages.");
+      toast.error(aiText.microphoneDenied);
     }
   }
 
@@ -707,7 +713,7 @@ export function TeacherAiAssistantClient({
     setSpokenTranscript("");
 
     if (audioBlob.size < 200) {
-      toast.error("Voice recording was too short.");
+      toast.error(aiText.voiceTooShort);
       return;
     }
 
@@ -839,7 +845,7 @@ export function TeacherAiAssistantClient({
     materialIds?: string[];
   }) {
     if (!selectedCourseId) {
-      toast.error("Create and select a course first.");
+      toast.error(aiText.selectCourseFirst);
       return;
     }
     const effectiveMode = override?.mode ?? mode;
@@ -862,7 +868,7 @@ export function TeacherAiAssistantClient({
       effectiveMode === "lesson_questions";
 
     if (needsFiles && effectiveMaterialIds.length === 0) {
-      const msg = "Please select at least one course file or lesson before generating questions.";
+      const msg = aiText.noMaterials;
       setErrorBanner(msg);
       toast.error(msg);
       return;
@@ -956,7 +962,7 @@ export function TeacherAiAssistantClient({
       if (!res.ok || !json || !json.ok || !json.data) {
         const msg =
           json?.error ??
-          "AI generation failed. The server might have timed out or returned an empty response.";
+          aiText.generationFailed;
         setErrorBanner(msg);
         toast.error(msg);
         setLocalTurns((prev) => prev.filter((t) => t.id !== optimisticId));
@@ -982,7 +988,7 @@ export function TeacherAiAssistantClient({
       const msg =
         err instanceof Error && err.message
           ? err.message
-          : "Failed to reach Learnix AI Teacher backend.";
+          : aiText.backendUnavailable;
       setErrorBanner(msg);
       toast.error(msg);
       setLocalTurns((prev) => prev.filter((t) => t.id !== optimisticId));
@@ -996,7 +1002,7 @@ export function TeacherAiAssistantClient({
     const resolvedExamId =
       courseExams.find((exam) => exam.id === targetExamId)?.id ?? courseExams[0]?.id;
     if (!resolvedExamId) {
-      toast.error("Create a quiz for this course first before importing approved AI questions.");
+      toast.error(aiText.createQuizBeforeImport);
       return;
     }
 
@@ -1020,7 +1026,7 @@ export function TeacherAiAssistantClient({
       }
 
       setApprovedIndices((prev) => [...prev, index]);
-      toast.success("Approved AI question imported into quiz & Question Bank.");
+      toast.success(aiText.questionImported);
       router.refresh();
     });
   }
@@ -1040,18 +1046,17 @@ export function TeacherAiAssistantClient({
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <h1 className="text-sm leading-tight font-bold tracking-tight text-foreground sm:text-lg">
-                AI Teacher Assistant
+                {aiDictionary.title}
               </h1>
               <Badge
                 variant="outline"
                 className="hidden border-emerald-400/30 bg-emerald-500/10 text-[10px] text-emerald-300 sm:inline-flex"
               >
-                Authorized Teacher Scope
+                {aiText.authorizedScope}
               </Badge>
             </div>
             <p className="line-clamp-1 text-[11px] leading-tight text-muted-foreground sm:line-clamp-2 sm:text-xs">
-              Structured intelligence workbench for exam generation, course material analysis, and
-              performance diagnostics.
+              {aiDictionary.subtitle}
             </p>
           </div>
         </div>
@@ -1059,14 +1064,14 @@ export function TeacherAiAssistantClient({
         <div className="flex items-center justify-end gap-2 sm:justify-start">
           <Button type="button" variant="gold" size="sm" onClick={startNewConversation}>
             <MessageSquarePlus className="size-3.5" />
-            <span>New Session</span>
+            <span>{aiText.newSession}</span>
           </Button>
 
           <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
             <SheetTrigger asChild>
               <Button type="button" variant="outline" size="sm" className={DARK_GLASS_PILL}>
                 <History className="size-3.5 text-emerald-400" />
-                <span className="hidden sm:inline">History</span>
+                <span className="hidden sm:inline">{aiText.history}</span>
                 {history.conversations.length > 0 && (
                   <Badge
                     variant="outline"
@@ -1085,11 +1090,11 @@ export function TeacherAiAssistantClient({
                 <div className="flex items-center justify-between pe-6">
                   <SheetTitle className="flex items-center gap-2 text-base">
                     <History className="size-4 text-emerald-400" />
-                    <span>Conversation History</span>
+                    <span>{aiText.conversationHistory}</span>
                   </SheetTitle>
                 </div>
                 <SheetDescription className="text-xs">
-                  Resume previous AI teacher sessions or start a new one.
+                  {aiText.historyDescription}
                 </SheetDescription>
               </SheetHeader>
 
@@ -1102,7 +1107,7 @@ export function TeacherAiAssistantClient({
                   onClick={startNewConversation}
                 >
                   <MessageSquarePlus className="size-3.5" />
-                  <span>Start New Session</span>
+                  <span>{aiText.startNewSession}</span>
                 </Button>
               </div>
 
@@ -1110,7 +1115,7 @@ export function TeacherAiAssistantClient({
                 {history.conversations.length === 0 ? (
                   <div className="py-12 text-center text-xs text-muted-foreground">
                     <History className="mx-auto mb-2 size-6 opacity-40" />
-                    <p>No previous sessions yet.</p>
+                    <p>{aiText.noSessions}</p>
                   </div>
                 ) : (
                   history.conversations.map((conv) => {
@@ -1135,7 +1140,7 @@ export function TeacherAiAssistantClient({
                             disabled={deletingId === conv.id}
                             onClick={(e) => handleDeleteConversation(e, conv.id)}
                             className="absolute end-2 top-2 rounded-md p-1.5 text-muted-foreground opacity-0 transition-all group-hover:opacity-100 hover:bg-destructive/15 hover:text-destructive disabled:opacity-50"
-                            title="Delete Conversation"
+                            title={aiText.deleteConversation}
                           >
                             {deletingId === conv.id ? (
                               <Loader2 className="size-3.5 animate-spin" />
@@ -1146,7 +1151,7 @@ export function TeacherAiAssistantClient({
                         </div>
                         <div className="mt-1 flex items-center justify-between gap-2 font-mono text-[10px] opacity-75">
                           <span className="truncate">{conv.mode}</span>
-                          <span>{conv.updated_at.slice(0, 10)}</span>
+                          <span>{new Date(conv.updated_at).toLocaleDateString(locale)}</span>
                         </div>
                       </div>
                     );
@@ -1167,15 +1172,16 @@ export function TeacherAiAssistantClient({
               </div>
 
               <h2 className="text-xl leading-tight font-bold tracking-tight text-foreground sm:text-3xl">
-                How can I assist your teaching today?
+                {aiText.welcomeTitle}
               </h2>
               <p className="mt-1.5 max-w-lg text-xs leading-relaxed text-muted-foreground sm:mt-2 sm:text-sm">
-                Generate quizzes, analyze student performance, or detect difficult topics based on
-                your selected course data.
+                {aiText.welcomeDescription}
               </p>
 
               <div className="mt-5 grid w-full max-w-3xl gap-3 sm:mt-8 sm:grid-cols-2">
-                {ANALYTICAL_QUICK_PROMPTS.map((card) => {
+                {ANALYTICAL_QUICK_PROMPTS.map((card, index) => {
+                  const localizedPrompt = aiText.quickPrompts[index];
+                  if (!localizedPrompt) return null;
                   const Icon = card.icon;
                   return (
                     <button
@@ -1185,7 +1191,7 @@ export function TeacherAiAssistantClient({
                       onClick={() =>
                         void handleGenerate({
                           mode: card.mode,
-                          prompt: card.prompt,
+                          prompt: localizedPrompt.prompt,
                         })
                       }
                       className={cn(
@@ -1197,9 +1203,11 @@ export function TeacherAiAssistantClient({
                         <Icon className="size-4" aria-hidden="true" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-semibold text-foreground">{card.label}</p>
+                        <p className="text-sm font-semibold text-foreground">
+                          {localizedPrompt.title}
+                        </p>
                         <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
-                          {card.prompt}
+                          {localizedPrompt.description}
                         </p>
                       </div>
                     </button>
@@ -1251,7 +1259,7 @@ export function TeacherAiAssistantClient({
                           {turn.citations && turn.citations.length > 0 && (
                             <div className="space-y-1.5 border-t border-border pt-2.5">
                               <p className="text-[11px] font-semibold text-emerald-400">
-                                Cited Sources:
+                                {aiText.citedSources}
                               </p>
                               <div className="flex flex-wrap gap-1.5">
                                 {turn.citations.map((cit, idx) => (
@@ -1272,7 +1280,7 @@ export function TeacherAiAssistantClient({
                             <div className="space-y-3 border-t border-border pt-4">
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <p className="text-sm font-semibold text-foreground">
-                                  Review & Approve Questions ({turn.draftQuestions.length})
+                                  {aiText.reviewQuestions} ({turn.draftQuestions.length})
                                 </p>
                                 {courseExams.length > 0 && (
                                   <select
@@ -1288,7 +1296,7 @@ export function TeacherAiAssistantClient({
                                   >
                                     {courseExams.map((ex) => (
                                       <option key={ex.id} value={ex.id}>
-                                        Target Quiz: {ex.title}
+                                        {aiText.targetQuiz}: {ex.title}
                                       </option>
                                     ))}
                                   </select>
@@ -1325,7 +1333,7 @@ export function TeacherAiAssistantClient({
                                               className="border-emerald-400/30 bg-emerald-500/10 text-[10px] text-emerald-300"
                                             >
                                               <CheckCircle2 className="mr-1 size-2.5" />
-                                              Imported
+                                              {aiText.imported}
                                             </Badge>
                                           ) : (
                                             <Button
@@ -1337,7 +1345,7 @@ export function TeacherAiAssistantClient({
                                               }
                                             >
                                               <Plus className="size-3" />
-                                              Approve & Import
+                                              {aiText.approveImport}
                                             </Button>
                                           )}
                                         </div>
@@ -1371,14 +1379,14 @@ export function TeacherAiAssistantClient({
                                       {dq.explanation && (
                                         <p className="rounded-md bg-white/5 px-2 py-1.5 text-xs text-muted-foreground">
                                           <span className="font-semibold text-foreground">
-                                            Explanation:
+                                            {aiText.explanation}
                                           </span>{" "}
                                           {dq.explanation}
                                         </p>
                                       )}
                                       {dq.sourceReference && (
                                         <p className="text-[10px] text-muted-foreground">
-                                          Source: {dq.sourceReference}
+                                          {aiText.source} {dq.sourceReference}
                                           {dq.sourceMaterialName
                                             ? ` (${dq.sourceMaterialName})`
                                             : ""}
@@ -1407,7 +1415,7 @@ export function TeacherAiAssistantClient({
                     aria-live="polite"
                     className="max-w-[85%] space-y-1.5 rounded-2xl border border-border bg-card px-4 py-3.5 text-sm text-muted-foreground shadow-2xs backdrop-blur-md"
                   >
-                    <p>{currentStage?.label ?? "Analyzing your message across all courses..."}</p>
+                    <p>{currentStage?.label ?? aiText.analyzing}</p>
                     {currentStage?.detail && <p className="text-xs">{currentStage.detail}</p>}
                   </div>
                 </div>
@@ -1431,7 +1439,7 @@ export function TeacherAiAssistantClient({
           {/* اختيار الملفات */}
           <div className="flex max-h-20 flex-wrap items-center gap-1.5 overflow-y-auto sm:max-h-24">
             <span className="text-[11px] font-medium text-muted-foreground">
-              Question materials:
+              {aiText.questionMaterials}
             </span>
             {courseLessons.map((les) => {
               const active = selectedMaterialIds.includes(les.id);
@@ -1483,7 +1491,7 @@ export function TeacherAiAssistantClient({
             )}
             {courseLessons.length === 0 && courseDocs.length === 0 && (
               <span className="text-[11px] text-muted-foreground">
-                No materials selected — upload files to generate questions.
+                {aiText.noMaterials}
               </span>
             )}
           </div>
@@ -1492,7 +1500,7 @@ export function TeacherAiAssistantClient({
             <textarea
               value={promptInput}
               onChange={(e) => setPromptInput(e.target.value)}
-              placeholder="Ask about all your courses, student performance, or generate exam questions..."
+              placeholder={aiText.promptPlaceholder}
               rows={2}
               className="w-full resize-none bg-transparent px-2 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
               dir="auto"
@@ -1508,50 +1516,52 @@ export function TeacherAiAssistantClient({
                       type="button"
                       variant="outline"
                       size="sm"
-                      aria-label={`AI mode: ${mode.replace(/_/g, " ")}`}
+                      aria-label={`${aiText.aiMode}: ${aiText.modes[mode] ?? mode.replace(/_/g, " ")}`}
                       className={cn(
                         "h-10 min-w-11 px-3 text-xs sm:h-7 sm:min-w-0 sm:px-2 sm:text-[11px]",
                         DARK_GLASS_PILL,
                       )}
                     >
                       <Sparkles className="size-3 text-emerald-400" />
-                      <span className="hidden sm:inline">{mode.replace(/_/g, " ")}</span>
+                      <span className="hidden sm:inline">
+                        {aiText.modes[mode] ?? mode.replace(/_/g, " ")}
+                      </span>
                       <ChevronDown className="size-3" />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="start">
-                    <DropdownMenuLabel>AI Mode</DropdownMenuLabel>
+                    <DropdownMenuLabel>{aiText.aiMode}</DropdownMenuLabel>
                     <DropdownMenuSeparator />
                     <DropdownMenuRadioGroup
                       value={mode}
                       onValueChange={(v) => setMode(v as TeacherAiMode)}
                     >
                       <DropdownMenuRadioItem value="performance_analyzer">
-                        Performance Analyzer
+                        {aiText.modes.performance_analyzer}
                       </DropdownMenuRadioItem>
                       <DropdownMenuRadioItem value="weakness_detector">
-                        Weakness Detector
+                        {aiText.modes.weakness_detector}
                       </DropdownMenuRadioItem>
                       <DropdownMenuRadioItem value="learning_recommendations">
-                        Learning Recommendations
+                        {aiText.modes.learning_recommendations}
                       </DropdownMenuRadioItem>
                       <DropdownMenuRadioItem value="teaching_plan">
-                        Teaching Plan
+                        {aiText.modes.teaching_plan}
                       </DropdownMenuRadioItem>
                       <DropdownMenuRadioItem value="assignment_assistant">
-                        Assignment Assistant
+                        {aiText.modes.assignment_assistant}
                       </DropdownMenuRadioItem>
                       <DropdownMenuRadioItem value="question_generator">
-                        Question Generator
+                        {aiText.modes.question_generator}
                       </DropdownMenuRadioItem>
                       <DropdownMenuRadioItem value="pdf_questions">
-                        PDF Questions
+                        {aiText.modes.pdf_questions}
                       </DropdownMenuRadioItem>
                       <DropdownMenuRadioItem value="lesson_questions">
-                        Lesson Questions
+                        {aiText.modes.lesson_questions}
                       </DropdownMenuRadioItem>
                       <DropdownMenuRadioItem value="exam_generator">
-                        Exam Generator
+                        {aiText.modes.exam_generator}
                       </DropdownMenuRadioItem>
                     </DropdownMenuRadioGroup>
                   </DropdownMenuContent>
@@ -1559,8 +1569,8 @@ export function TeacherAiAssistantClient({
 
                 {/* Upload course documents */}
                 <label
-                  aria-label="Upload course files"
-                  title="Upload course files"
+                  aria-label={aiText.uploadFilesAria}
+                  title={aiText.uploadFilesAria}
                   className={cn(
                     "inline-flex h-10 min-h-[44px] cursor-pointer items-center gap-1 rounded-md border px-3 text-xs transition-colors sm:h-7 sm:min-h-0 sm:px-2 sm:text-[11px]",
                     DARK_GLASS_PILL,
@@ -1572,10 +1582,10 @@ export function TeacherAiAssistantClient({
                   ) : (
                     <Upload className="size-3" />
                   )}
-                  <span className="hidden sm:inline">Upload files</span>
+                  <span className="hidden sm:inline">{aiText.uploadFiles}</span>
                   <input
                     type="file"
-                    aria-label="Upload course files"
+                    aria-label={aiText.uploadFilesAria}
                     accept=".pdf,.docx,.pptx,.xlsx,.txt,.md,.csv"
                     multiple
                     onChange={handleUploadFiles}
@@ -1600,7 +1610,7 @@ export function TeacherAiAssistantClient({
                       onClick={cancelVoiceRecording}
                     >
                       <X className="size-3" />
-                      Cancel
+                      {aiText.cancel}
                     </Button>
                     <Button
                       type="button"
@@ -1610,7 +1620,7 @@ export function TeacherAiAssistantClient({
                       onClick={() => void finishAndSendVoicePrompt()}
                     >
                       <Send className="size-3" />
-                      Send Voice
+                      {aiText.sendVoice}
                     </Button>
                   </>
                 ) : (
@@ -1622,7 +1632,7 @@ export function TeacherAiAssistantClient({
                       className="size-10 sm:size-7"
                       onClick={() => void startVoiceRecording()}
                       disabled={loading}
-                      title="Record voice message"
+                      title={aiText.recordVoice}
                     >
                       <Mic className="size-3" />
                     </Button>
@@ -1639,7 +1649,7 @@ export function TeacherAiAssistantClient({
                       ) : (
                         <Send className="size-3" />
                       )}
-                      Send
+                      {aiText.send}
                     </Button>
                   </>
                 )}

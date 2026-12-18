@@ -1,5 +1,6 @@
 import "server-only";
 
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requireRole, type TableRow } from "@/services/db/utils";
 import type { ServiceResult } from "@/types";
@@ -518,7 +519,9 @@ export interface TeacherExamBuilderData {
     source: string | null;
     occurredAt: string;
     warningCount: number;
+    message: string | null;
   }>;
+  proctoringEventsError: string | null;
   learningResources: Array<TableRow<"learning_resources">>;
   lessons: Array<TableRow<"lessons">>;
   assignmentMaterials: Array<TableRow<"assignment_materials">>;
@@ -535,7 +538,15 @@ export interface TeacherExamBuilderData {
   expirationFailures: Array<{ examId: string; examTitle: string }>;
 }
 
-export async function getTeacherExamBuilderData(): Promise<ServiceResult<TeacherExamBuilderData>> {
+interface ExamProctoringNotificationFocus {
+  examId: string;
+  attemptId: string;
+  violationId: string | null;
+}
+
+export async function getTeacherExamBuilderData(
+  notificationFocus?: ExamProctoringNotificationFocus,
+): Promise<ServiceResult<TeacherExamBuilderData>> {
   const auth = await requireRole(["teacher", "admin"]);
   if (!auth.ok) return auth;
 
@@ -633,6 +644,13 @@ export async function getTeacherExamBuilderData(): Promise<ServiceResult<Teacher
   if (docChunksRes.error) return { ok: false, error: docChunksRes.error.message };
   const exams = examsRes.data ?? [];
   const examIds = exams.map((e) => e.id);
+  const supabaseAdmin = examIds.length > 0 ? createSupabaseAdminClient() : null;
+  const proctoringEventsError =
+    examIds.length > 0 && !supabaseAdmin
+      ? "Secure proctoring event access is unavailable."
+      : null;
+  const proctoringQueryClient = supabaseAdmin ?? supabase;
+  const attemptsQueryClient = supabaseAdmin ?? supabase;
 
   // Finalize expired exams for every enrolled/assigned student (idempotent,
   // server-authoritative) so teachers see expired results even if a student
@@ -678,7 +696,7 @@ export async function getTeacherExamBuilderData(): Promise<ServiceResult<Teacher
           .order("position", { ascending: true })
       : Promise.resolve({ data: [] as Array<TableRow<"questions">>, error: null }),
     examIds.length > 0
-      ? supabase
+      ? attemptsQueryClient
           .from("exam_attempts")
           .select(
             "id, exam_id, student_id, status, is_paused, paused_reason, paused_at, violations_count, warning_count, submitted_at, started_at, resume_status",
@@ -732,13 +750,29 @@ export async function getTeacherExamBuilderData(): Promise<ServiceResult<Teacher
   if (optionsRes.error) return { ok: false, error: optionsRes.error.message };
 
   if (attemptsRes.error) return { ok: false, error: attemptsRes.error.message };
-  const attempts = attemptsRes.data ?? [];
+  const attempts = [...(attemptsRes.data ?? [])];
+  if (
+    notificationFocus &&
+    examIds.includes(notificationFocus.examId) &&
+    !attempts.some((attempt) => attempt.id === notificationFocus.attemptId)
+  ) {
+    const focusedAttemptRes = await proctoringQueryClient
+      .from("exam_attempts")
+      .select(
+        "id, exam_id, student_id, status, is_paused, paused_reason, paused_at, violations_count, warning_count, submitted_at, started_at, resume_status",
+      )
+      .eq("id", notificationFocus.attemptId)
+      .eq("exam_id", notificationFocus.examId)
+      .maybeSingle();
+    if (focusedAttemptRes.error) return { ok: false, error: focusedAttemptRes.error.message };
+    if (focusedAttemptRes.data) attempts.unshift(focusedAttemptRes.data);
+  }
   const attemptIds = attempts.map((a) => a.id);
 
   // Pending phone-detection events (needs the attempt IDs fetched above).
   const phoneDetectionsRes =
     attemptIds.length > 0
-      ? await supabase
+      ? await proctoringQueryClient
           .from("exam_violations")
           .select(
             "id, attempt_id, student_id, violation_type, severity, review_status, detection_confidence, detection_source, occurred_at, reviewed_by, reviewed_at, review_notes",
@@ -769,10 +803,10 @@ export async function getTeacherExamBuilderData(): Promise<ServiceResult<Teacher
 
   const allProctoringRes =
     attemptIds.length > 0
-      ? await supabase
+      ? await proctoringQueryClient
           .from("exam_violations")
           .select(
-            "id, attempt_id, student_id, violation_type, severity, event_category, review_status, detection_confidence, detection_source, occurred_at",
+            "id, attempt_id, student_id, violation_type, severity, event_category, review_status, detection_confidence, detection_source, occurred_at, details",
           )
           .in("attempt_id", attemptIds)
           .order("occurred_at", { ascending: false })
@@ -789,11 +823,35 @@ export async function getTeacherExamBuilderData(): Promise<ServiceResult<Teacher
             detection_confidence: number | null;
             detection_source: string | null;
             occurred_at: string;
+            details: TableRow<"exam_violations">["details"];
           }>,
           error: null,
         };
 
   if (allProctoringRes.error) return { ok: false, error: allProctoringRes.error.message };
+  const allProctoringEvents = [...(allProctoringRes.data ?? [])];
+  if (
+    notificationFocus?.violationId &&
+    attempts.some(
+      (attempt) =>
+        attempt.id === notificationFocus.attemptId &&
+        attempt.exam_id === notificationFocus.examId,
+    ) &&
+    !allProctoringEvents.some((event) => event.id === notificationFocus.violationId)
+  ) {
+    const focusedViolationRes = await proctoringQueryClient
+      .from("exam_violations")
+      .select(
+        "id, attempt_id, student_id, violation_type, severity, event_category, review_status, detection_confidence, detection_source, occurred_at, details",
+      )
+      .eq("id", notificationFocus.violationId)
+      .eq("attempt_id", notificationFocus.attemptId)
+      .maybeSingle();
+    if (focusedViolationRes.error) {
+      return { ok: false, error: focusedViolationRes.error.message };
+    }
+    if (focusedViolationRes.data) allProctoringEvents.unshift(focusedViolationRes.data);
+  }
 
   const assignedStudentIds = Array.from(
     new Set<string>([
@@ -872,10 +930,18 @@ export async function getTeacherExamBuilderData(): Promise<ServiceResult<Teacher
     };
   });
 
-  const proctoringEvents = (allProctoringRes.data ?? []).map((v) => {
+  const proctoringEvents = allProctoringEvents.map((v) => {
     const attempt = attempts.find((a) => a.id === v.attempt_id);
     const exam = attempt ? exams.find((e) => e.id === attempt.exam_id) : undefined;
     const prof = profileMap.get(v.student_id);
+    const message =
+      v.details !== null &&
+      typeof v.details === "object" &&
+      !Array.isArray(v.details) &&
+      "description" in v.details &&
+      typeof v.details.description === "string"
+        ? v.details.description
+        : null;
     return {
       violationId: v.id,
       attemptId: v.attempt_id,
@@ -891,6 +957,7 @@ export async function getTeacherExamBuilderData(): Promise<ServiceResult<Teacher
       source: v.detection_source,
       occurredAt: v.occurred_at,
       warningCount: attempt?.warning_count ?? 0,
+      message,
     };
   });
 
@@ -938,6 +1005,7 @@ export async function getTeacherExamBuilderData(): Promise<ServiceResult<Teacher
       examAttemptsSummary,
       phoneDetectionEvents,
       proctoringEvents,
+      proctoringEventsError,
       learningResources: resourcesRes.data ?? [],
       lessons: lessonsRes.data ?? [],
       assignmentMaterials: assignmentMatsRes.data ?? [],

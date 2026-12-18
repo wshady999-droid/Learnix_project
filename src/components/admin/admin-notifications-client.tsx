@@ -22,6 +22,10 @@ import {
 } from "@/components/ui/table";
 import { getAdminDictionary } from "@/i18n/admin-dictionaries";
 import {
+  formatNotificationDate,
+  translateNotificationType,
+} from "@/i18n/notification-translations";
+import {
   dateTimeLocalToIso,
   getNowDateTimeLocalString,
   validateNotPastDateTime,
@@ -70,8 +74,25 @@ export function AdminNotificationsClient({
     [data.profiles],
   );
 
+  function getAudienceLabel(scope: string) {
+    switch (scope) {
+      case "all_students":
+        return adminT.notifications.audienceAllStudents;
+      case "all_teachers":
+        return adminT.notifications.audienceAllTeachers;
+      case "all_users":
+        return adminT.notifications.audienceAllUsers;
+      case "department":
+        return adminT.notifications.audienceDepartment;
+      case "class":
+        return adminT.notifications.audienceClass;
+      default:
+        return adminT.notifications.audienceIndividual;
+    }
+  }
+
   function handleHideNotification(notificationId: string) {
-    if (!window.confirm("Hide this announcement from your admin history only?")) return;
+    if (!window.confirm(adminT.notifications.confirmHideAnnouncement)) return;
 
     startHideTransition(async () => {
       const result = await adminHideNotificationFromHistoryAction({ notificationId });
@@ -80,13 +101,13 @@ export function AdminNotificationsClient({
         return;
       }
 
-      toast.success("Announcement hidden from your history.");
+      toast.success(adminT.notifications.announcementHiddenToast);
       router.refresh();
     });
   }
 
   function handleHideContactMessage(contactMessageId: string) {
-    if (!window.confirm("Hide this contact message from your admin view only?")) return;
+    if (!window.confirm(adminT.notifications.confirmHideContactMessage)) return;
 
     startHideTransition(async () => {
       const result = await adminHideContactMessageFromHistoryAction({ contactMessageId });
@@ -95,7 +116,7 @@ export function AdminNotificationsClient({
         return;
       }
 
-      toast.success("Contact message hidden from your view.");
+      toast.success(adminT.notifications.contactMessageHiddenToast);
       router.refresh();
     });
   }
@@ -105,7 +126,7 @@ export function AdminNotificationsClient({
     if (scheduledFor.trim()) {
       const check = validateNotPastDateTime({
         dateTime: scheduledFor,
-        fieldName: "Scheduled announcement time",
+        fieldName: adminT.notifications.scheduleForLabel,
       });
       if (!check.ok) {
         toast.error(check.error);
@@ -145,11 +166,10 @@ export function AdminNotificationsClient({
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-          Admin Announcements & Notifications
+          {adminT.notifications.title}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Dispatch non-replyable announcements and targeted alerts to one student, one teacher, all
-          students, all teachers, or all users.
+          {adminT.notifications.subtitle}
         </p>
       </div>
 
@@ -160,7 +180,9 @@ export function AdminNotificationsClient({
           onClick={() => setActiveTab("announcements")}
         >
           <Megaphone className="size-3.5" />
-          <span>Announcements & Alerts ({data.notifications.length})</span>
+          <span>
+            {adminT.notifications.tabAnnouncements} ({data.notifications.length})
+          </span>
         </Button>
         <Button
           variant={activeTab === "inquiries" ? "gold" : "outline"}
@@ -168,7 +190,9 @@ export function AdminNotificationsClient({
           onClick={() => setActiveTab("inquiries")}
         >
           <Inbox className="size-3.5" />
-          <span>Public Contact Messages ({data.contactMessages.length})</span>
+          <span>
+            {adminT.notifications.tabContactMessages} ({data.contactMessages.length})
+          </span>
         </Button>
       </div>
 
@@ -182,7 +206,7 @@ export function AdminNotificationsClient({
               </CardTitle>
               <CardDescription className="flex items-center gap-1.5 text-xs">
                 <Lock className="size-3.5 text-emerald-500" />
-                <span>Admin announcements are non-replyable for students and teachers.</span>
+                <span>{adminT.notifications.nonReplyableDescription}</span>
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -199,11 +223,11 @@ export function AdminNotificationsClient({
                       }}
                       className={cn(fieldBase, "h-10 py-2")}
                     >
-                      <option value="all_students">All Students</option>
-                      <option value="all_teachers">All Teachers</option>
-                      <option value="all_users">All Users</option>
-                      <option value="one_student">One Student</option>
-                      <option value="one_teacher">One Teacher</option>
+                      <option value="all_students">{adminT.notifications.audienceAllStudents}</option>
+                      <option value="all_teachers">{adminT.notifications.audienceAllTeachers}</option>
+                      <option value="all_users">{adminT.notifications.audienceAllUsers}</option>
+                      <option value="one_student">{adminT.notifications.audienceOneStudent}</option>
+                      <option value="one_teacher">{adminT.notifications.audienceOneTeacher}</option>
                     </select>
                   </div>
 
@@ -217,19 +241,23 @@ export function AdminNotificationsClient({
                       }
                       className={cn(fieldBase, "h-10 py-2")}
                     >
-                      <option value="system">System Announcement</option>
-                      <option value="course">Course</option>
-                      <option value="exam">Quiz / Exam</option>
-                      <option value="assignment">Assignment</option>
-                      <option value="grade">Grade</option>
-                      <option value="security">Security Notice</option>
+                      <option value="system">{translateNotificationType(locale, "system")}</option>
+                      <option value="course">{translateNotificationType(locale, "course")}</option>
+                      <option value="exam">{translateNotificationType(locale, "exam")}</option>
+                      <option value="assignment">
+                        {translateNotificationType(locale, "assignment")}
+                      </option>
+                      <option value="grade">{translateNotificationType(locale, "grade")}</option>
+                      <option value="security">
+                        {translateNotificationType(locale, "security")}
+                      </option>
                     </select>
                   </div>
                 </div>
 
                 {targetScope === "one_student" ? (
                   <div className="grid gap-1.5">
-                    <Label htmlFor="notif-student">Select Student *</Label>
+                    <Label htmlFor="notif-student">{adminT.notifications.selectStudentLabel}</Label>
                     <select
                       id="notif-student"
                       value={targetId}
@@ -237,7 +265,7 @@ export function AdminNotificationsClient({
                       className={cn(fieldBase, "h-10 py-2")}
                       required
                     >
-                      <option value="">— Select a Student —</option>
+                      <option value="">{adminT.notifications.selectStudentPlaceholder}</option>
                       {studentOptions.map((p) => (
                         <option key={p.id} value={p.id}>
                           {p.full_name || p.email} ({p.email})
@@ -249,7 +277,7 @@ export function AdminNotificationsClient({
 
                 {targetScope === "one_teacher" ? (
                   <div className="grid gap-1.5">
-                    <Label htmlFor="notif-teacher">Select Teacher *</Label>
+                    <Label htmlFor="notif-teacher">{adminT.notifications.selectTeacherLabel}</Label>
                     <select
                       id="notif-teacher"
                       value={targetId}
@@ -257,7 +285,7 @@ export function AdminNotificationsClient({
                       className={cn(fieldBase, "h-10 py-2")}
                       required
                     >
-                      <option value="">— Select a Teacher —</option>
+                      <option value="">{adminT.notifications.selectTeacherPlaceholder}</option>
                       {teacherOptions.map((p) => (
                         <option key={p.id} value={p.id}>
                           {p.full_name || p.email} ({p.email})
@@ -273,7 +301,7 @@ export function AdminNotificationsClient({
                     id="notif-title"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
-                    placeholder="Official Platform Announcement..."
+                    placeholder={adminT.notifications.titlePlaceholder}
                     required
                   />
                 </div>
@@ -285,7 +313,7 @@ export function AdminNotificationsClient({
                     rows={4}
                     value={body}
                     onChange={(e) => setBody(e.target.value)}
-                    placeholder="Write your announcement message..."
+                    placeholder={adminT.notifications.bodyPlaceholder}
                     required
                   />
                 </div>
@@ -302,8 +330,7 @@ export function AdminNotificationsClient({
                 </div>
 
                 <p className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-                  Published as an official read-only announcement created by your administrator
-                  account.
+                  {adminT.notifications.officialReadOnlyNotice}
                 </p>
 
                 <div className="flex justify-end pt-2">
@@ -319,10 +346,7 @@ export function AdminNotificationsClient({
           <Card className="min-w-0">
             <CardHeader>
               <CardTitle className="text-base">{adminT.notifications.historyTitle}</CardTitle>
-              <CardDescription>
-                Announcements created by your administrator account, with live delivery and read
-                receipt counts.
-              </CardDescription>
+              <CardDescription>{adminT.notifications.historyDescription}</CardDescription>
             </CardHeader>
             <CardContent className="min-w-0">
               {data.notifications.length === 0 ? (
@@ -337,9 +361,9 @@ export function AdminNotificationsClient({
                     <TableRow>
                       <TableHead>{adminT.notifications.titleLabel}</TableHead>
                       <TableHead>{adminT.notifications.audienceLabel}</TableHead>
-                      <TableHead>Delivery / Read</TableHead>
-                      <TableHead className="text-end">Sent At</TableHead>
-                      <TableHead className="text-end">Actions</TableHead>
+                      <TableHead>{adminT.notifications.deliveryReadHeader}</TableHead>
+                      <TableHead className="text-end">{adminT.notifications.sentAtHeader}</TableHead>
+                      <TableHead className="text-end">{adminT.notifications.actionsHeader}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -348,7 +372,9 @@ export function AdminNotificationsClient({
                         <TableCell>
                           <div className="flex flex-wrap items-center gap-1.5 font-medium text-foreground">
                             <span>{n.title}</span>
-                            {n.is_announcement ? <Badge variant="gold">Announcement</Badge> : null}
+                            {n.is_announcement ? (
+                              <Badge variant="gold">{adminT.notifications.announcementBadge}</Badge>
+                            ) : null}
                           </div>
                           <div className="max-w-sm truncate text-xs text-muted-foreground">
                             {n.body}
@@ -356,14 +382,14 @@ export function AdminNotificationsClient({
                         </TableCell>
                         <TableCell>
                           <Badge variant="outline" className="font-mono">
-                            {n.target_scope}
+                            {getAudienceLabel(n.target_scope)}
                           </Badge>
                         </TableCell>
                         <TableCell className="font-mono text-xs">
-                          {n.readCount} / {n.deliveredCount} read
+                          {n.readCount} / {n.deliveredCount} {adminT.notifications.readCountSuffix}
                         </TableCell>
                         <TableCell className="text-end font-mono text-xs text-muted-foreground">
-                          {(n.scheduled_for || n.created_at).replace("T", " ").slice(0, 16)}
+                          {formatNotificationDate(locale, n.scheduled_for || n.created_at)}
                         </TableCell>
                         <TableCell className="text-end">
                           <Button
@@ -372,8 +398,8 @@ export function AdminNotificationsClient({
                             size="sm"
                             disabled={isHiding}
                             onClick={() => handleHideNotification(n.id)}
-                            aria-label="Hide announcement from my history"
-                            title="Hide from my history"
+                            aria-label={adminT.notifications.hideAnnouncementAria}
+                            title={adminT.notifications.hideAnnouncementTitle}
                             className="text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
                           >
                             <Trash2 className="size-4" />
@@ -390,25 +416,29 @@ export function AdminNotificationsClient({
       ) : (
         <Card className="min-w-0">
           <CardHeader>
-            <CardTitle className="text-base">Public Contact Form Submissions</CardTitle>
-            <CardDescription>Messages submitted via the public Contact page.</CardDescription>
+            <CardTitle className="text-base">
+              {adminT.notifications.contactMessagesTitle}
+            </CardTitle>
+            <CardDescription>
+              {adminT.notifications.contactMessagesDescription}
+            </CardDescription>
           </CardHeader>
           <CardContent className="min-w-0">
             {data.contactMessages.length === 0 ? (
               <EmptyState
                 icon={Inbox}
-                title="No Contact Inquiries"
-                description="Visitors who submit the public Contact form appear here."
+                title={adminT.notifications.noContactInquiries}
+                description={adminT.notifications.contactInquiriesEmptyDescription}
               />
             ) : (
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Sender</TableHead>
-                    <TableHead>Subject</TableHead>
-                    <TableHead>Message</TableHead>
-                    <TableHead className="text-end">Submitted</TableHead>
-                    <TableHead className="text-end">Actions</TableHead>
+                    <TableHead>{adminT.notifications.senderHeader}</TableHead>
+                    <TableHead>{adminT.notifications.subjectHeader}</TableHead>
+                    <TableHead>{adminT.notifications.messageHeader}</TableHead>
+                    <TableHead className="text-end">{adminT.notifications.submittedHeader}</TableHead>
+                    <TableHead className="text-end">{adminT.notifications.actionsHeader}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -423,7 +453,7 @@ export function AdminNotificationsClient({
                         {msg.message}
                       </TableCell>
                       <TableCell className="text-end font-mono text-xs text-muted-foreground">
-                        {msg.created_at.replace("T", " ").slice(0, 16)}
+                        {formatNotificationDate(locale, msg.created_at)}
                       </TableCell>
                       <TableCell className="text-end">
                         <Button
@@ -432,8 +462,8 @@ export function AdminNotificationsClient({
                           size="sm"
                           disabled={isHiding}
                           onClick={() => handleHideContactMessage(msg.id)}
-                          aria-label="Hide contact message from my view"
-                          title="Hide from my view"
+                          aria-label={adminT.notifications.hideContactMessageAria}
+                          title={adminT.notifications.hideContactMessageTitle}
                           className="text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
                         >
                           <Trash2 className="size-4" />

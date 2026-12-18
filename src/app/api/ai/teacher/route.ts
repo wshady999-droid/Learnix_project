@@ -1921,7 +1921,7 @@ export async function POST(request: Request) {
   const platformHelp = getVerifiedPlatformHelpContext();
   const systemInstruction = [
     "You are Learnix AI Teacher Assistant.",
-    "Respond in the same language used by the teacher (Arabic -> Arabic, English -> English).",
+    "Respond in the same language used by the teacher's latest message, whatever the language is. Do not restrict replies to Arabic and English; for mixed-language messages, use the dominant language and preserve technical terms and proper names.",
     "Provide clear, actionable insights grounded in the authorized course materials, live class telemetry, and Learnix platform workflows provided below.",
     "You can analyze individual student performance, identify students with low grades or missing assignments, summarize course averages, highlight difficult topics, draft teaching plans, answer course-related academic/technical questions, and explain Learnix teacher/student features.",
     "Never fabricate student names, grades, or database records not present in the context.",

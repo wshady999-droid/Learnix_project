@@ -33,6 +33,28 @@ export interface NotificationStrings {
   typeSecurity: string;
   typeAnnouncement: string;
   typeSystem: string;
+  typeMessage: string;
+  typeReview: string;
+  deleteOneSuccess: string;
+  deleteAllSuccess: string;
+  markAllReadSuccess: string;
+  preferencesSavedSuccess: string;
+  deleteForEveryoneConfirm: string;
+  deleteForEveryoneSuccess: string;
+  deleteForEveryone: string;
+  deleteForEveryoneAria: (title: string) => string;
+  deleteAllAria: string;
+  bellAria: string;
+  preferenceCourseAlerts: string;
+  preferenceCourseAlertsDescription: string;
+  preferenceExamReminders: string;
+  preferenceExamRemindersDescription: string;
+  preferenceGradeNotifications: string;
+  preferenceGradeNotificationsDescription: string;
+  preferenceEmailUpdates: string;
+  preferenceEmailUpdatesDescription: string;
+  preferenceSecurityAlerts: string;
+  preferenceSecurityAlertsDescription: string;
 }
 
 const base: Record<Locale, Omit<NotificationStrings, "bellTitle">> = {
@@ -48,7 +70,7 @@ const base: Record<Locale, Omit<NotificationStrings, "bellTitle">> = {
     announcementLabel: "Announcement",
     markAllRead: "Mark All Read",
     deleteAll: "Delete All",
-    deleteAllConfirm: "Confirm",
+    deleteAllConfirm: "Delete all notifications permanently? This only removes them from your inbox.",
     markAsRead: "Mark as read",
     markAsUnread: "Mark as unread",
     deleteNotification: "Delete notification",
@@ -69,6 +91,31 @@ const base: Record<Locale, Omit<NotificationStrings, "bellTitle">> = {
     typeSecurity: "Security",
     typeAnnouncement: "Announcement",
     typeSystem: "System",
+    typeMessage: "Message",
+    typeReview: "Review",
+    deleteOneSuccess: "Notification deleted.",
+    deleteAllSuccess: "All notifications deleted.",
+    markAllReadSuccess: "All notifications marked as read.",
+    preferencesSavedSuccess: "Notification preferences saved.",
+    deleteForEveryoneConfirm: "Delete this notification for every recipient? This cannot be undone.",
+    deleteForEveryoneSuccess: "Notification deleted for all recipients.",
+    deleteForEveryone: "Delete for all recipients",
+    deleteForEveryoneAria: (title) => `Delete ${title} for all recipients`,
+    deleteAllAria: "Delete all notifications",
+    bellAria: "Notifications",
+    preferenceCourseAlerts: "Course & Assignment Alerts",
+    preferenceCourseAlertsDescription:
+      "New lessons, resources, published assignments, and course updates.",
+    preferenceExamReminders: "Quiz & Deadline Reminders",
+    preferenceExamRemindersDescription:
+      "Published quizzes, upcoming assessment windows, and integrity alerts.",
+    preferenceGradeNotifications: "Grades & Instructor Feedback",
+    preferenceGradeNotificationsDescription:
+      "Published quiz scores, assignment grades, and teacher feedback.",
+    preferenceEmailUpdates: "Academic Digest Updates",
+    preferenceEmailUpdatesDescription: "Summary updates for course milestones and messages.",
+    preferenceSecurityAlerts: "Account & Security Alerts",
+    preferenceSecurityAlertsDescription: "Important account status and authentication alerts.",
   },
   ar: {
     pageTitle: "الإشعارات | Learnix",
@@ -81,7 +128,7 @@ const base: Record<Locale, Omit<NotificationStrings, "bellTitle">> = {
     announcementLabel: "إعلان",
     markAllRead: "تحديد الكل كمقروء",
     deleteAll: "حذف الكل",
-    deleteAllConfirm: "تأكيد",
+    deleteAllConfirm: "هل تريد حذف كل الإشعارات نهائيًا؟ سيؤدي ذلك إلى حذفها من صندوق الوارد لديك فقط.",
     markAsRead: "تحديد كمقروء",
     markAsUnread: "تحديد كغير مقروء",
     deleteNotification: "حذف الإشعار",
@@ -102,6 +149,28 @@ const base: Record<Locale, Omit<NotificationStrings, "bellTitle">> = {
     typeSecurity: "أمان",
     typeAnnouncement: "إعلان",
     typeSystem: "نظام",
+    typeMessage: "رسالة",
+    typeReview: "مراجعة",
+    deleteOneSuccess: "تم حذف الإشعار.",
+    deleteAllSuccess: "تم حذف جميع الإشعارات.",
+    markAllReadSuccess: "تم تحديد جميع الإشعارات كمقروءة.",
+    preferencesSavedSuccess: "تم حفظ تفضيلات الإشعارات.",
+    deleteForEveryoneConfirm: "هل تريد حذف هذا الإشعار لدى جميع المستلمين؟ لا يمكن التراجع عن ذلك.",
+    deleteForEveryoneSuccess: "تم حذف الإشعار لدى جميع المستلمين.",
+    deleteForEveryone: "حذف لدى جميع المستلمين",
+    deleteForEveryoneAria: (title) => `حذف إشعار ${title} لدى جميع المستلمين`,
+    deleteAllAria: "حذف جميع الإشعارات",
+    bellAria: "الإشعارات",
+    preferenceCourseAlerts: "تنبيهات الدورات والواجبات",
+    preferenceCourseAlertsDescription: "الدروس والموارد الجديدة والواجبات المنشورة وتحديثات الدورات.",
+    preferenceExamReminders: "تذكيرات الاختبارات والمواعيد",
+    preferenceExamRemindersDescription: "الاختبارات المنشورة ومواعيد التقييم والتنبيهات الأكاديمية.",
+    preferenceGradeNotifications: "الدرجات وملاحظات المعلم",
+    preferenceGradeNotificationsDescription: "درجات الاختبارات والواجبات وملاحظات المعلمين.",
+    preferenceEmailUpdates: "ملخصات التحديثات الأكاديمية",
+    preferenceEmailUpdatesDescription: "ملخصات إنجازات الدورات والرسائل.",
+    preferenceSecurityAlerts: "تنبيهات الحساب والأمان",
+    preferenceSecurityAlertsDescription: "تنبيهات مهمة حول حالة الحساب وتسجيل الدخول.",
   },
   de: {
     pageTitle: "Benachrichtigungen | Learnix",
@@ -115,7 +184,7 @@ const base: Record<Locale, Omit<NotificationStrings, "bellTitle">> = {
     announcementLabel: "Ankündigung",
     markAllRead: "Alle als gelesen markieren",
     deleteAll: "Alle löschen",
-    deleteAllConfirm: "Bestätigen",
+    deleteAllConfirm: "Alle Benachrichtigungen dauerhaft löschen? Sie werden nur aus Ihrem Posteingang entfernt.",
     markAsRead: "Als gelesen markieren",
     markAsUnread: "Als ungelesen markieren",
     deleteNotification: "Benachrichtigung löschen",
@@ -137,6 +206,29 @@ const base: Record<Locale, Omit<NotificationStrings, "bellTitle">> = {
     typeSecurity: "Sicherheit",
     typeAnnouncement: "Ankündigung",
     typeSystem: "System",
+    typeMessage: "Nachricht",
+    typeReview: "Bewertung",
+    deleteOneSuccess: "Benachrichtigung gelöscht.",
+    deleteAllSuccess: "Alle Benachrichtigungen gelöscht.",
+    markAllReadSuccess: "Alle Benachrichtigungen als gelesen markiert.",
+    preferencesSavedSuccess: "Benachrichtigungseinstellungen gespeichert.",
+    deleteForEveryoneConfirm:
+      "Diese Benachrichtigung für alle Empfänger löschen? Dies kann nicht rückgängig gemacht werden.",
+    deleteForEveryoneSuccess: "Benachrichtigung für alle Empfänger gelöscht.",
+    deleteForEveryone: "Für alle Empfänger löschen",
+    deleteForEveryoneAria: (title) => `${title} für alle Empfänger löschen`,
+    deleteAllAria: "Alle Benachrichtigungen löschen",
+    bellAria: "Benachrichtigungen",
+    preferenceCourseAlerts: "Kurs- und Aufgabenbenachrichtigungen",
+    preferenceCourseAlertsDescription: "Neue Lektionen, Materialien, Aufgaben und Kursupdates.",
+    preferenceExamReminders: "Quiz- und Fristerinnerungen",
+    preferenceExamRemindersDescription: "Veröffentlichte Quizze, Prüfungszeiträume und Integritätshinweise.",
+    preferenceGradeNotifications: "Noten und Lehrenden-Feedback",
+    preferenceGradeNotificationsDescription: "Quiznoten, Aufgabennoten und Rückmeldungen der Lehrenden.",
+    preferenceEmailUpdates: "Akademische Zusammenfassungen",
+    preferenceEmailUpdatesDescription: "Zusammenfassungen zu Kursmeilensteinen und Nachrichten.",
+    preferenceSecurityAlerts: "Konto- und Sicherheitswarnungen",
+    preferenceSecurityAlertsDescription: "Wichtige Konto- und Authentifizierungshinweise.",
   },
   it: {
     pageTitle: "Notifiche | Learnix",
@@ -150,7 +242,7 @@ const base: Record<Locale, Omit<NotificationStrings, "bellTitle">> = {
     announcementLabel: "Annuncio",
     markAllRead: "Segna tutto come letto",
     deleteAll: "Elimina tutto",
-    deleteAllConfirm: "Conferma",
+    deleteAllConfirm: "Eliminare definitivamente tutte le notifiche? Verranno rimosse solo dalla tua casella.",
     markAsRead: "Segna come letto",
     markAsUnread: "Segna come non letto",
     deleteNotification: "Elimina notifica",
@@ -171,6 +263,29 @@ const base: Record<Locale, Omit<NotificationStrings, "bellTitle">> = {
     typeSecurity: "Sicurezza",
     typeAnnouncement: "Annuncio",
     typeSystem: "Sistema",
+    typeMessage: "Messaggio",
+    typeReview: "Recensione",
+    deleteOneSuccess: "Notifica eliminata.",
+    deleteAllSuccess: "Tutte le notifiche sono state eliminate.",
+    markAllReadSuccess: "Tutte le notifiche sono state segnate come lette.",
+    preferencesSavedSuccess: "Preferenze di notifica salvate.",
+    deleteForEveryoneConfirm:
+      "Eliminare questa notifica per tutti i destinatari? L'operazione non può essere annullata.",
+    deleteForEveryoneSuccess: "Notifica eliminata per tutti i destinatari.",
+    deleteForEveryone: "Elimina per tutti i destinatari",
+    deleteForEveryoneAria: (title) => `Elimina ${title} per tutti i destinatari`,
+    deleteAllAria: "Elimina tutte le notifiche",
+    bellAria: "Notifiche",
+    preferenceCourseAlerts: "Avvisi su corsi e compiti",
+    preferenceCourseAlertsDescription: "Nuove lezioni, risorse, compiti pubblicati e aggiornamenti dei corsi.",
+    preferenceExamReminders: "Promemoria di verifiche e scadenze",
+    preferenceExamRemindersDescription: "Verifiche pubblicate, periodi di valutazione e avvisi di integrità.",
+    preferenceGradeNotifications: "Voti e feedback degli insegnanti",
+    preferenceGradeNotificationsDescription: "Voti delle verifiche, dei compiti e feedback degli insegnanti.",
+    preferenceEmailUpdates: "Riepiloghi accademici",
+    preferenceEmailUpdatesDescription: "Riepiloghi dei progressi del corso e dei messaggi.",
+    preferenceSecurityAlerts: "Avvisi account e sicurezza",
+    preferenceSecurityAlertsDescription: "Avvisi importanti sullo stato dell'account e sull'autenticazione.",
   },
   fr: {
     pageTitle: "Notifications | Learnix",
@@ -185,7 +300,7 @@ const base: Record<Locale, Omit<NotificationStrings, "bellTitle">> = {
     announcementLabel: "Annonce",
     markAllRead: "Marquer tout comme lu",
     deleteAll: "Supprimer tout",
-    deleteAllConfirm: "Confirmer",
+    deleteAllConfirm: "Supprimer définitivement toutes les notifications ? Elles seront retirées uniquement de votre boîte de réception.",
     markAsRead: "Marquer comme lu",
     markAsUnread: "Marquer comme non lu",
     deleteNotification: "Supprimer la notification",
@@ -207,6 +322,29 @@ const base: Record<Locale, Omit<NotificationStrings, "bellTitle">> = {
     typeSecurity: "Sécurité",
     typeAnnouncement: "Annonce",
     typeSystem: "Système",
+    typeMessage: "Message",
+    typeReview: "Avis",
+    deleteOneSuccess: "Notification supprimée.",
+    deleteAllSuccess: "Toutes les notifications ont été supprimées.",
+    markAllReadSuccess: "Toutes les notifications ont été marquées comme lues.",
+    preferencesSavedSuccess: "Préférences de notification enregistrées.",
+    deleteForEveryoneConfirm:
+      "Supprimer cette notification pour tous les destinataires ? Cette action est irréversible.",
+    deleteForEveryoneSuccess: "Notification supprimée pour tous les destinataires.",
+    deleteForEveryone: "Supprimer pour tous les destinataires",
+    deleteForEveryoneAria: (title) => `Supprimer ${title} pour tous les destinataires`,
+    deleteAllAria: "Supprimer toutes les notifications",
+    bellAria: "Notifications",
+    preferenceCourseAlerts: "Alertes de cours et de devoirs",
+    preferenceCourseAlertsDescription: "Nouvelles leçons, ressources, devoirs publiés et actualités des cours.",
+    preferenceExamReminders: "Rappels de quiz et d'échéances",
+    preferenceExamRemindersDescription: "Quiz publiés, périodes d'évaluation et alertes d'intégrité.",
+    preferenceGradeNotifications: "Notes et commentaires des enseignants",
+    preferenceGradeNotificationsDescription: "Notes de quiz, de devoirs et retours des enseignants.",
+    preferenceEmailUpdates: "Résumés académiques",
+    preferenceEmailUpdatesDescription: "Résumés des étapes du cours et des messages.",
+    preferenceSecurityAlerts: "Alertes de compte et de sécurité",
+    preferenceSecurityAlertsDescription: "Alertes importantes sur le compte et l'authentification.",
   },
 };
 
@@ -229,6 +367,15 @@ export function getNotificationStrings(locale: Locale): NotificationStrings {
   };
 }
 
+export function formatNotificationDate(locale: Locale, timestamp: string): string {
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return timestamp;
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: "short",
+    timeStyle: "short",
+  }).format(date);
+}
+
 export function translateNotificationType(locale: Locale, type: string | null | undefined): string {
   if (!type) return "";
   const t = base[locale];
@@ -239,6 +386,8 @@ export function translateNotificationType(locale: Locale, type: string | null | 
     | "typeAssignment"
     | "typeSecurity"
     | "typeAnnouncement"
-    | "typeSystem";
+    | "typeSystem"
+    | "typeMessage"
+    | "typeReview";
   return t[key] ?? type;
 }

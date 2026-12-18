@@ -26,6 +26,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { getStudentDictionary } from "@/i18n/student-dictionaries";
+import { getWorkspaceDictionary } from "@/i18n/workspace-dictionaries";
 import type { StudentExamsCenterData } from "@/services/student/queries";
 
 interface StudentExamsClientProps {
@@ -44,6 +45,7 @@ const DARK_GLASS_ACTIVE_ROW =
 export function StudentExamsClient({ data }: StudentExamsClientProps) {
   const { locale } = useLocale();
   const t = getStudentDictionary(locale);
+  const ui = getWorkspaceDictionary(locale).studentExams;
   const [activeTab, setActiveTab] = useState<"available" | "history">("available");
 
   // ✅ تحصين البيانات ضد أي قيم غير معرّفة (Undefined)
@@ -89,31 +91,31 @@ export function StudentExamsClient({ data }: StudentExamsClientProps) {
     if (exam.activeAttemptId) {
       const activeAtt = safeAttempts.find((a) => a.id === exam.activeAttemptId);
       if (activeAtt?.resume_status === "approved") {
-        return <Badge variant="gold">Resume Authorized</Badge>;
+        return <Badge variant="gold">{ui.resumeAuthorized}</Badge>;
       }
       if (activeAtt?.is_paused) {
-        return <Badge variant="destructive">Paused — Instructor Review</Badge>;
+        return <Badge variant="destructive">{ui.pausedReview}</Badge>;
       }
-      return <Badge variant="gold">In Progress</Badge>;
+      return <Badge variant="gold">{ui.inProgress}</Badge>;
     }
     if (exam.availabilityStatus === "expired") {
-      return <Badge variant="destructive">Exam Time Expired</Badge>;
+      return <Badge variant="destructive">{ui.expired}</Badge>;
     }
     if (exam.latestResult) {
       return (
         <Badge variant={exam.latestResult.passed ? "gold" : "destructive"}>
-          {exam.latestResult.passed ? "Passed" : "Completed"} (
+          {exam.latestResult.passed ? ui.passed : ui.completed} (
           {Number(exam.latestResult.score_percent || 0).toFixed(1)}%)
         </Badge>
       );
     }
     if ((exam.attemptsUsed || 0) > 0) {
-      return <Badge variant="outline">Submitted</Badge>;
+      return <Badge variant="outline">{ui.submitted}</Badge>;
     }
     if (exam.availabilityStatus === "upcoming") {
-      return <Badge variant="outline">Not Started</Badge>;
+      return <Badge variant="outline">{ui.notStarted}</Badge>;
     }
-    return <Badge variant="outline">Available</Badge>;
+    return <Badge variant="outline">{ui.available}</Badge>;
   }
 
   return (
@@ -146,7 +148,7 @@ export function StudentExamsClient({ data }: StudentExamsClientProps) {
             <EmptyState
               icon={ClipboardCheck}
               title={t.common.noRecordsTitle}
-              description="Enroll in a course to access assigned examinations."
+              description={ui.emptyAvailable}
             />
           ) : (
             <div className="flex flex-col gap-6">
@@ -170,13 +172,13 @@ export function StudentExamsClient({ data }: StudentExamsClientProps) {
                           </div>
                           <CardDescription className="mt-0.5 text-xs">
                             {group.totalExams}{" "}
-                            {group.totalExams === 1 ? "Available Exam" : "Available Exams"} •{" "}
-                            {group.completedExamsCount} Completed
+                            {group.totalExams === 1 ? ui.availableExam : ui.availableExams} •{" "}
+                            {group.completedExamsCount} {ui.completedCount}
                           </CardDescription>
                         </div>
                       </div>
                       <Badge variant={group.totalExams > 0 ? "gold" : "outline"}>
-                        {group.totalExams} {group.totalExams === 1 ? "Exam" : "Exams"}
+                        {group.totalExams} {group.totalExams === 1 ? ui.exam : ui.exams}
                       </Badge>
                     </div>
                   </CardHeader>
@@ -213,7 +215,7 @@ export function StudentExamsClient({ data }: StudentExamsClientProps) {
                                     className="border-border bg-muted/60 px-1.5 py-0.5 text-[10px]"
                                   >
                                     <Camera className="mr-1 size-3 text-[#C99A22]" />
-                                    Camera Required
+                                    {ui.cameraRequired}
                                   </Badge>
                                 </div>
                                 <CardTitle className="text-base">{exam.title}</CardTitle>
@@ -229,31 +231,39 @@ export function StudentExamsClient({ data }: StudentExamsClientProps) {
                                   <p className="text-sm font-semibold text-foreground">
                                     {exam.questionCount || 0}
                                   </p>
-                                  <p className="text-[10px] text-muted-foreground">Qs</p>
+                                  <p className="text-[10px] text-muted-foreground">
+                                    {ui.questionsShort}
+                                  </p>
                                 </div>
                                 <div className="text-center">
                                   <p className="text-sm font-semibold text-foreground">
                                     {exam.duration_minutes || 0}m
                                   </p>
-                                  <p className="text-[10px] text-muted-foreground">Dur</p>
+                                  <p className="text-[10px] text-muted-foreground">
+                                    {ui.durationShort}
+                                  </p>
                                 </div>
                                 <div className="text-center">
                                   <p className="text-sm font-semibold text-foreground">
                                     {Number(exam.total_points || 0)}
                                   </p>
-                                  <p className="text-[10px] text-muted-foreground">Marks</p>
+                                  <p className="text-[10px] text-muted-foreground">
+                                    {ui.marksShort}
+                                  </p>
                                 </div>
                                 <div className="text-center">
                                   <p className="text-sm font-semibold text-foreground">
                                     {Number(exam.passing_score || 0)}%
                                   </p>
-                                  <p className="text-[10px] text-muted-foreground">Pass</p>
+                                  <p className="text-[10px] text-muted-foreground">{ui.passShort}</p>
                                 </div>
                                 <div className="text-center">
                                   <p className="text-sm font-semibold text-foreground">
                                     {attemptsUsed} / {maxAttempts}
                                   </p>
-                                  <p className="text-[10px] text-muted-foreground">Att</p>
+                                  <p className="text-[10px] text-muted-foreground">
+                                    {ui.attemptsShort}
+                                  </p>
                                 </div>
                               </div>
 
@@ -278,7 +288,7 @@ export function StudentExamsClient({ data }: StudentExamsClientProps) {
                                       disabled
                                       className="w-full border-border bg-muted/60 md:w-auto"
                                     >
-                                      Exam Time Expired
+                                      {ui.expired}
                                     </Button>
                                     {exam.latestResult && (
                                       <Button
@@ -301,7 +311,7 @@ export function StudentExamsClient({ data }: StudentExamsClientProps) {
                                     disabled
                                     className="w-full border-border bg-muted/60 md:w-auto"
                                   >
-                                    Not Started
+                                    {ui.notStarted}
                                   </Button>
                                 ) : canStartNew ? (
                                   <Button
@@ -349,18 +359,18 @@ export function StudentExamsClient({ data }: StudentExamsClientProps) {
               <EmptyState
                 icon={FileCheck2}
                 title={t.common.noRecordsTitle}
-                description="Your completed examination attempts and results will appear here."
+                description={ui.emptyHistory}
               />
             ) : (
               <Table>
                 <TableHeader>
                   <TableRow className="border-border hover:bg-muted/50">
-                    <TableHead>Examination</TableHead>
-                    <TableHead>Attempt</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Score</TableHead>
-                    <TableHead>Started</TableHead>
-                    <TableHead className="text-right">Action</TableHead>
+                    <TableHead>{ui.historyExam}</TableHead>
+                    <TableHead>{ui.historyAttempt}</TableHead>
+                    <TableHead>{ui.historyStatus}</TableHead>
+                    <TableHead>{ui.historyScore}</TableHead>
+                    <TableHead>{ui.historyStarted}</TableHead>
+                    <TableHead className="text-right">{ui.historyAction}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -375,16 +385,24 @@ export function StudentExamsClient({ data }: StudentExamsClientProps) {
                       </TableCell>
                       <TableCell>
                         <Badge variant={att.status === "in_progress" ? "gold" : "outline"}>
-                          {att.status}
+                          {att.status === "in_progress"
+                            ? ui.inProgress
+                            : att.status === "submitted"
+                              ? ui.submitted
+                              : att.status === "graded"
+                                ? ui.completed
+                                : att.status === "invalidated"
+                                  ? ui.invalidated
+                                  : att.status}
                         </Badge>
                       </TableCell>
                       <TableCell className="font-mono text-xs">
                         {att.result
                           ? `${Number(att.result.score_percent || 0).toFixed(1)}%`
-                          : "Pending Review"}
+                          : ui.pendingReview}
                       </TableCell>
                       <TableCell className="font-mono text-xs text-muted-foreground">
-                        {att.started_at ? att.started_at.slice(0, 16).replace("T", " ") : "N/A"}
+                        {att.started_at ? new Date(att.started_at).toLocaleString(locale) : "—"}
                       </TableCell>
                       <TableCell className="text-right">
                         <Button

@@ -52,6 +52,237 @@ const CLEAR_UNRELATED_TOPIC_PATTERNS: ReadonlyArray<RegExp> = [
   /(?:توقعات\s+سعر\s+البيتكوين|حجز\s+طيران|أفضل\s+فنادق\s+للسياحة)/i,
 ];
 
+export type StudentAssistantIntent =
+  | "direct_solution_request"
+  | "teacher_recommendation"
+  | "course_catalog"
+  | "personal_record"
+  | "platform_help"
+  | "course_material";
+
+export function classifyStudentAssistantIntent(prompt: string): StudentAssistantIntent {
+  const text = prompt.trim();
+  if (
+    /(?:\b(?:solve|answer|give me the answer|work out)\b.{0,50}\b(?:(?:this|that|my)\s+)?(?:question|problem|exam|test|assignment)\b|\b(?:solve|answer)\s+(?:question|problem|exam|test|assignment)\b)|(?:حل(?:لي|لى)?\s*(?:لي\s*)?(?:(?:السؤال|المسألة|الامتحان|الاختبار|الواجب)(?:\s*(?:ده|دي|هذا|هذه))?|(?:ده|دي|هذا|هذه)(?:\s*(?:السؤال|المسألة|الامتحان|الاختبار|الواجب))?)|جاوب(?:لي)?\s*(?:على\s*)?(?:السؤال|الامتحان|الاختبار)|(?:عايز|أريد)\s*(?:حل|الإجابة)\s*(?:السؤال|المسألة|الامتحان|الاختبار|الواجب)|اديني\s*الإجابة|هات\s*الإجابة)/i.test(
+      text,
+    )
+  ) {
+    return "direct_solution_request";
+  }
+
+  if (
+    /(?:\b(?:best|top|recommend(?:ed|ations?)?)\b.{0,45}\b(?:teacher|instructor|professor)s?\b|\b(?:teacher|instructor|professor)s?\b.{0,45}\b(?:best|top|recommend(?:ed|ations?)?)\b)|(?:(?:افضل|أفضل|احسن|أحسن|رشح(?:لي|لي؟)?|ترشيح)\s*(?:لي\s*)?(?:المدرسين|المدرس|المعلمين|المعلم|الدكاترة|الدكتور|مدرسين|مدرس|معلمين|معلم))/i.test(
+      text,
+    )
+  ) {
+    return "teacher_recommendation";
+  }
+
+  if (
+    /(?:\b(?:best|top|recommend|suggest|find|search|list|available)\b.{0,45}\b(?:course|courses|class|classes)\b|\b(?:course|courses|class|classes)\b.{0,45}\b(?:best|top|recommend|suggest|find|search|list|available)\b)|(?:رشح(?:لي|لي؟)?\s*(?:كورس|كورسات|دورة|دورات)|(?:ايه|إيه|ما|اي|أي)\s*(?:هي\s*)?(?:(?:احسن|أحسن|أفضل|افضل|انسب|أنسب)\s*)?(?:الكورسات|الدورات|الكورس|الدورة|كورسات|دورات|كورس|دورة)|(?:هل\s*)?(?:يوجد|في|عندكم)\s*(?:كورس|كورسات|دورة|دورات)|(?:عايز|محتاج|اريد|أريد|ابحث\s+عن|دور\s+على)\s*(?:كورس|كورسات|دورة|دورات))/i.test(
+      text,
+    )
+  ) {
+    return "course_catalog";
+  }
+
+  if (
+    /\b(?:my|me|mine)\b.{0,40}\b(?:grade|grades|gpa|score|scores|progress|attendance|assignment|exam|result|certificate|enrollments?|courses?)\b|\b(?:grade|grades|gpa|score|scores|progress|attendance|assignment|exam|result|certificate|enrollments?)\b.{0,40}\b(?:my|me|mine)\b|(?:درجاتي|درجاتى|نتيجتي|نتيجتى|تقدمي|حضوري|واجباتي|امتحاناتي|شهاداتي|كورساتي|دوراتي|تسجيلي)/i.test(
+      text,
+    )
+  ) {
+    return "personal_record";
+  }
+
+  if (
+    /\b(?:how do i use|how to use|navigate|where is)\b.{0,35}\b(?:learnix|platform|dashboard)\b|(?:ازاي|إزاي|كيف)\s*(?:استخدم|أستخدم|استعمل)\s*(?:ليرنكس|المنصة)/i.test(
+      text,
+    )
+  ) {
+    return "platform_help";
+  }
+
+  return "course_material";
+}
+
+export function extractTeacherRecommendationSubject(prompt: string): string {
+  const text = prompt.trim();
+  const subjectMatch = text.match(
+    /(?:\b(?:for|in|about|on)\s+(?:the\s+)?(?:subject|specialty|specialization|field|course)?\s*|(?:في|عن)\s*(?:مادة|تخصص|مجال)?\s*)([\p{L}\p{N}][\p{L}\p{N}\s-]{1,60})/iu,
+  );
+  const nonSubjectWords = new Set([
+    "who",
+    "is",
+    "are",
+    "the",
+    "best",
+    "top",
+    "please",
+    "recommend",
+    "recommended",
+    "recommendation",
+    "recommendations",
+    "teacher",
+    "teachers",
+    "instructor",
+    "instructors",
+    "professor",
+    "professors",
+    "for",
+    "in",
+    "about",
+    "on",
+    "subject",
+    "specialty",
+    "specialization",
+    "field",
+    "course",
+    "مين",
+    "من",
+    "هم",
+    "هو",
+    "هي",
+    "ما",
+    "ايه",
+    "إيه",
+    "افضل",
+    "أفضل",
+    "احسن",
+    "أحسن",
+    "رشح",
+    "رشحلي",
+    "ترشيح",
+    "مدرس",
+    "مدرسين",
+    "المدرس",
+    "المدرسين",
+    "معلم",
+    "معلمين",
+    "المعلم",
+    "المعلمين",
+    "دكتور",
+    "دكتورة",
+    "دكتورين",
+    "دكاترة",
+    "الدكتور",
+    "الدكتورة",
+    "الدكاترة",
+    "في",
+    "عن",
+    "مادة",
+    "تخصص",
+    "مجال",
+    "اي",
+    "أي",
+    "اى",
+    "ال",
+    "الـ",
+  ]);
+  const subject = (subjectMatch?.[1] ?? text)
+    .replace(/[؟?!.,،؛:]+/gu, " ")
+    .split(/\s+/u)
+    .filter((word) => word && !nonSubjectWords.has(word.toLocaleLowerCase()))
+    .join(" ")
+    .trim();
+
+  if (/^(?:any|whatever|anything|which|what|some|a|an)$/iu.test(subject)) {
+    return "";
+  }
+  return subject;
+}
+
+export function isTeacherRecommendationSubjectFollowUp(
+  prompt: string,
+  previousAssistantMessage: string,
+  hasPendingClarification = false,
+): boolean {
+  const text = prompt.trim();
+  const assistantAskedForSubject =
+    hasPendingClarification ||
+    /حدد المادة أو التخصص المطلوب لترشيح مدرسين مناسبين|ما التخصص الذي تبحث عنه|please specify a subject or specialty to find matching instructors|which subject or specialty are you looking for/i.test(
+      previousAssistantMessage,
+    );
+
+  return (
+    assistantAskedForSubject &&
+    text.length > 0 &&
+    text.length <= 120 &&
+    !/[؟?!]/u.test(text) &&
+    !/\b(?:what|why|how|solve|explain|answer|who|can you)\b|(?:ما هو|اشرح|حل|جاوب|ليه|لماذا)/iu.test(
+      text,
+    ) &&
+    !/^(?:لا|لأ|مش|لا شيء|no|no thanks|none)$/iu.test(text)
+  );
+}
+
+export function extractCourseCatalogSearchQuery(prompt: string): string {
+  const text = prompt.trim();
+  const topicMatch = text.match(
+    /(?:\b(?:for|in|about|on|to learn|interested in)\s+|(?:^|\s)(?:في|عن|لتعلم|بتعلم|مجال|لل?)\s*)([\p{L}\p{N}][\p{L}\p{N}\s-]{1,80})/iu,
+  );
+  return (topicMatch?.[1] ?? text)
+    .replace(
+      /\b(?:what|which|are|is|the|best|top|please|recommend(?:ed|ations?)?|suggest|find|search|list|available|a|an|course|courses|class|classes|learn|learning|about|on|for|in)\b/giu,
+      "",
+    )
+    .replace(
+      /(?:ايه|إيه|ما|احسن|أحسن|أفضل|افضل|انسب|أنسب|هي|الكورسات|الدورات|الكورس|الدورة|كورسات|دورات|كورس|دورة|رشح(?:لي)?|عايز|محتاج|اريد|أريد|ابحث|دور|عن|في)/gu,
+      "",
+    )
+    .replace(/(^|\s)(?:اي|أي)(?=\s|$)/gu, "$1")
+    .replace(/[؟?!.,،؛:]+/gu, " ")
+    .replace(/\s+/gu, " ")
+    .trim();
+}
+
+export function isCourseCatalogSubjectFollowUp(
+  prompt: string,
+  previousAssistantMessage: string,
+  hasPendingClarification = false,
+): boolean {
+  const text = prompt.trim();
+  const assistantAskedForLearningArea =
+    hasPendingClarification ||
+    /ما المجال الذي ترغب في تعلمه|what would you like to learn|what subject or field are you interested in/i.test(
+      previousAssistantMessage,
+    );
+
+  return (
+    assistantAskedForLearningArea &&
+    text.length > 0 &&
+    text.length <= 120 &&
+    !/[؟?!]/u.test(text) &&
+    !/\b(?:what|why|how|solve|explain|answer|who|can you)\b|(?:ما هو|اشرح|حل|جاوب|ليه|لماذا)/iu.test(
+      text,
+    ) &&
+    !/^(?:لا|لأ|مش|لا شيء|no|no thanks|none)$/iu.test(text)
+  );
+}
+
+export function buildCourseCatalogClarification(lang: "ar" | "en"): string {
+  return lang === "ar"
+    ? "يسعدني أساعدك في اختيار دورة مناسبة على Learnix. ما المجال الذي ترغب في تعلمه؟ مثلًا: الذكاء الاصطناعي أو البرمجة أو الشبكات."
+    : "I'd be happy to help you choose a course on Learnix. What would you like to learn—for example, AI, programming, or networking?";
+}
+
+export function buildTeacherRecommendationClarification(lang: "ar" | "en"): string {
+  return lang === "ar"
+    ? "ما المادة أو التخصص الذي تبحث عنه؟ اذكر مجالًا مثل الذكاء الاصطناعي أو البرمجة لأرشح لك مدرسين مناسبين من Learnix."
+    : "Which subject or specialty are you looking for? Name an area such as AI or programming, and I'll find matching Learnix instructors.";
+}
+
+export function buildStudentScopeRefusal(lang: "ar" | "en"): string {
+  return lang === "ar"
+    ? "أقدر أساعدك بالمحتوى الموجود في دروس ومواد كورسات Learnix المسجل فيها، أو بمعلومات الكورسات والمدرسين المنشورة على المنصة. لم أجد مصدرًا مناسبًا لسؤالك داخل هذه البيانات، لذلك لن أخمّن أو أجيب من معلومات خارج Learnix. جرّب تحديد اسم الكورس أو الدرس."
+    : "I can help with lessons and materials from your enrolled Learnix courses, or verified course and instructor information published on Learnix. I couldn't find a relevant source for this request in that data, so I won't guess or answer from outside information. Try specifying a course or lesson.";
+}
+
+export function buildStudentSolutionRefusal(lang: "ar" | "en"): string {
+  return lang === "ar"
+    ? "لا أقدّم حلولًا جاهزة لأسئلة الامتحانات أو الواجبات. أقدر أشرح لك المفهوم من مواد كورساتك أو أساعدك تراجع الدرس خطوة بخطوة بدون حل السؤال نيابةً عنك."
+    : "I can't provide ready-made answers to exam or assignment questions. I can explain the concept from your course materials or help you review the lesson step by step without solving the question for you.";
+}
+
 /**
  * High-precision pre-check that ONLY flags unmistakably non-educational, non-Learnix prompts
  * when zero educational, technical, academic, or platform signals appear in the message.
@@ -90,19 +321,19 @@ export function detectClearlyUnrelatedOffTopicPrompt(prompt: string): {
 export function buildLearnixScopeAndRedirectionPolicy(): string {
   return [
     "=== LEARNIX AI SCOPE & OFF-TOPIC REDIRECTION POLICY ===",
-    "You are the Learnix educational assistant. You MUST helpfully answer questions related to:",
-    "- The user's selected course, lessons, chapters, and study topics.",
-    "- Uploaded educational materials (PDFs, documents, slides, notes).",
-    "- Legitimate course-related and academic/technical questions (for example: programming, SQL, databases, mathematics, computer science, engineering, data analysis, cybersecurity, or exam/quiz preparation), EVEN IF the exact example or subtopic is not explicitly written in the current lesson.",
-    "- Student learning progress, assignments, quizzes, and grades (using only verified authorized data).",
-    "- How to use Learnix, Learnix platform features, navigation, and student or teacher workflows.",
+    "You are a Learnix-only assistant. Answer factual questions only from retrieved Learnix course materials or authorized Learnix database records supplied in this request.",
+    "Do not answer from general model knowledge, the public internet, or assumptions, even for simple arithmetic or general trivia.",
+    "For course-content questions, use only relevant passages retrieved from courses the student is enrolled in or the teacher is authorized to teach. If no relevant passage is supplied, say that Learnix has no matching source and ask for a course/lesson; do not fill gaps from memory.",
+    "For student grades or private records, use only records belonging to the authenticated student. For teacher requests about a student, answer only when that student is in the authenticated teacher's authorized course/assignment scope.",
+    "For recommendations, use only published Learnix courses, public instructor profiles, and approved published rating records supplied by tools. State rating counts and do not claim a best option without supporting data.",
+    "Never provide ready-made answers to active exam questions, answer keys, or requests to solve a specific exam/assignment question. Offer to explain the relevant retrieved lesson instead.",
+    "If the supplied Learnix data does not support a request, politely refuse and do not invent facts.",
     "AMBIGUOUS QUESTIONS RULE:",
     "- If a user's question is brief or ambiguous, ask a short, friendly clarifying question instead of rejecting it. NEVER use the off-topic redirection for legitimate educational or technical questions.",
     "OFF-TOPIC QUESTIONS RULE:",
-    "- ONLY if the user asks about a topic completely unrelated to education, academic learning, courses, or the Learnix platform (such as cooking recipes, sports match scores, horoscopes, celebrity gossip, movies, weather forecasts, or shopping), DO NOT answer the unrelated question.",
-    "- Instead, respond politely, shortly, warmly, professionally, and non-judgmentally in the user's language:",
-    `  * If the user writes in Arabic, respond naturally (for example): "${LEARNIX_OFF_TOPIC_REDIRECT_AR}"`,
-    `  * If the user writes in English, respond naturally (for example): "${LEARNIX_OFF_TOPIC_REDIRECT_EN}"`,
+    "- If the user asks about anything outside the authorized Learnix data, DO NOT answer it from general knowledge.",
+    "- Instead, respond politely, shortly, warmly, professionally, and non-judgmentally in the same language as the user's latest message, regardless of which language it is. Do not limit responses to Arabic or English.",
+    "- If the latest message is too short to identify a language, use the language of the recent conversation. Preserve names, course codes, and technical terms when appropriate.",
     "- Never scold the user or make them feel they did something wrong.",
   ].join("\n");
 }

@@ -71,6 +71,21 @@ export const STUDENT_AI_TOOLS: AiFunctionDeclaration[] = [
     },
   },
   {
+    name: "get_teacher_recommendations",
+    description:
+      "Recommend Learnix teachers for a subject using published course specialties and approved published teacher ratings. Never invent rankings.",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        query: {
+          type: "STRING",
+          description: "Subject, topic, or course category to find matching teachers for.",
+        },
+      },
+      required: ["query"],
+    },
+  },
+  {
     name: "get_published_course_details",
     description:
       "Get public catalog details for a published course (title, code, category, hours, passing score, instructor, enrollment status).",
@@ -441,6 +456,13 @@ function isExplicitCourseCodeOrUuid(identifier: string): boolean {
   );
 }
 
+function containsCourseSearchTerm(value: string, term: string): boolean {
+  if (term === "ai") {
+    return /(?:^|[^a-z0-9])ai(?:$|[^a-z0-9])/i.test(value);
+  }
+  return value.includes(term);
+}
+
 /**
  * Helper to score and match courses by UUID, code, title, category, description, or semantic expansion terms.
  */
@@ -497,17 +519,17 @@ function matchCoursesByIdentifier<
         .toLowerCase();
 
       let score = 0;
-      if (codeTitleCat.includes(lowerId)) score += 25;
-      else if (fullHay.includes(lowerId)) score += 15;
+      if (containsCourseSearchTerm(codeTitleCat, lowerId)) score += 25;
+      else if (containsCourseSearchTerm(fullHay, lowerId)) score += 15;
 
       for (const term of directTerms) {
-        if (codeTitleCat.includes(term)) score += 10;
-        else if (fullHay.includes(term)) score += 6;
+        if (containsCourseSearchTerm(codeTitleCat, term)) score += 10;
+        else if (containsCourseSearchTerm(fullHay, term)) score += 6;
       }
       for (const term of semanticTerms) {
         if (!directTerms.includes(term)) {
-          if (codeTitleCat.includes(term)) score += 7;
-          else if (fullHay.includes(term)) score += 4;
+          if (containsCourseSearchTerm(codeTitleCat, term)) score += 7;
+          else if (containsCourseSearchTerm(fullHay, term)) score += 4;
         }
       }
       if (
@@ -685,9 +707,7 @@ export async function executeStudentAiTool(params: {
           ? matchCoursesByIdentifier(filtered, query)
           : filtered.map((c) => ({ ...c, matchScore: 1 }));
 
-        const finalCourses = (
-          matched.length > 0 ? matched : filtered.map((c) => ({ ...c, matchScore: 0 }))
-        ).map((c) => ({
+        const finalCourses = matched.slice(0, 8).map((c) => ({
           id: c.id,
           code: c.code,
           title: c.title,
@@ -741,6 +761,223 @@ export async function executeStudentAiTool(params: {
           citations,
           summaryTextEn: `### Available Published Courses on Learnix (${finalCourses.length})\n\n${listEn}`,
           summaryTextAr: `### الدورات المنشورة المتاحة في منصة Learnix (${finalCourses.length})\n\n${listAr}`,
+        };
+      }
+
+      case "get_teacher_recommendations": {
+        const parsed = optionalQuerySchema.safeParse(rawArgs);
+        const subject = parsed.success ? (parsed.data.query ?? "").trim() : "";
+        if (!subject) {
+          return {
+            toolName,
+            ok: false,
+            data: { error: "SUBJECT_REQUIRED" },
+            citations: [],
+            summaryTextEn:
+              "I'd be happy to recommend Learnix instructors. Which subject or specialty are you looking for—for example, AI, programming, or networking?",
+            summaryTextAr:
+              "يسعدني ترشيح مدرسين مناسبين من Learnix. ما التخصص الذي تبحث عنه؟ مثلًا: الذكاء الاصطناعي أو البرمجة أو الشبكات.",
+          };
+        }
+
+        const [coursesRes, teachersRes] = await Promise.all([
+          supabase
+            .from("courses")
+            .select(
+              "id, code, title, subtitle, description, completion_requirements, category, teacher_id",
+            )
+            .eq("status", "published")
+            .limit(200),
+          supabase
+            .from("profiles")
+            .select("id, full_name, specialization")
+            .eq("role", "teacher")
+            .eq("status", "active")
+            .limit(500),
+        ]);
+        if (coursesRes.error || teachersRes.error) {
+          throw new Error("Failed to query published teacher recommendations.");
+        }
+
+        const courses = coursesRes.data ?? [];
+        const teachers = teachersRes.data ?? [];
+        const teacherById = new Map(teachers.map((teacher) => [teacher.id, teacher]));
+        const matchingCourses = matchCoursesByIdentifier(courses, subject);
+        const subjectLower = subject.toLocaleLowerCase();
+        const { directTerms, semanticTerms } = expandSemanticQueryTerms(subject);
+        const subjectMatchTerms = Array.from(
+          new Set(
+            [subjectLower, ...directTerms, ...semanticTerms].map((term) =>
+              term.toLocaleLowerCase(),
+            ),
+          ),
+        );
+        const matchingTeachers = teachers.filter((teacher) =>
+          subjectMatchTerms.some((term) =>
+            containsCourseSearchTerm((teacher.specialization ?? "").toLocaleLowerCase(), term),
+          ),
+        );
+        const candidateTeacherIds = Array.from(
+          new Set([
+            ...matchingCourses.map((course) => course.teacher_id),
+            ...matchingTeachers.map((teacher) => teacher.id),
+          ]),
+        ).filter((id) => teacherById.has(id));
+        const instructorMatches = candidateTeacherIds.map((teacherId) => {
+          const teacher = teacherById.get(teacherId)!;
+          return {
+            name: teacher.full_name?.trim() || "Learnix Instructor",
+            specialization: teacher.specialization,
+            courses: matchingCourses
+              .filter((course) => course.teacher_id === teacherId)
+              .map((course) => `${course.code} — ${course.title}`),
+          };
+        });
+
+        if (candidateTeacherIds.length === 0) {
+          if (matchingCourses.length > 0) {
+            const relatedCourses = matchingCourses.slice(0, 5);
+            const coursesTextEn = relatedCourses
+              .map((course) => `- **${course.code} — ${course.title}** (${course.category})`)
+              .join("\n");
+            const coursesTextAr = relatedCourses
+              .map((course) => `- **${course.code} — ${course.title}** (${course.category})`)
+              .join("\n");
+
+            return {
+              toolName,
+              ok: true,
+              data: {
+                found: true,
+                subject,
+                instructorsFound: false,
+                matchingCourses: relatedCourses.map(({ id, code, title, category }) => ({
+                  id,
+                  code,
+                  title,
+                  category,
+                })),
+              },
+              citations: relatedCourses.map((course) => ({
+                sourceTitle: `Published Learnix course: ${course.code} — ${course.title}`,
+                sourceType: "catalog",
+                excerpt: `Category: ${course.category}.`,
+              })),
+              summaryTextEn: `I found these published Learnix courses related to ${subject}:\n${coursesTextEn}\n\nHowever, I couldn't verify an active instructor profile linked to these matches, so I can't responsibly recommend a teacher yet.`,
+              summaryTextAr: `وجدت هذه الدورات المنشورة في Learnix والمرتبطة بتخصص ${subject}:\n${coursesTextAr}\n\nلكن لم أتمكن من التحقق من ملف مدرس نشط مرتبط بهذه النتائج، لذلك لا أستطيع ترشيح مدرس دون بيانات موثوقة.`,
+            };
+          }
+
+          return {
+            toolName,
+            ok: true,
+            data: { found: false, subject },
+            citations: [],
+            summaryTextEn: `I couldn't find a published Learnix instructor or course matching "${subject}". Try another subject name or a related specialty.`,
+            summaryTextAr: `لم أجد في كتالوج Learnix المنشور حاليًا مدرسين أو دورات تطابق تخصص «${subject}». جرّب اسمًا آخر أو تخصصًا قريبًا.`,
+          };
+        }
+
+        let reviewsQuery = supabase
+          .from("teacher_reviews")
+          .select("teacher_id, course_id, rating")
+          .in("teacher_id", candidateTeacherIds)
+          .eq("is_published", true)
+          .eq("moderation_status", "approved");
+        const matchedCourseIds = matchingCourses.map((course) => course.id);
+        if (matchedCourseIds.length > 0) {
+          reviewsQuery = reviewsQuery.in("course_id", matchedCourseIds);
+        }
+        const { data: reviews, error: reviewsError } = await reviewsQuery;
+        if (reviewsError) throw new Error("Failed to query approved instructor ratings.");
+
+        const reviewStats = new Map<string, { total: number; count: number }>();
+        for (const review of reviews ?? []) {
+          const stats = reviewStats.get(review.teacher_id) ?? { total: 0, count: 0 };
+          stats.total += review.rating;
+          stats.count += 1;
+          reviewStats.set(review.teacher_id, stats);
+        }
+
+        const recommendations = candidateTeacherIds
+          .map((teacherId) => {
+            const teacher = teacherById.get(teacherId)!;
+            const stats = reviewStats.get(teacherId);
+            if (!stats || stats.count === 0) return null;
+            const taughtCourses = matchingCourses.filter(
+              (course) => course.teacher_id === teacherId,
+            );
+            return {
+              name: teacher.full_name?.trim() || "Learnix Instructor",
+              specialization: teacher.specialization,
+              averageRating: Number((stats.total / stats.count).toFixed(2)),
+              approvedReviewCount: stats.count,
+              courses: taughtCourses.map((course) => `${course.code} — ${course.title}`),
+            };
+          })
+          .filter((recommendation): recommendation is NonNullable<typeof recommendation> =>
+            Boolean(recommendation),
+          )
+          .sort(
+            (a, b) =>
+              b.averageRating - a.averageRating || b.approvedReviewCount - a.approvedReviewCount,
+          )
+          .slice(0, 5);
+
+        if (recommendations.length === 0) {
+          const instructorsTextEn = instructorMatches
+            .map(
+              (teacher) =>
+                `- **${teacher.name}** (${teacher.specialization || subject}) — Courses: ${teacher.courses.join(", ") || "published specialty match"}.`,
+            )
+            .join("\n");
+          const instructorsTextAr = instructorMatches
+            .map(
+              (teacher) =>
+                `- **${teacher.name}** (${teacher.specialization || subject}) — الدورات: ${teacher.courses.join("، ") || "مطابقة التخصص المنشورة"}.`,
+            )
+            .join("\n");
+          const instructorMatchCitations: AiCitation[] = instructorMatches.map((teacher) => ({
+            sourceTitle: `Published Learnix instructor: ${teacher.name}`,
+            sourceType: "catalog",
+            excerpt: `Specialization: ${teacher.specialization || subject}. Published matching courses: ${teacher.courses.join(", ") || "None"}.`,
+          }));
+
+          return {
+            toolName,
+            ok: true,
+            data: { found: true, subject, ratingsAvailable: false, instructors: instructorMatches },
+            citations: instructorMatchCitations,
+            summaryTextEn: `### Learnix instructors related to ${subject}\n${instructorsTextEn}\n\nThere are no approved published ratings for these matches yet, so I can't responsibly rank them or claim that one is the best.`,
+            summaryTextAr: `### مدرسون مرتبطون بتخصص ${subject} على Learnix\n${instructorsTextAr}\n\nلا تتوفر لهم حاليًا تقييمات منشورة ومعتمدة، لذلك لا أستطيع ترتيبهم أو وصف أحدهم بأنه الأفضل.`,
+          };
+        }
+
+        const citations: AiCitation[] = recommendations.map((teacher) => ({
+          sourceTitle: `Learnix instructor ratings: ${teacher.name}`,
+          sourceType: "approved_teacher_ratings",
+          excerpt: `${teacher.averageRating}/5 from ${teacher.approvedReviewCount} approved published review(s). Matching published courses: ${teacher.courses.join(", ") || "Specialty match"}.`,
+        }));
+        const summaryTextEn = recommendations
+          .map(
+            (teacher, index) =>
+              `${index + 1}. **${teacher.name}** (${teacher.specialization || subject}) — ${teacher.averageRating}/5 from ${teacher.approvedReviewCount} approved published rating(s). Courses: ${teacher.courses.join(", ") || "specialty match"}.`,
+          )
+          .join("\n");
+        const summaryTextAr = recommendations
+          .map(
+            (teacher, index) =>
+              `${index + 1}. **${teacher.name}** (${teacher.specialization || subject}) — التقييم ${teacher.averageRating}/5 بناءً على ${teacher.approvedReviewCount} تقييمات منشورة ومعتمدة. الدورات: ${teacher.courses.join("، ") || "مطابقة التخصص"}.`,
+          )
+          .join("\n");
+
+        return {
+          toolName,
+          ok: true,
+          data: { subject, recommendations },
+          citations,
+          summaryTextEn: `### Learnix instructor recommendations for ${subject}\nRanked using approved published ratings:\n${summaryTextEn}`,
+          summaryTextAr: `### ترشيحات مدرسي Learnix في تخصص ${subject}\nمرتبة حسب التقييمات المنشورة والمعتمدة:\n${summaryTextAr}`,
         };
       }
 
@@ -2285,8 +2522,8 @@ export async function executeStudentAiTool(params: {
             platformGuide: help.contextBlock,
           },
           citations: [help.citation],
-          summaryTextEn: `### Official Learnix Platform Guide & Student Navigation\n- **Overview (\`/student\`):** Dashboard summary of enrolled courses, active assignments, upcoming exams, and latest grades.\n- **Explore Courses (\`/student/courses\`):** Browse all published courses by category, flip course cards for details, and click **Enroll Now**.\n- **My Learning (\`/student/my-learning\`):** Interactive Learning Orbit to study enrolled courses and open lessons.\n- **Exams (\`/student/exams\`):** View assigned course examinations, open the Exam Details modal, launch the Secure Exam Runner, and review attempt history.\n- **AI Study Assistant (\`/student/ai-assistant\`):** Ask questions in Arabic or English, attach \`PDF\`, \`DOCX\`, \`PPTX\`, \`XLSX\`, \`TXT\`, images, or audio files, or use live voice recording with active **Send** and **Cancel** buttons.\n- **Performance (\`/student/performance\`):** Inspect your Overall Exam Average, study hours, score charts, strengths, and official grades.\n- **Profile (\`/student/profile\`):** View certificates, milestones, and account preferences.`,
-          summaryTextAr: `### دليل استخدام منصة Learnix للطالب\n- **نظرة عامة (\`/student\`):** ملخص الدورات المسجلة، والواجبات النشطة، والاختبارات القادمة، وأحدث الدرجات.\n- **استكشاف الدورات (\`/student/courses\`):** تصفح جميع الدورات المنشورة حسب التصنيف واضغط على **Enroll Now / التسجيل الآن** للتسجيل الفوري.\n- **تعلمي (\`/student/my-learning\`):** مدار التعلم التفاعلي لمتابعة دوراتك المسجلة وفتح الدروس.\n- **الاختبارات (\`/student/exams\`):** عرض اختبارات دوراتك المسجلة وتفاصيلها وبدء الاختبار ومراجعة سجل المحاولات.\n- **المساعد الذكي (\`/student/ai-assistant\`):** اطرح أسئلتك بالعربية أو الإنجليزية، وارفع ملفات (\`PDF\`, \`DOCX\`, \`PPTX\`, \`XLSX\`, \`TXT\`) أو صوراً أو ملفات صوتية، أو استخدم التسجيل الصوتي المباشر مع أزرار **إرسال (Send)** و**إلغاء (Cancel)** أثناء التسجيل.\n- **الأداء (\`/student/performance\`):** متابعة متوسط الاختبارات وساعات الدراسة والرسوم البيانية ونقاط القوة والدرجات الرسمية.\n- **الملف الشخصي (\`/student/profile\`):** عرض الشهادات والإنجازات وإعدادات الحساب.`,
+          summaryTextEn: `### Official Learnix Platform Guide & Student Navigation\n- **Overview (\`/student\`):** Dashboard summary of enrolled courses, active assignments, upcoming exams, and latest grades.\n- **Explore Courses (\`/student/courses\`):** Browse all published courses by category, flip course cards for details, and click **Enroll Now**.\n- **My Learning (\`/student/my-learning\`):** Interactive Learning Orbit to study enrolled courses and open lessons.\n- **Exams (\`/student/exams\`):** View assigned course examinations, open the Exam Details modal, launch the Secure Exam Runner, and review attempt history.\n- **AI Study Assistant (\`/student/ai-assistant\`):** Ask questions in any language, attach \`PDF\`, \`DOCX\`, \`PPTX\`, \`XLSX\`, \`TXT\`, images, or audio files, or use live voice recording with active **Send** and **Cancel** buttons.\n- **Performance (\`/student/performance\`):** Inspect your Overall Exam Average, study hours, score charts, strengths, and official grades.\n- **Profile (\`/student/profile\`):** View certificates, milestones, and account preferences.`,
+          summaryTextAr: `### دليل استخدام منصة Learnix للطالب\n- **نظرة عامة (\`/student\`):** ملخص الدورات المسجلة، والواجبات النشطة، والاختبارات القادمة، وأحدث الدرجات.\n- **استكشاف الدورات (\`/student/courses\`):** تصفح جميع الدورات المنشورة حسب التصنيف واضغط على **Enroll Now / التسجيل الآن** للتسجيل الفوري.\n- **تعلمي (\`/student/my-learning\`):** مدار التعلم التفاعلي لمتابعة دوراتك المسجلة وفتح الدروس.\n- **الاختبارات (\`/student/exams\`):** عرض اختبارات دوراتك المسجلة وتفاصيلها وبدء الاختبار ومراجعة سجل المحاولات.\n- **المساعد الذكي (\`/student/ai-assistant\`):** اطرح أسئلتك بأي لغة، وارفع ملفات (\`PDF\`, \`DOCX\`, \`PPTX\`, \`XLSX\`, \`TXT\`) أو صوراً أو ملفات صوتية، أو استخدم التسجيل الصوتي المباشر مع أزرار **إرسال (Send)** و**إلغاء (Cancel)** أثناء التسجيل.\n- **الأداء (\`/student/performance\`):** متابعة متوسط الاختبارات وساعات الدراسة والرسوم البيانية ونقاط القوة والدرجات الرسمية.\n- **الملف الشخصي (\`/student/profile\`):** عرض الشهادات والإنجازات وإعدادات الحساب.`,
         };
       }
 

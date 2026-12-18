@@ -12,12 +12,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
+import { getExamProctoringNotificationTarget } from "@/lib/proctoring/notification-navigation";
 import {
   sharedDeleteNotificationAction,
   sharedMarkNotificationReadAction,
   sharedUpdateNotificationPreferencesAction,
 } from "@/services/shared/actions";
 import {
+  formatNotificationDate,
   getNotificationStrings,
   translateNotificationType,
 } from "@/i18n/notification-translations";
@@ -98,7 +100,7 @@ export function NotificationsCenterClient({
         toast.error(res.error);
         return;
       }
-      toast.success("All notifications marked as read.");
+      toast.success(notifT.markAllReadSuccess);
       router.refresh();
     });
   }
@@ -110,16 +112,14 @@ export function NotificationsCenterClient({
         toast.error(res.error);
         return;
       }
-      toast.success("Notification deleted.");
+      toast.success(notifT.deleteOneSuccess);
       router.refresh();
     });
   }
 
   function handleDeleteAll() {
     if (
-      !window.confirm(
-        "Delete all notifications permanently? Notifications remain until explicitly deleted.",
-      )
+      !window.confirm(notifT.deleteAllConfirm)
     ) {
       return;
     }
@@ -129,7 +129,7 @@ export function NotificationsCenterClient({
         toast.error(res.error);
         return;
       }
-      toast.success("All notifications deleted.");
+      toast.success(notifT.deleteAllSuccess);
       router.refresh();
     });
   }
@@ -143,7 +143,7 @@ export function NotificationsCenterClient({
         toast.error(res.error);
         return;
       }
-      toast.success("Notification preferences saved.");
+      toast.success(notifT.preferencesSavedSuccess);
       router.refresh();
     });
   }
@@ -155,28 +155,28 @@ export function NotificationsCenterClient({
   }> = [
     {
       key: "course_alerts",
-      label: "Course & Assignment Alerts",
-      desc: "New lessons, resources, published assignments, and course updates.",
+      label: notifT.preferenceCourseAlerts,
+      desc: notifT.preferenceCourseAlertsDescription,
     },
     {
       key: "exam_reminders",
-      label: "Quiz & Deadline Reminders",
-      desc: "Published quizzes, upcoming assessment windows, and integrity alerts.",
+      label: notifT.preferenceExamReminders,
+      desc: notifT.preferenceExamRemindersDescription,
     },
     {
       key: "grade_notifications",
-      label: "Grades & Instructor Feedback",
-      desc: "Published quiz scores, assignment grades, and teacher feedback.",
+      label: notifT.preferenceGradeNotifications,
+      desc: notifT.preferenceGradeNotificationsDescription,
     },
     {
       key: "email_updates",
-      label: "Academic Digest Updates",
-      desc: "Summary updates for course milestones and messages.",
+      label: notifT.preferenceEmailUpdates,
+      desc: notifT.preferenceEmailUpdatesDescription,
     },
     {
       key: "security_alerts",
-      label: "Account & Security Alerts",
-      desc: "Important account status and authentication notifications.",
+      label: notifT.preferenceSecurityAlerts,
+      desc: notifT.preferenceSecurityAlertsDescription,
     },
   ];
 
@@ -251,76 +251,82 @@ export function NotificationsCenterClient({
                 description={notifT.emptyDescription}
               />
             ) : (
-              visibleItems.map((item) => (
-                <div
-                  key={item.recipientId}
-                  className={cn(
-                    "flex flex-col justify-between gap-3 rounded-xl border p-4 transition-colors sm:flex-row sm:items-start",
-                    item.isRead ? DARK_GLASS_ITEM : DARK_GLASS_UNREAD_ITEM,
-                  )}
-                >
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant={item.isRead ? "outline" : "gold"}>
-                        {item.isAnnouncement
-                          ? notifT.announcementLabel
-                          : translateNotificationType(locale, item.category)}
-                      </Badge>
-                      <span className="font-mono text-[11px] text-muted-foreground">
-                        {item.createdAt.slice(0, 16).replace("T", " ")}
-                      </span>
-                    </div>
-                    <p className="text-sm font-semibold text-foreground">{item.title}</p>
-                    <p className="text-xs leading-relaxed text-muted-foreground">{item.body}</p>
-                  </div>
+              visibleItems.map((item) => {
+                const actionTarget =
+                  getExamProctoringNotificationTarget(item.actionUrl, item.metadata) ??
+                  item.actionUrl;
 
-                  <div className="flex shrink-0 items-center gap-2">
-                    {item.actionUrl && (
-                      <Button
-                        asChild
-                        variant="outline"
-                        size="sm"
-                        className="border-border bg-card hover:bg-card"
-                      >
-                        <Link href={item.actionUrl}>
-                          <span>{notifT.openButton}</span>
-                          <ExternalLink className="ml-1 size-3.5" />
-                        </Link>
-                      </Button>
+                return (
+                  <div
+                    key={item.recipientId}
+                    className={cn(
+                      "flex flex-col justify-between gap-3 rounded-xl border p-4 transition-colors sm:flex-row sm:items-start",
+                      item.isRead ? DARK_GLASS_ITEM : DARK_GLASS_UNREAD_ITEM,
                     )}
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={isPending}
-                      onClick={() => handleToggleRead(item)}
-                      title={item.isRead ? notifT.markAsUnread : notifT.markAsRead}
-                    >
-                      {item.isRead ? (
-                        <>
-                          <Mail className="mr-1 size-3.5" />
-                          <span className="text-xs">{notifT.markAsUnread}</span>
-                        </>
-                      ) : (
-                        <>
-                          <MailOpen className="mr-1 size-3.5 text-[#C99A22]" />
-                          <span className="text-xs">{notifT.markAsRead}</span>
-                        </>
+                  >
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant={item.isRead ? "outline" : "gold"}>
+                          {item.isAnnouncement
+                            ? notifT.announcementLabel
+                            : translateNotificationType(locale, item.category)}
+                        </Badge>
+                        <span className="font-mono text-[11px] text-muted-foreground">
+                          {formatNotificationDate(locale, item.createdAt)}
+                        </span>
+                      </div>
+                      <p className="text-sm font-semibold text-foreground">{item.title}</p>
+                      <p className="text-xs leading-relaxed text-muted-foreground">{item.body}</p>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-2">
+                      {actionTarget && (
+                        <Button
+                          asChild
+                          variant="outline"
+                          size="sm"
+                          className="border-border bg-card hover:bg-card"
+                        >
+                          <Link href={actionTarget}>
+                            <span>{notifT.openButton}</span>
+                            <ExternalLink className="ml-1 size-3.5" />
+                          </Link>
+                        </Button>
                       )}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={isPending}
-                      onClick={() => handleDeleteOne(item.recipientId)}
-                      title={notifT.deleteNotification}
-                      className="text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
-                    >
-                      <Trash2 className="size-3.5" />
-                      <span className="sr-only">Delete</span>
-                    </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={isPending}
+                        onClick={() => handleToggleRead(item)}
+                        title={item.isRead ? notifT.markAsUnread : notifT.markAsRead}
+                      >
+                        {item.isRead ? (
+                          <>
+                            <Mail className="mr-1 size-3.5" />
+                            <span className="text-xs">{notifT.markAsUnread}</span>
+                          </>
+                        ) : (
+                          <>
+                            <MailOpen className="mr-1 size-3.5 text-[#C99A22]" />
+                            <span className="text-xs">{notifT.markAsRead}</span>
+                          </>
+                        )}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={isPending}
+                        onClick={() => handleDeleteOne(item.recipientId)}
+                        title={notifT.deleteNotification}
+                        className="text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
+                      >
+                        <Trash2 className="size-3.5" />
+                        <span className="sr-only">{notifT.deleteNotification}</span>
+                      </Button>
+                    </div>
                   </div>
-                </div>
-              ))
+                );
+              })
             )}
           </CardContent>
         </Card>

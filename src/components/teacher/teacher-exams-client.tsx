@@ -9,8 +9,6 @@ import {
   BookOpen,
   CheckCircle2,
   ClipboardCheck,
-  CopyPlus,
-  Database,
   Edit3,
   Eye,
   FileText,
@@ -68,6 +66,7 @@ import {
 } from "@/components/ui/table";
 import { UploadProgress } from "@/components/ui/upload-progress";
 import { getTeacherDictionary } from "@/i18n/teacher-dictionaries";
+import { getWorkspaceDictionary } from "@/i18n/workspace-dictionaries";
 import {
   dateTimeLocalToIso,
   getNowDateTimeLocalString,
@@ -78,6 +77,7 @@ import {
   sanitizeQuizOptionText,
   sanitizeQuizQuestionPrompt,
 } from "@/lib/quiz-format";
+import { formatEventTypeTitle } from "@/lib/proctoring/config";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import type { TableRow as DbTableRow } from "@/services/db/utils";
@@ -85,7 +85,6 @@ import {
   teacherCancelExamAttemptAction,
   teacherDeleteExamAction,
   teacherDeleteQuestionAction,
-  teacherImportBankQuestionToExamAction,
   teacherReviewPausedExamAttemptAction,
   teacherSaveExamAction,
   teacherSaveGeneratedQuizAction,
@@ -257,6 +256,9 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
   const searchParams = useSearchParams();
   const { locale } = useLocale();
   const t = getTeacherDictionary(locale);
+  const workspaceUi = getWorkspaceDictionary(locale);
+  const reviewUi = workspaceUi.teacherExamReview;
+  const examUi = workspaceUi.teacherAi;
   const [isPending, startTransition] = useTransition();
 
   // Loading Global State
@@ -276,16 +278,37 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
 
   const notificationExamId = searchParams.get("examId");
   const notificationAttemptId = searchParams.get("attemptId");
-  const [activeTab, setActiveTab] = useState<
-    "exams" | "ai-generator" | "builder" | "roster" | "bank"
-  >(() => (searchParams.get("tab") === "roster" ? "roster" : "exams"));
+  const notificationViolationId = searchParams.get("violationId");
+  const notificationViolationTypeFromUrl = searchParams.get("violationType");
+  const [localActiveTab, setLocalActiveTab] = useState<
+    "exams" | "ai-generator" | "builder" | "roster"
+  >(
+    () => (searchParams.get("tab") === "roster" ? "roster" : "exams"),
+  );
+  const activeTab = searchParams.get("tab") === "roster" ? "roster" : localActiveTab;
+  const setActiveTab = (tab: "exams" | "ai-generator" | "builder" | "roster") => {
+    setLocalActiveTab(tab);
+    if (tab !== "roster" && searchParams.get("tab") === "roster") {
+      const nextParams = new URLSearchParams(searchParams.toString());
+      nextParams.delete("tab");
+      nextParams.delete("examId");
+      nextParams.delete("attemptId");
+      nextParams.delete("violationId");
+      nextParams.delete("violationType");
+      const query = nextParams.toString();
+      router.replace(`/teacher/exams${query ? `?${query}` : ""}`, { scroll: false });
+    }
+  };
   const [selectedExamId, setSelectedExamId] = useState<string>(() =>
     data.exams.some((exam) => exam.id === notificationExamId)
       ? notificationExamId!
       : (data.exams[0]?.id ?? ""),
   );
-  const [bankDifficultyFilter, setBankDifficultyFilter] = useState<string>("all");
-
+  const [proctoringEventFilterSelection, setProctoringEventFilterSelection] = useState<{
+    notificationKey: string | null;
+    type: string;
+  }>({ notificationKey: null, type: "all" });
+  const detectionEventsRef = useRef<HTMLElement | null>(null);
   const [genCourseId, setGenCourseId] = useState<string>(data.courses[0]?.id ?? "");
   const [genTitle, setGenTitle] = useState("");
   const [genQuestionCount, setGenQuestionCount] = useState("5");
@@ -368,7 +391,6 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
   const [questionPrompt, setQuestionPrompt] = useState("");
   const [questionExplanation, setQuestionExplanation] = useState("");
   const [questionMediaUrl, setQuestionMediaUrl] = useState("");
-  const [questionInBank, setQuestionInBank] = useState(true);
   const [uploadingDiagram, setUploadingDiagram] = useState(false);
   const [questionOptions, setQuestionOptions] = useState<
     Array<{ optionText: string; isCorrect: boolean }>
@@ -379,19 +401,83 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
     { optionText: "Option D", isCorrect: false },
   ]);
 
-  const activeExamId = selectedExamId || data.exams[0]?.id || "";
+  const activeExamId =
+    data.exams.some((exam) => exam.id === notificationExamId) && notificationExamId
+      ? notificationExamId
+      : selectedExamId || data.exams[0]?.id || "";
   const activeExam = data.exams.find((e) => e.id === activeExamId);
+  const teacherProctoringEvents = data.proctoringEvents;
+  const proctoringEventTypes = useMemo(
+    () =>
+      Array.from(new Set(teacherProctoringEvents.map((event) => event.violationType))).sort(),
+    [teacherProctoringEvents],
+  );
+  const notificationViolationType =
+    teacherProctoringEvents.find((event) => event.violationId === notificationViolationId)
+      ?.violationType ?? notificationViolationTypeFromUrl;
+  const notificationFilterType =
+    notificationViolationType && proctoringEventTypes.includes(notificationViolationType)
+      ? notificationViolationType
+      : null;
+  const notificationFilterKey =
+    notificationViolationId ?? (notificationFilterType ? `type:${notificationFilterType}` : null);
+  const proctoringEventFilter =
+    notificationFilterType &&
+    notificationFilterKey !== proctoringEventFilterSelection.notificationKey
+      ? notificationFilterType
+      : proctoringEventFilterSelection.type;
+  const linkedEventMissing =
+    notificationAttemptId &&
+    notificationViolationId &&
+    notificationExamId === activeExamId &&
+    !data.proctoringEvents.some(
+      (event) =>
+        event.attemptId === notificationAttemptId &&
+        event.violationId === notificationViolationId,
+    );
+  const currentProctoringLoadError = linkedEventMissing
+    ? reviewUi.linkedEventError
+    : teacherProctoringEvents.length === 0
+      ? data.proctoringEventsError
+      : null;
+  useEffect(() => {
+    if (!notificationAttemptId || activeTab !== "roster") return;
+
+    const frame = window.requestAnimationFrame(() => {
+      const eventTarget = notificationViolationId
+        ? document.getElementById(`proctoring-event-${notificationViolationId}`)
+        : null;
+      (eventTarget ?? detectionEventsRef.current)?.scrollIntoView({
+        behavior: "smooth",
+        block: eventTarget ? "center" : "start",
+      });
+    });
+
+    return () => window.cancelAnimationFrame(frame);
+  }, [
+    activeExamId,
+    activeTab,
+    notificationAttemptId,
+    notificationViolationId,
+  ]);
+
+  function selectRosterExam(examId: string) {
+    setSelectedExamId(examId);
+    if (notificationAttemptId || notificationViolationId || notificationExamId) {
+      const nextParams = new URLSearchParams(searchParams.toString());
+      nextParams.delete("examId");
+      nextParams.delete("attemptId");
+      nextParams.delete("violationId");
+      nextParams.delete("violationType");
+      const query = nextParams.toString();
+      router.replace(`/teacher/exams${query ? `?${query}` : ""}`, { scroll: false });
+    }
+  }
 
   const examQuestions = useMemo(
     () => data.questions.filter((q) => q.exam_id === activeExamId),
     [data.questions, activeExamId],
   );
-
-  const bankQuestions = useMemo(() => {
-    const items = data.questions.filter((q) => q.is_in_bank);
-    if (bankDifficultyFilter === "all") return items;
-    return items.filter((q) => q.difficulty === bankDifficultyFilter);
-  }, [data.questions, bankDifficultyFilter]);
 
   const examStudentRoster = useMemo(() => {
     if (!activeExam) return { completed: [], notAttempted: [] };
@@ -463,29 +549,6 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
         a.resumeStatus !== "rejected" &&
         a.attemptId !== handledReviewAttemptId,
     );
-    const notificationAttemptExists = data.examAttemptsSummary.some(
-      (attempt) => attempt.attemptId === notificationAttemptId,
-    );
-    if (
-      notificationAttemptId &&
-      !notificationAttemptExists &&
-      notificationAttemptId !== handledReviewAttemptId
-    ) {
-      attempts.unshift({
-        attemptId: notificationAttemptId,
-        examId: notificationExamId ?? activeExamId,
-        studentId: "",
-        status: "in_progress",
-        isPaused: true,
-        pausedReason: "Proctoring event",
-        pausedAt: null,
-        resumeStatus: "pending",
-        violationsCount: 1,
-        warningCount: 0,
-        submittedAt: null,
-        scorePercent: null,
-      });
-    }
     if (!notificationAttemptId) return attempts;
     return [...attempts].sort((a, b) => {
       if (a.attemptId === notificationAttemptId) return -1;
@@ -493,12 +556,23 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
       return 0;
     });
   }, [
-    activeExamId,
     data.examAttemptsSummary,
     handledReviewAttemptId,
     notificationAttemptId,
-    notificationExamId,
   ]);
+
+  const filteredReviewRequiredAttempts = useMemo(
+    () =>
+      reviewRequiredAttempts.filter((attempt) => {
+        if (proctoringEventFilter === "all") return true;
+        return data.proctoringEvents.some(
+          (event) =>
+            event.attemptId === attempt.attemptId &&
+            event.violationType === proctoringEventFilter,
+        );
+      }),
+    [data.proctoringEvents, proctoringEventFilter, reviewRequiredAttempts],
+  );
 
   useEffect(() => {
     const supabase = createSupabaseBrowserClient();
@@ -539,7 +613,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
         return;
       }
       setHandledReviewAttemptId(attemptId);
-      toast.success("Student approved to continue. Camera re-verification is required on resume.");
+      toast.success(reviewUi.approvedToast);
       router.refresh();
     });
   }
@@ -556,7 +630,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
         return;
       }
       setHandledReviewAttemptId(attemptId);
-      toast.success("The examination remains paused.");
+      toast.success(reviewUi.keptPausedToast);
       router.refresh();
     });
   }
@@ -576,7 +650,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
       setCancelConfirmOpen(false);
       setCancelAttemptId(null);
       setCancelReason("");
-      toast.success("Exam cancelled and zero score assigned.");
+      toast.success(reviewUi.cancelledToast);
       router.refresh();
     });
   }
@@ -1293,7 +1367,6 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
     setQuestionPrompt("");
     setQuestionExplanation("");
     setQuestionMediaUrl("");
-    setQuestionInBank(true);
     setQuestionDialogOpen(true);
   }
 
@@ -1306,8 +1379,6 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
     setQuestionPrompt(q.prompt);
     setQuestionExplanation(q.explanation ?? "");
     setQuestionMediaUrl(q.media_url ?? "");
-    setQuestionInBank(q.is_in_bank);
-
     const existingOpts = data.questionOptions
       .filter((o) => o.question_id === q.id)
       .map((o) => ({
@@ -1364,7 +1435,8 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
         points: Number(questionPoints),
         positionOrder: Number(questionOrder),
         mediaUrl: questionMediaUrl || null,
-        isInBank: questionInBank,
+        isInBank:
+          data.questions.find((question) => question.id === editingQuestionId)?.is_in_bank ?? false,
         options: questionType === "essay" || questionType === "short_answer" ? [] : questionOptions,
       });
 
@@ -1417,24 +1489,116 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
     });
   }
 
-  function handleCloneBankQuestion(sourceQuestionId: string) {
-    if (!activeExamId) {
-      toast.error("Select a target quiz first.");
-      return;
-    }
-    startTransition(async () => {
-      const res = await teacherImportBankQuestionToExamAction({
-        sourceQuestionId,
-        targetExamId: activeExamId,
-      });
-      if (!res.ok) {
-        toast.error(res.error);
-        return;
-      }
-      toast.success(t.exams.importedFromBankToast);
-      router.refresh();
-    });
-  }
+  const reviewRequiredAttemptsPanel = reviewRequiredAttempts.length > 0 && (
+    <div className="space-y-3 rounded-xl border border-destructive/40 bg-destructive/5 p-4">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+            <AlertTriangle className="size-4 text-destructive" />
+            {reviewUi.panelTitle}
+          </h3>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {reviewUi.panelDescription}
+          </p>
+        </div>
+        <Badge variant="destructive">{filteredReviewRequiredAttempts.length}</Badge>
+      </div>
+      {filteredReviewRequiredAttempts.length === 0 ? (
+        <p className="rounded-lg border border-border/70 p-3 text-xs text-muted-foreground">
+          {reviewUi.noMatches}
+        </p>
+      ) : (
+        filteredReviewRequiredAttempts.map((att) => {
+          const exam = data.exams.find((e) => e.id === att.examId);
+          const student = data.assignedStudents.find((s) => s.id === att.studentId);
+          const latestViolation = data.proctoringEvents.find(
+            (event) =>
+              event.attemptId === att.attemptId &&
+              (proctoringEventFilter === "all" ||
+                event.violationType === proctoringEventFilter),
+          );
+          return (
+            <div
+              key={att.attemptId}
+              className={cn(
+                "flex flex-col justify-between gap-3 rounded-lg border bg-background/50 p-3 sm:flex-row sm:items-center",
+                att.attemptId === notificationAttemptId
+                  ? "border-emerald-500/60 ring-1 ring-emerald-500/30"
+                  : "border-destructive/30",
+              )}
+            >
+              <div className="flex min-w-0 flex-col gap-1">
+                <p className="truncate font-semibold text-foreground">
+                  {student?.fullName ?? reviewUi.student}
+                </p>
+                <p className="truncate text-[11px] text-muted-foreground">
+                  {exam?.title ?? reviewUi.examination} • {att.pausedReason ?? reviewUi.proctoringEvent}
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  {reviewUi.violations}: {att.violationsCount} • {reviewUi.warnings}: {att.warningCount}/5
+                </p>
+                {latestViolation && (
+                  <p className="text-[11px] text-muted-foreground">
+                    {reviewUi.latest}: {latestViolation.violationType.replace(/_/g, " ")} •{" "}
+                    {latestViolation.severity} •{" "}
+                    {latestViolation.occurredAt.replace("T", " ").slice(0, 19)} UTC
+                    {typeof latestViolation.confidence === "number"
+                      ? ` • ${reviewUi.confidence} ${(latestViolation.confidence * 100).toFixed(1)}%`
+                      : ""}
+                  </p>
+                )}
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setSelectedExamId(att.examId);
+                    toast.info(
+                      `Review ${att.pausedReason ?? "the proctoring violation"} for attempt ${att.attemptId}.`,
+                    );
+                  }}
+                >
+                  <Eye className="mr-1 size-3" />
+                  <span>{reviewUi.reviewViolation}</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="gold"
+                  size="sm"
+                  disabled={isPending}
+                  onClick={() => void handleApproveResume(att.attemptId)}
+                >
+                  <UserCheck className="mr-1 size-3" />
+                  <span>{reviewUi.allowContinue}</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isPending}
+                  onClick={() => void handleKeepPaused(att.attemptId)}
+                >
+                  <ShieldCheck className="mr-1 size-3" />
+                  <span>{reviewUi.keepPaused}</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => openCancelDialog(att.attemptId)}
+                >
+                  <UserX className="mr-1 size-3" />
+                  <span>{reviewUi.cancelZero}</span>
+                </Button>
+              </div>
+            </div>
+          );
+        })
+      )}
+    </div>
+  );
 
   return (
     <div className="space-y-8">
@@ -1446,7 +1610,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="gold" size="sm" onClick={() => setActiveTab("ai-generator")}>
             <Sparkles className="size-4" />
-            <span>AI Quiz Generator</span>
+            <span>{t.aiAssistant.tabExamGenerator}</span>
           </Button>
           <Button variant="outline" size="sm" onClick={openNewExamModal}>
             <Plus className="size-4" />
@@ -1471,107 +1635,6 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
         </div>
       )}
 
-      {reviewRequiredAttempts.length > 0 && (
-        <div className="space-y-3 rounded-xl border border-destructive/40 bg-destructive/5 p-4">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                <AlertTriangle className="size-4 text-destructive" />
-                Students Requiring Exam Review
-              </h3>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Paused attempts need your decision before the student can continue.
-              </p>
-            </div>
-            <Badge variant="destructive">{reviewRequiredAttempts.length}</Badge>
-          </div>
-          {reviewRequiredAttempts.map((att) => {
-            const exam = data.exams.find((e) => e.id === att.examId);
-            const student = data.assignedStudents.find((s) => s.id === att.studentId);
-            const latestViolation = data.proctoringEvents.find(
-              (event) => event.attemptId === att.attemptId,
-            );
-            return (
-              <div
-                key={att.attemptId}
-                className={cn(
-                  "flex flex-col justify-between gap-3 rounded-lg border bg-background/50 p-3 sm:flex-row sm:items-center",
-                  att.attemptId === notificationAttemptId
-                    ? "border-emerald-500/60 ring-1 ring-emerald-500/30"
-                    : "border-destructive/30",
-                )}
-              >
-                <div className="flex min-w-0 flex-col gap-1">
-                  <p className="truncate font-semibold text-foreground">
-                    {student?.fullName ?? "Student"}
-                  </p>
-                  <p className="truncate text-[11px] text-muted-foreground">
-                    {exam?.title ?? "Examination"} • {att.pausedReason ?? "Proctoring event"}
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">
-                    Violations: {att.violationsCount} • Warnings: {att.warningCount}/5
-                  </p>
-                  {latestViolation && (
-                    <p className="text-[11px] text-muted-foreground">
-                      Latest: {latestViolation.violationType.replace(/_/g, " ")} •{" "}
-                      {latestViolation.severity} • {latestViolation.occurredAt.replace("T", " ").slice(0, 19)} UTC
-                      {typeof latestViolation.confidence === "number"
-                        ? ` • Confidence ${(latestViolation.confidence * 100).toFixed(1)}%`
-                        : ""}
-                    </p>
-                  )}
-                </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setSelectedExamId(att.examId);
-                      toast.info(
-                        `Review ${att.pausedReason ?? "the proctoring violation"} for attempt ${att.attemptId}.`,
-                      );
-                    }}
-                  >
-                    <Eye className="mr-1 size-3" />
-                    <span>Review Violation</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="gold"
-                    size="sm"
-                    disabled={isPending}
-                    onClick={() => void handleApproveResume(att.attemptId)}
-                  >
-                    <UserCheck className="mr-1 size-3" />
-                    <span>Allow Continue</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={isPending}
-                    onClick={() => void handleKeepPaused(att.attemptId)}
-                  >
-                    <ShieldCheck className="mr-1 size-3" />
-                    <span>Keep Exam Paused</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => openCancelDialog(att.attemptId)}
-                  >
-                    <UserX className="mr-1 size-3" />
-                    <span>Cancel – Zero</span>
-                  </Button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
       <div className="flex flex-wrap gap-2">
         <Button
           variant={activeTab === "exams" ? "gold" : "outline"}
@@ -1586,7 +1649,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
           onClick={() => setActiveTab("ai-generator")}
         >
           <Sparkles className="size-3.5" />
-          <span>AI Quiz Generator</span>
+          <span>{t.aiAssistant.tabExamGenerator}</span>
         </Button>
         <Button
           variant={activeTab === "builder" ? "gold" : "outline"}
@@ -1601,14 +1664,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
           onClick={() => setActiveTab("roster")}
         >
           <Users className="size-3.5" />
-          <span>Student Attempts & Roster</span>
-        </Button>
-        <Button
-          variant={activeTab === "bank" ? "gold" : "outline"}
-          size="sm"
-          onClick={() => setActiveTab("bank")}
-        >
-          {t.exams.tabQuestionBank}
+          <span>{t.students.tabRoster}</span>
         </Button>
       </div>
 
@@ -1623,7 +1679,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                 <div className="flex gap-2">
                   <Button variant="gold" size="sm" onClick={() => setActiveTab("ai-generator")}>
                     <Sparkles className="size-4" />
-                    <span>Generate Quiz with AI</span>
+                    <span>{t.aiAssistant.tabExamGenerator}</span>
                   </Button>
                   <Button variant="outline" size="sm" onClick={openNewExamModal}>
                     <Plus className="size-4" />
@@ -1671,28 +1727,30 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                       <div className="grid grid-cols-4 gap-2 rounded-lg border border-border/70 bg-muted/40 p-2.5 text-center">
                         <div>
                           <p className="font-semibold text-foreground">{qCount}</p>
-                          <p className="text-[11px]">Questions</p>
+                          <p className="text-[11px]">{t.aiAssistant.questionCountLabel}</p>
                         </div>
                         <div>
                           <p className="font-semibold text-foreground">{exam.duration_minutes}m</p>
-                          <p className="text-[11px]">Time</p>
+                          <p className="text-[11px]">{t.exams.durationMinutesLabel}</p>
                         </div>
                         <div>
                           <p className="font-semibold text-foreground">
                             {Number(exam.total_points)}
                           </p>
-                          <p className="text-[11px]">Marks</p>
+                          <p className="text-[11px]">{t.exams.totalPointsLabel}</p>
                         </div>
                         <div>
                           <p className="font-semibold text-foreground">
                             {completedCount}/{enrolledCount}
                           </p>
-                          <p className="text-[11px]">Taken</p>
+                          <p className="text-[11px]">{t.exams.attemptsTakenLabel}</p>
                         </div>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge variant="outline">Attempts: {exam.max_attempts}</Badge>
+                        <Badge variant="outline">
+                          {t.exams.maxAttemptsLabel}: {exam.max_attempts}
+                        </Badge>
                         {exam.available_until && (
                           <Badge variant="outline">Due {exam.available_until.slice(0, 10)}</Badge>
                         )}
@@ -1748,7 +1806,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                           onClick={() => handleDeleteExam(exam)}
                         >
                           <Trash2 className="size-3.5" />
-                          <span>Delete Quiz</span>
+                          <span>{t.common.delete}</span>
                         </Button>
                       </div>
                     </CardFooter>
@@ -1766,7 +1824,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <Sparkles className="size-4 text-emerald-500" />
-                <span>AI Quiz Generator</span>
+                <span>{t.aiAssistant.tabExamGenerator}</span>
               </CardTitle>
               <CardDescription>
                 Generate course-grounded quizzes with Learnix AI, edit or replace any question,
@@ -1795,7 +1853,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                 </div>
 
                 <div className="space-y-1.5 sm:col-span-2">
-                  <Label>Quiz Title (optional)</Label>
+                  <Label>{t.exams.examTitleLabel}</Label>
                   <Input
                     value={genTitle}
                     onChange={(e) => setGenTitle(e.target.value)}
@@ -1804,7 +1862,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label>Number of Questions</Label>
+                  <Label>{t.aiAssistant.questionCountLabel}</Label>
                   <Input
                     type="number"
                     min={1}
@@ -1836,7 +1894,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label>Difficulty</Label>
+                  <Label>{t.aiAssistant.difficultyMixLabel}</Label>
                   <select
                     className={cn(fieldBase, "h-9 w-full")}
                     value={genDifficulty}
@@ -1844,15 +1902,15 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                       setGenDifficulty(e.target.value as "balanced" | "easy" | "medium" | "hard")
                     }
                   >
-                    <option value="balanced">Balanced Mix</option>
-                    <option value="easy">Easy</option>
-                    <option value="medium">Medium</option>
-                    <option value="hard">Hard</option>
+                    <option value="balanced">{t.common.balanced}</option>
+                    <option value="easy">{t.common.easy}</option>
+                    <option value="medium">{t.common.medium}</option>
+                    <option value="hard">{t.common.hard}</option>
                   </select>
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label>Exam Language</Label>
+                  <Label>{t.courses.languageLabel}</Label>
                   <select
                     className={cn(fieldBase, "h-9 w-full")}
                     value={genLanguage}
@@ -1860,17 +1918,17 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                       setGenLanguage(e.target.value as "auto" | "en" | "ar" | "fr" | "de" | "it")
                     }
                   >
-                    <option value="auto">Auto (Match Selected File)</option>
-                    <option value="en">English</option>
-                    <option value="ar">Arabic (العربية)</option>
-                    <option value="fr">French (Français)</option>
-                    <option value="de">German (Deutsch)</option>
-                    <option value="it">Italian (Italiano)</option>
+                    <option value="auto">{examUi.examLanguages.auto}</option>
+                    <option value="en">{examUi.examLanguages.en}</option>
+                    <option value="ar">{examUi.examLanguages.ar}</option>
+                    <option value="fr">{examUi.examLanguages.fr}</option>
+                    <option value="de">{examUi.examLanguages.de}</option>
+                    <option value="it">{examUi.examLanguages.it}</option>
                   </select>
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label>Time Limit (Minutes)</Label>
+                  <Label>{t.exams.durationMinutesLabel}</Label>
                   <Input
                     type="number"
                     min={5}
@@ -1881,7 +1939,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                 </div>
 
                 <div className="space-y-1.5 sm:col-span-2">
-                  <Label>Deadline (Optional)</Label>
+                  <Label>{t.exams.availableUntilLabel}</Label>
                   <Input
                     type="datetime-local"
                     min={getNowDateTimeLocalString()}
@@ -1891,7 +1949,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label>Allowed Attempts</Label>
+                  <Label>{t.exams.maxAttemptsLabel}</Label>
                   <Input
                     type="number"
                     min={1}
@@ -1902,15 +1960,15 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                 </div>
 
                 <div className="space-y-1.5 sm:col-span-4">
-                  <Label>Question Types</Label>
+                  <Label>{t.exams.questionTypeLabel}</Label>
                   <div className="flex flex-wrap gap-2 pt-1">
                     {(
                       [
-                        ["single_choice", "Single Choice (MCQ)"],
-                        ["multiple_choice", "Multiple Correct Answers"],
-                        ["true_false", "True / False"],
-                        ["short_answer", "Short Written Answer"],
-                        ["essay", "Essay"],
+                        ["single_choice", t.exams.typeSingleChoice],
+                        ["multiple_choice", t.exams.typeMultipleChoice],
+                        ["true_false", t.exams.typeTrueFalse],
+                        ["short_answer", t.exams.typeShortAnswer],
+                        ["essay", t.exams.typeEssay],
                       ] as const
                     ).map(([typeKey, label]) => {
                       const active = genTypes.includes(typeKey);
@@ -1930,7 +1988,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                 </div>
 
                 <div className="space-y-1.5 sm:col-span-4">
-                  <Label>Topic / Instructions Focus (Optional)</Label>
+                  <Label>{t.aiAssistant.topicPromptLabel}</Label>
                   <Textarea
                     rows={2}
                     value={genTopicFocus}
@@ -2102,7 +2160,10 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                     {selectableCourseMaterials.length === 0 && externalSourceFiles.length === 0 && (
                       <p className="py-5 text-center text-xs text-muted-foreground">
                         No course files uploaded for this course yet. Click{" "}
-                        <span className="font-semibold text-foreground">Upload File</span> above or
+                        <span className="font-semibold text-foreground">
+                          {t.aiAssistant.uploadPdfSourceLabel}
+                        </span>{" "}
+                        above or
                         add files inside your course lessons.
                       </p>
                     )}
@@ -2195,7 +2256,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                   <span>
                     {generatingAiQuiz
                       ? "Generating from Selected File..."
-                      : "Generate Questions with AI"}
+                      : t.aiAssistant.tabExamGenerator}
                   </span>
                 </Button>
                 <Button
@@ -2205,7 +2266,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                   onClick={handleAddBlankDraftQuestion}
                 >
                   <Plus className="size-4" />
-                  <span>Add Manual Question</span>
+                  <span>{t.exams.addQuestion}</span>
                 </Button>
               </div>
             </CardContent>
@@ -2246,11 +2307,11 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                     ) : (
                       <RefreshCw className="size-3.5 text-emerald-500" />
                     )}
-                    <span>Regenerate All</span>
+                    <span>{t.exams.tabBuilder}</span>
                   </Button>
                   <Button variant="outline" size="sm" onClick={() => setPreviewQuizOpen(true)}>
                     <Eye className="size-3.5" />
-                    <span>Preview Quiz</span>
+                    <span>{t.exams.selectExamPrompt}</span>
                   </Button>
                   <Button
                     variant="outline"
@@ -2325,11 +2386,11 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                             );
                           }}
                         >
-                          <option value="single_choice">Single Choice (MCQ)</option>
-                          <option value="multiple_choice">Multiple Choice</option>
-                          <option value="true_false">True / False</option>
-                          <option value="short_answer">Short Answer</option>
-                          <option value="essay">Essay</option>
+                          <option value="single_choice">{t.exams.typeSingleChoice}</option>
+                          <option value="multiple_choice">{t.exams.typeMultipleChoice}</option>
+                          <option value="true_false">{t.exams.typeTrueFalse}</option>
+                          <option value="short_answer">{t.exams.typeShortAnswer}</option>
+                          <option value="essay">{t.exams.typeEssay}</option>
                         </select>
                         <select
                           aria-label={`Question ${idx + 1} difficulty`}
@@ -2342,9 +2403,9 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                             );
                           }}
                         >
-                          <option value="easy">Easy</option>
-                          <option value="medium">Medium</option>
-                          <option value="hard">Hard</option>
+                          <option value="easy">{t.common.easy}</option>
+                          <option value="medium">{t.common.medium}</option>
+                          <option value="hard">{t.common.hard}</option>
                         </select>
                         <div className="flex items-center gap-1">
                           <Input
@@ -2578,7 +2639,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
               <select
                 className={cn(fieldBase, "h-9 w-72")}
                 value={activeExamId}
-                onChange={(e) => setSelectedExamId(e.target.value)}
+                onChange={(e) => selectRosterExam(e.target.value)}
               >
                 {data.exams.map((e) => (
                   <option key={e.id} value={e.id}>
@@ -2604,7 +2665,7 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
               <EmptyState
                 icon={ClipboardCheck}
                 title={t.common.noRecordsTitle}
-                description="Add questions manually, generate via AI Quiz Generator, or clone items from your Question Bank."
+                description="Add questions manually or generate them with AI Quiz Generator."
               />
             ) : (
               examQuestions.map((q) => {
@@ -2850,72 +2911,53 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
                 </div>
               )}
             </div>
-          </CardContent>
-        </Card>
-      )}
 
-      {activeTab === "bank" && (
-        <Card>
-          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <CardTitle className="text-base">{t.exams.tabQuestionBank}</CardTitle>
-              <CardDescription>
-                Reusable pool of questions across your assigned courses. Clone any item into the
-                active quiz.
-              </CardDescription>
-            </div>
-            <div className="flex items-center gap-2">
-              <select
-                className={cn(fieldBase, "h-9 w-40")}
-                value={bankDifficultyFilter}
-                onChange={(e) => setBankDifficultyFilter(e.target.value)}
-              >
-                <option value="all">{t.common.allFilter}</option>
-                <option value="easy">{t.common.easy}</option>
-                <option value="medium">{t.common.medium}</option>
-                <option value="hard">{t.common.hard}</option>
-              </select>
-            </div>
-          </CardHeader>
-
-          <CardContent className="space-y-3">
-            {bankQuestions.length === 0 ? (
-              <EmptyState
-                icon={Database}
-                title={t.common.noRecordsTitle}
-                description="Questions marked 'Include in Reusable Question Bank' appear here."
-              />
-            ) : (
-              bankQuestions.map((q) => (
-                <div
-                  key={q.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/80 p-3 text-xs"
-                >
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="outline" className="uppercase">
-                        {q.question_type.replace("_", " ")}
-                      </Badge>
-                      <Badge variant="gold" className="uppercase">
-                        {q.difficulty}
-                      </Badge>
-                      <Badge variant="outline">{Number(q.points)} pts</Badge>
-                    </div>
-                    <p className="font-semibold text-foreground">{q.prompt}</p>
-                  </div>
-
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={isPending || !activeExamId}
-                    onClick={() => handleCloneBankQuestion(q.id)}
-                  >
-                    <CopyPlus className="size-3.5" />
-                    <span>{t.exams.importToSelectedExamButton}</span>
-                  </Button>
+            <section
+              ref={detectionEventsRef}
+              id="exam-detection-events"
+              className="scroll-mt-24 space-y-3 border-t border-border/60 pt-5"
+            >
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                  <h4 className="font-semibold tracking-wide text-foreground uppercase">
+                    {reviewUi.filterTitle}
+                  </h4>
+                  <p className="mt-1 text-muted-foreground">
+                    {reviewUi.filterDescription}
+                  </p>
                 </div>
-              ))
-            )}
+                <select
+                  aria-label={reviewUi.filterAriaLabel}
+                  className={cn(fieldBase, "h-9 w-full sm:w-72")}
+                  value={proctoringEventFilter}
+                  onChange={(event) =>
+                    setProctoringEventFilterSelection({
+                      notificationKey: notificationFilterKey,
+                      type: event.target.value,
+                    })
+                  }
+                >
+                  <option value="all">
+                    {reviewUi.allEventTypes}
+                  </option>
+                  {proctoringEventTypes.map((type) => (
+                    <option key={type} value={type}>
+                      {formatEventTypeTitle(type)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {currentProctoringLoadError && (
+                <p
+                  role="alert"
+                  className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-destructive"
+                >
+                  {currentProctoringLoadError}
+                </p>
+              )}
+            </section>
+            {reviewRequiredAttemptsPanel}
           </CardContent>
         </Card>
       )}
@@ -3348,14 +3390,6 @@ export function TeacherExamsClient({ data }: TeacherExamsClientProps) {
               />
             </div>
 
-            <label className="flex cursor-pointer items-center justify-between rounded-lg border border-border p-3 text-xs font-medium sm:col-span-3">
-              <span>{t.exams.saveToQuestionBankLabel}</span>
-              <input
-                type="checkbox"
-                checked={questionInBank}
-                onChange={(e) => setQuestionInBank(e.target.checked)}
-              />
-            </label>
           </div>
 
           <DialogFooter>
