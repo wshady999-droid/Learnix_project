@@ -58,9 +58,11 @@ interface ExamMonitorProps {
 
 let sharedDetectorInstance: cocoSsd.ObjectDetection | null = null;
 let sharedDetectorPromise: Promise<cocoSsd.ObjectDetection> | null = null;
+let sharedDetectorSource = "coco-ssd:mobilenet_v2";
 
 /**
- * Loads and warms up the singleton `lite_mobilenet_v2` COCO-SSD object detector once per tab.
+ * Loads and warms up the singleton `mobilenet_v2` COCO-SSD object detector once per tab
+ * (with automatic fallback to `lite_mobilenet_v2` if the full model fails to fetch).
  */
 export async function preloadExamPhoneDetector(): Promise<cocoSsd.ObjectDetection> {
   if (sharedDetectorInstance) {
@@ -81,7 +83,14 @@ export async function preloadExamPhoneDetector(): Promise<cocoSsd.ObjectDetectio
       await tf.ready();
     }
 
-    const model = await cocoSsd.load({ base: "lite_mobilenet_v2" });
+    let model: cocoSsd.ObjectDetection;
+    try {
+      model = await cocoSsd.load({ base: "mobilenet_v2" });
+      sharedDetectorSource = "coco-ssd:mobilenet_v2";
+    } catch {
+      model = await cocoSsd.load({ base: "lite_mobilenet_v2" });
+      sharedDetectorSource = "coco-ssd:lite_mobilenet_v2";
+    }
 
     if (typeof document !== "undefined") {
       try {
@@ -360,6 +369,21 @@ export default function ExamMonitor({
         let frameMotionScore = 0;
 
         if (canvas) {
+          const videoW = Math.max(1, video.videoWidth);
+          const videoH = Math.max(1, video.videoHeight);
+          const scale = Math.min(
+            1,
+            mergedConfig.captureWidth / videoW,
+            mergedConfig.captureHeight / videoH,
+          );
+          const targetW = Math.max(160, Math.round(videoW * scale));
+          const targetH = Math.max(120, Math.round(videoH * scale));
+          if (canvas.width !== targetW || canvas.height !== targetH) {
+            canvas.width = targetW;
+            canvas.height = targetH;
+            prevLumaRef.current = null;
+          }
+
           const ctx = canvas.getContext("2d", { alpha: false, willReadFrequently: true });
           if (ctx) {
             ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
@@ -377,14 +401,15 @@ export default function ExamMonitor({
 
         const nowMs = performance.now();
         const nowIso = new Date().toISOString();
+        const objectModelSource = sharedDetectorSource;
+        const minObjectScore = Math.min(
+          mergedConfig.phone.minModelScore,
+          mergedConfig.multiplePeople.uncertainPersonMinScore,
+        );
 
         // A. Run COCO-SSD object detection (phones + people)
         const predictions = model
-          ? await model.detect(
-              inferenceInput,
-              mergedConfig.phone.maxNumBoxes,
-              mergedConfig.phone.minModelScore,
-            )
+          ? await model.detect(inferenceInput, mergedConfig.phone.maxNumBoxes, minObjectScore)
           : [];
 
         if (cancelled) return;
@@ -398,7 +423,7 @@ export default function ExamMonitor({
             : "mediapipe:face_landmarker";
 
         // Module 1: Phone Detection
-        const phoneRes = phoneModule.evaluateFrame(predictions, nowMs, nowIso);
+        const phoneRes = phoneModule.evaluateFrame(predictions, nowMs, nowIso, objectModelSource);
 
         // Module 2: Multiple People Detection
         const frameW =
@@ -417,6 +442,7 @@ export default function ExamMonitor({
           frameHeight: frameH,
           nowMs,
           nowIso,
+          objectModelSource,
         });
 
         // Module 3: Face Presence Detection (independent of hands; respects configurable grace period)
@@ -461,7 +487,7 @@ export default function ExamMonitor({
             subtype: phoneRes.uncertainSignal.subtype,
             confidence: phoneRes.uncertainSignal.confidence,
             description: phoneRes.uncertainSignal.description,
-            source: "coco-ssd:lite_mobilenet_v2",
+            source: objectModelSource,
           });
         }
         if (peopleRes.uncertainSignal) {
@@ -469,7 +495,7 @@ export default function ExamMonitor({
             subtype: peopleRes.uncertainSignal.subtype,
             confidence: peopleRes.uncertainSignal.confidence,
             description: peopleRes.uncertainSignal.description,
-            source: "coco-ssd:lite_mobilenet_v2",
+            source: objectModelSource,
           });
         }
         if (faceRes.temporaryAbsenceSignal) {

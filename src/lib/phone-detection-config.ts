@@ -28,5 +28,5 @@ export const PHONE_DETECTION_CONFIG = {
 export const PHONE_DETECTED_EVENT = {
   violationType: "PHONE_DETECTED",
   reviewStatus: "PENDING_REVIEW",
-  detectionSource: "coco-ssd:lite_mobilenet_v2",
+  detectionSource: "coco-ssd:mobilenet_v2",
 } as const;

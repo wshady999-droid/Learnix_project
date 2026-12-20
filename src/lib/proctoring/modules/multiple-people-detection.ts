@@ -47,10 +47,8 @@ function computeIouAndContainment(a: BoundingBox2D, b: BoundingBox2D): {
  */
 export class MultiplePeopleDetectionModule {
   private readonly cfg: ProctoringConfig["multiplePeople"];
-  private consecutiveFaceMultiFrames = 0;
-  private faceConfidenceSum = 0;
-  private consecutiveBodyMultiFrames = 0;
-  private bodyConfidenceSum = 0;
+  private faceHistory: Array<{ ts: number; detected: boolean; score: number }> = [];
+  private bodyHistory: Array<{ ts: number; detected: boolean; score: number }> = [];
   private lastConfirmedAtMs = 0;
   private uncertainTimestamps: number[] = [];
 
@@ -61,10 +59,8 @@ export class MultiplePeopleDetectionModule {
   }
 
   reset(): void {
-    this.consecutiveFaceMultiFrames = 0;
-    this.faceConfidenceSum = 0;
-    this.consecutiveBodyMultiFrames = 0;
-    this.bodyConfidenceSum = 0;
+    this.faceHistory = [];
+    this.bodyHistory = [];
     this.uncertainTimestamps = [];
   }
 
@@ -75,9 +71,11 @@ export class MultiplePeopleDetectionModule {
     frameHeight: number;
     nowMs?: number;
     nowIso?: string;
+    objectModelSource?: string;
   }): MultiplePeopleEvaluationResult {
     const nowMs = params.nowMs ?? performance.now();
     const nowIso = params.nowIso ?? new Date().toISOString();
+    const objectSource = params.objectModelSource ?? "coco-ssd:mobilenet_v2";
     const frameW = Math.max(1, params.frameWidth);
     const frameH = Math.max(1, params.frameHeight);
 
@@ -116,7 +114,8 @@ export class MultiplePeopleDetectionModule {
     }
 
     // 2. Count spatially separated COCO-SSD "person" bodies (normalized to [0..1])
-    //    Guarded against raised-arm / torso sub-boxes of the same student.
+    //    Allows shoulder-to-shoulder or partial-body presence beside the student while
+    //    filtering out tiny fragments or nested sub-boxes on the same person.
     const personCandidates: BoundingBox2D[] = [];
     let uncertainSecondaryPersonScore = 0;
 
@@ -124,14 +123,14 @@ export class MultiplePeopleDetectionModule {
       if (pred.class.toLowerCase() !== "person") continue;
       const [px, py, pw, ph] = pred.bbox;
       const normBox: BoundingBox2D = {
-        x: px / frameW,
-        y: py / frameH,
-        width: pw / frameW,
-        height: ph / frameH,
+        x: Math.max(0, px / frameW),
+        y: Math.max(0, py / frameH),
+        width: Math.min(1, pw / frameW),
+        height: Math.min(1, ph / frameH),
         score: pred.score,
       };
       const areaRatio = normBox.width * normBox.height;
-      if (areaRatio < this.cfg.minPersonAreaRatio) continue;
+      if (areaRatio < this.cfg.minPersonAreaRatio || normBox.height < 0.2) continue;
 
       if (pred.score >= this.cfg.minPersonScore) {
         personCandidates.push(normBox);
@@ -163,49 +162,72 @@ export class MultiplePeopleDetectionModule {
       }
     }
 
+    // 3. Cross-check: if 1 student face is visible and 1 strong person body box is
+    //    horizontally separated from that face (doesn't belong to the student), count as 2 people.
+    let unmatchedSecondaryBodyScore = 0;
+    if (distinctFaces.length === 1 && distinctPersons.length === 1) {
+      const primaryFace = distinctFaces[0]!;
+      const onlyPerson = distinctPersons[0]!;
+      const faceCenterX = primaryFace.x + primaryFace.width / 2;
+      const horizontallySeparated =
+        faceCenterX < onlyPerson.x - 0.1 || faceCenterX > onlyPerson.x + onlyPerson.width + 0.1;
+      const strongBodyBox =
+        onlyPerson.score >= Math.max(0.55, this.cfg.minPersonScore) &&
+        onlyPerson.width * onlyPerson.height >= 0.06 &&
+        onlyPerson.height >= 0.25;
+      if (horizontallySeparated && strongBodyBox) {
+        unmatchedSecondaryBodyScore = onlyPerson.score;
+      }
+    }
+
     const multiByFaces = distinctFaces.length >= 2;
-    const multiByBodies = distinctPersons.length >= 2;
-    const estimatedPeopleCount = Math.max(distinctFaces.length, distinctPersons.length);
-    const previousMultiFrames = Math.max(
-      this.consecutiveFaceMultiFrames,
-      this.consecutiveBodyMultiFrames,
+    const multiByBodies = distinctPersons.length >= 2 || unmatchedSecondaryBodyScore > 0;
+    const estimatedPeopleCount = Math.max(
+      distinctFaces.length,
+      distinctPersons.length,
+      unmatchedSecondaryBodyScore > 0 ? 2 : 0,
     );
 
-    if (multiByFaces) {
-      this.consecutiveFaceMultiFrames += 1;
-      this.faceConfidenceSum += distinctFaces[1]!.score;
-    } else {
-      this.consecutiveFaceMultiFrames = 0;
-      this.faceConfidenceSum = 0;
-    }
+    const windowSize = Math.max(6, this.cfg.minConsecutiveFrames + 2);
+    const minimumHits = Math.max(2, this.cfg.minConsecutiveFrames);
 
-    if (multiByBodies) {
-      this.consecutiveBodyMultiFrames += 1;
-      this.bodyConfidenceSum += distinctPersons[1]!.score;
-    } else {
-      this.consecutiveBodyMultiFrames = 0;
-      this.bodyConfidenceSum = 0;
-    }
+    this.faceHistory.push({
+      ts: nowMs,
+      detected: multiByFaces,
+      score: multiByFaces ? distinctFaces[1]!.score : 0,
+    });
+    this.faceHistory = this.faceHistory
+      .filter((entry) => nowMs - entry.ts <= 3_000)
+      .slice(-windowSize);
+
+    const bodyHitScore =
+      distinctPersons.length >= 2 ? distinctPersons[1]!.score : unmatchedSecondaryBodyScore;
+    this.bodyHistory.push({
+      ts: nowMs,
+      detected: multiByBodies,
+      score: multiByBodies ? bodyHitScore : 0,
+    });
+    this.bodyHistory = this.bodyHistory
+      .filter((entry) => nowMs - entry.ts <= 3_000)
+      .slice(-windowSize);
+
+    const faceHits = this.faceHistory.filter((entry) => entry.detected);
+    const bodyHits = this.bodyHistory.filter((entry) => entry.detected);
 
     if (multiByFaces || multiByBodies) {
       const cooledDown =
         this.lastConfirmedAtMs === 0 || nowMs - this.lastConfirmedAtMs >= this.cfg.cooldownMs;
-      const minimumFrames = Math.max(2, this.cfg.minConsecutiveFrames);
-      const confirmByFaces = this.consecutiveFaceMultiFrames >= minimumFrames;
-      const confirmByBodies = this.consecutiveBodyMultiFrames >= minimumFrames;
+      const confirmByFaces = faceHits.length >= minimumHits;
+      const confirmByBodies = bodyHits.length >= minimumHits;
 
       if (cooledDown && (confirmByFaces || confirmByBodies)) {
         const confirmedByFaces = confirmByFaces;
-        const confidenceSum = confirmedByFaces
-          ? this.faceConfidenceSum
-          : this.bodyConfidenceSum;
-        const confirmedFrames = confirmedByFaces
-          ? this.consecutiveFaceMultiFrames
-          : this.consecutiveBodyMultiFrames;
-        const avgConfidence = Number((confidenceSum / confirmedFrames).toFixed(3));
-        const source = confirmedByFaces
-          ? "mediapipe:face_landmarker"
-          : "coco-ssd:lite_mobilenet_v2";
+        const activeHits = confirmedByFaces ? faceHits : bodyHits;
+        const confirmedFrames = activeHits.length;
+        const avgConfidence = Number(
+          (activeHits.reduce((sum, entry) => sum + entry.score, 0) / confirmedFrames).toFixed(3),
+        );
+        const source = confirmedByFaces ? "mediapipe:face_landmarker" : objectSource;
         this.lastConfirmedAtMs = nowMs;
         this.reset();
 
@@ -219,13 +241,16 @@ export class MultiplePeopleDetectionModule {
             category: "CRITICAL_VIOLATION",
             confidence: avgConfidence,
             source,
-            description: `${estimatedPeopleCount} distinct people confirmed across ${confirmedFrames} consecutive frames (${confirmedByFaces ? `${distinctFaces.length} faces` : `${distinctPersons.length} spatially separated people`}).`,
+            description: `${estimatedPeopleCount} distinct people confirmed across ${confirmedFrames} camera frames (${confirmedByFaces ? `${distinctFaces.length} faces` : `${Math.max(2, distinctPersons.length)} spatially separated people`}).`,
             studentMessage: "More than one person was detected.",
             occurredAtIso: nowIso,
             metadata: {
               estimatedPeopleCount,
               distinctFacesCount: distinctFaces.length,
-              distinctPersonsCount: distinctPersons.length,
+              distinctPersonsCount: Math.max(
+                distinctPersons.length,
+                unmatchedSecondaryBodyScore > 0 ? 2 : 0,
+              ),
               consecutiveFrames: confirmedFrames,
               confirmationSource: source,
             },
@@ -244,18 +269,11 @@ export class MultiplePeopleDetectionModule {
       };
     }
 
-    // Track uncertain brief appearances that did not confirm across consecutive frames
+    // Track uncertain brief appearances that did not confirm across the rolling window
     let uncertainSignal: MultiplePeopleEvaluationResult["uncertainSignal"] = null;
-    if (previousMultiFrames > 0 && previousMultiFrames <= 2) {
-      this.uncertainTimestamps.push(nowMs);
-    } else if (distinctPersons.length === 1 && uncertainSecondaryPersonScore > 0) {
+    if (distinctPersons.length === 1 && uncertainSecondaryPersonScore > 0) {
       this.uncertainTimestamps.push(nowMs);
     }
-
-    this.consecutiveFaceMultiFrames = 0;
-    this.faceConfidenceSum = 0;
-    this.consecutiveBodyMultiFrames = 0;
-    this.bodyConfidenceSum = 0;
 
     this.uncertainTimestamps = this.uncertainTimestamps.filter((ts) => nowMs - ts <= 14_000);
     if (this.uncertainTimestamps.length >= 3) {
@@ -274,8 +292,8 @@ export class MultiplePeopleDetectionModule {
     return {
       confirmedEvent: null,
       uncertainSignal,
-      estimatedPeopleCount: Math.max(distinctFaces.length, distinctPersons.length),
-      hasMultipleCandidates: false,
+      estimatedPeopleCount,
+      hasMultipleCandidates: faceHits.length > 0 || bodyHits.length > 0,
     };
   }
 }
