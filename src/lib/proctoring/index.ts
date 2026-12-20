@@ -3,6 +3,7 @@ export * from "./config";
 export * from "./modules/phone-detection";
 export * from "./modules/multiple-people-detection";
 export * from "./modules/face-presence-detection";
+export * from "./modules/vision-object-pose-engine";
 export * from "./modules/multiple-voices-detection";
 export * from "./modules/suspicious-behavior";
 export * from "./modules/screen-capture-protection";

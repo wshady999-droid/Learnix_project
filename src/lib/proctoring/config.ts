@@ -145,10 +145,10 @@ export const DEFAULT_PROCTORING_CONFIG: ProctoringConfig = {
   captureHeight: 360,
 
   phone: {
-    minModelScore: 0.25,
-    uncertainMinScore: 0.35,
-    confirmThreshold: 0.48,
-    highConfidenceThreshold: 0.68,
+    minModelScore: 0.22,
+    uncertainMinScore: 0.28,
+    confirmThreshold: 0.36,
+    highConfidenceThreshold: 0.56,
     minConsecutiveFrames: 3,
     minHighConfidenceConsecutiveFrames: 2,
     maxNumBoxes: 20,
@@ -156,15 +156,15 @@ export const DEFAULT_PROCTORING_CONFIG: ProctoringConfig = {
   },
 
   multiplePeople: {
-    minPersonScore: 0.48,
-    uncertainPersonMinScore: 0.32,
-    minPersonAreaRatio: 0.045,
-    maxOverlapIou: 0.42,
-    maxContainmentRatio: 0.7,
-    minHorizontalCenterDistanceRatio: 0.18,
+    minPersonScore: 0.4,
+    uncertainPersonMinScore: 0.26,
+    minPersonAreaRatio: 0.04,
+    maxOverlapIou: 0.45,
+    maxContainmentRatio: 0.72,
+    minHorizontalCenterDistanceRatio: 0.16,
     minFaceConfidence: 0.55,
     minFaceSizeRatio: 0.03,
-    minConsecutiveFrames: 4,
+    minConsecutiveFrames: 3,
     cooldownMs: 10_000,
   },
 

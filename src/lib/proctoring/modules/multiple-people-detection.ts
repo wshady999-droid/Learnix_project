@@ -1,5 +1,10 @@
 import { DEFAULT_PROCTORING_CONFIG, type ProctoringConfig } from "../config";
-import type { BoundingBox2D, NormalizedFaceObservation, ProctoringDetectionEvent } from "../types";
+import type {
+  BoundingBox2D,
+  NormalizedFaceObservation,
+  NormalizedPoseObservation,
+  ProctoringDetectionEvent,
+} from "../types";
 import type { RawObjectPrediction } from "./phone-detection";
 
 export interface MultiplePeopleEvaluationResult {
@@ -49,6 +54,7 @@ export class MultiplePeopleDetectionModule {
   private readonly cfg: ProctoringConfig["multiplePeople"];
   private faceHistory: Array<{ ts: number; detected: boolean; score: number }> = [];
   private bodyHistory: Array<{ ts: number; detected: boolean; score: number }> = [];
+  private poseHistory: Array<{ ts: number; detected: boolean; score: number }> = [];
   private lastConfirmedAtMs = 0;
   private uncertainTimestamps: number[] = [];
 
@@ -61,11 +67,13 @@ export class MultiplePeopleDetectionModule {
   reset(): void {
     this.faceHistory = [];
     this.bodyHistory = [];
+    this.poseHistory = [];
     this.uncertainTimestamps = [];
   }
 
   evaluateFrame(params: {
     faces: ReadonlyArray<NormalizedFaceObservation>;
+    poses?: ReadonlyArray<NormalizedPoseObservation>;
     objectPredictions: ReadonlyArray<RawObjectPrediction>;
     frameWidth: number;
     frameHeight: number;
@@ -75,7 +83,7 @@ export class MultiplePeopleDetectionModule {
   }): MultiplePeopleEvaluationResult {
     const nowMs = params.nowMs ?? performance.now();
     const nowIso = params.nowIso ?? new Date().toISOString();
-    const objectSource = params.objectModelSource ?? "coco-ssd:mobilenet_v2";
+    const objectSource = params.objectModelSource ?? "mediapipe:efficientdet_lite2";
     const frameW = Math.max(1, params.frameWidth);
     const frameH = Math.max(1, params.frameHeight);
 
@@ -162,7 +170,35 @@ export class MultiplePeopleDetectionModule {
       }
     }
 
-    // 3. Cross-check: if 1 student face is visible and 1 strong person body box is
+    // 3. Deduplicate distinct upper-body poses from MediaPipe PoseLandmarker
+    //    Detects a second person standing beside/behind the student even when their head/face
+    //    is completely cropped out of the camera frame or touching the student's shoulder.
+    const distinctPoses: NormalizedPoseObservation[] = [];
+    const sortedPoses = [...(params.poses ?? [])]
+      .filter(
+        (p) =>
+          p.visibleUpperBodyLandmarks >= 3 &&
+          p.bbox.score >= 0.45 &&
+          p.bbox.width >= 0.08 &&
+          p.bbox.height >= 0.14,
+      )
+      .sort((a, b) => b.bbox.score - a.bbox.score);
+
+    for (const pose of sortedPoses) {
+      const overlapsExisting = distinctPoses.some((accepted) => {
+        const { iou } = computeIouAndContainment(accepted.bbox, pose.bbox);
+        const torsoDist = Math.hypot(
+          accepted.torsoCenterX - pose.torsoCenterX,
+          accepted.torsoCenterY - pose.torsoCenterY,
+        );
+        return torsoDist < 0.14 || iou >= 0.55;
+      });
+      if (!overlapsExisting) {
+        distinctPoses.push(pose);
+      }
+    }
+
+    // 4. Cross-check: if 1 student face is visible and 1 strong person body box is
     //    horizontally separated from that face (doesn't belong to the student), count as 2 people.
     let unmatchedSecondaryBodyScore = 0;
     if (distinctFaces.length === 1 && distinctPersons.length === 1) {
@@ -172,7 +208,7 @@ export class MultiplePeopleDetectionModule {
       const horizontallySeparated =
         faceCenterX < onlyPerson.x - 0.1 || faceCenterX > onlyPerson.x + onlyPerson.width + 0.1;
       const strongBodyBox =
-        onlyPerson.score >= Math.max(0.55, this.cfg.minPersonScore) &&
+        onlyPerson.score >= Math.max(0.5, this.cfg.minPersonScore) &&
         onlyPerson.width * onlyPerson.height >= 0.06 &&
         onlyPerson.height >= 0.25;
       if (horizontallySeparated && strongBodyBox) {
@@ -181,14 +217,16 @@ export class MultiplePeopleDetectionModule {
     }
 
     const multiByFaces = distinctFaces.length >= 2;
+    const multiByPoses = distinctPoses.length >= 2;
     const multiByBodies = distinctPersons.length >= 2 || unmatchedSecondaryBodyScore > 0;
     const estimatedPeopleCount = Math.max(
       distinctFaces.length,
+      distinctPoses.length,
       distinctPersons.length,
       unmatchedSecondaryBodyScore > 0 ? 2 : 0,
     );
 
-    const windowSize = Math.max(6, this.cfg.minConsecutiveFrames + 2);
+    const windowSize = Math.max(5, this.cfg.minConsecutiveFrames + 2);
     const minimumHits = Math.max(2, this.cfg.minConsecutiveFrames);
 
     this.faceHistory.push({
@@ -197,6 +235,15 @@ export class MultiplePeopleDetectionModule {
       score: multiByFaces ? distinctFaces[1]!.score : 0,
     });
     this.faceHistory = this.faceHistory
+      .filter((entry) => nowMs - entry.ts <= 3_000)
+      .slice(-windowSize);
+
+    this.poseHistory.push({
+      ts: nowMs,
+      detected: multiByPoses,
+      score: multiByPoses ? distinctPoses[1]!.bbox.score : 0,
+    });
+    this.poseHistory = this.poseHistory
       .filter((entry) => nowMs - entry.ts <= 3_000)
       .slice(-windowSize);
 
@@ -212,22 +259,32 @@ export class MultiplePeopleDetectionModule {
       .slice(-windowSize);
 
     const faceHits = this.faceHistory.filter((entry) => entry.detected);
+    const poseHits = this.poseHistory.filter((entry) => entry.detected);
     const bodyHits = this.bodyHistory.filter((entry) => entry.detected);
 
-    if (multiByFaces || multiByBodies) {
+    if (multiByFaces || multiByPoses || multiByBodies) {
       const cooledDown =
         this.lastConfirmedAtMs === 0 || nowMs - this.lastConfirmedAtMs >= this.cfg.cooldownMs;
       const confirmByFaces = faceHits.length >= minimumHits;
+      const confirmByPoses = poseHits.length >= minimumHits;
       const confirmByBodies = bodyHits.length >= minimumHits;
 
-      if (cooledDown && (confirmByFaces || confirmByBodies)) {
-        const confirmedByFaces = confirmByFaces;
-        const activeHits = confirmedByFaces ? faceHits : bodyHits;
+      if (cooledDown && (confirmByFaces || confirmByPoses || confirmByBodies)) {
+        const activeHits = confirmByFaces ? faceHits : confirmByPoses ? poseHits : bodyHits;
         const confirmedFrames = activeHits.length;
         const avgConfidence = Number(
           (activeHits.reduce((sum, entry) => sum + entry.score, 0) / confirmedFrames).toFixed(3),
         );
-        const source = confirmedByFaces ? "mediapipe:face_landmarker" : objectSource;
+        const source = confirmByFaces
+          ? "mediapipe:face_landmarker"
+          : confirmByPoses
+            ? "mediapipe:pose_landmarker_lite"
+            : objectSource;
+        const reasonLabel = confirmByFaces
+          ? `${distinctFaces.length} faces`
+          : confirmByPoses
+            ? `${distinctPoses.length} distinct human bodies/poses`
+            : `${Math.max(2, distinctPersons.length)} spatially separated people`;
         this.lastConfirmedAtMs = nowMs;
         this.reset();
 
@@ -241,12 +298,13 @@ export class MultiplePeopleDetectionModule {
             category: "CRITICAL_VIOLATION",
             confidence: avgConfidence,
             source,
-            description: `${estimatedPeopleCount} distinct people confirmed across ${confirmedFrames} camera frames (${confirmedByFaces ? `${distinctFaces.length} faces` : `${Math.max(2, distinctPersons.length)} spatially separated people`}).`,
+            description: `${estimatedPeopleCount} distinct people confirmed across ${confirmedFrames} camera frames (${reasonLabel}).`,
             studentMessage: "More than one person was detected.",
             occurredAtIso: nowIso,
             metadata: {
               estimatedPeopleCount,
               distinctFacesCount: distinctFaces.length,
+              distinctPosesCount: distinctPoses.length,
               distinctPersonsCount: Math.max(
                 distinctPersons.length,
                 unmatchedSecondaryBodyScore > 0 ? 2 : 0,
@@ -293,7 +351,7 @@ export class MultiplePeopleDetectionModule {
       confirmedEvent: null,
       uncertainSignal,
       estimatedPeopleCount,
-      hasMultipleCandidates: faceHits.length > 0 || bodyHits.length > 0,
+      hasMultipleCandidates: faceHits.length > 0 || poseHits.length > 0 || bodyHits.length > 0,
     };
   }
 }

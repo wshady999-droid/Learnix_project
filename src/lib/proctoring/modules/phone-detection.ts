@@ -18,12 +18,13 @@ export interface PhoneEvaluationResult {
 }
 
 const PHONE_CLASSES = new Set(["cell phone", "mobile phone", "phone"]);
+const SECONDARY_HANDHELD_CLASSES = new Set(["remote"]);
 
 /**
  * Module 1: Independent Phone Detection Module.
- * Uses COCO-SSD object predictions and requires consistent detection across
- * consecutive frames (never a single isolated frame) before confirming PHONE_DETECTED.
- * Uncertain detections are routed as non-stopping signals to SuspiciousBehaviorModule.
+ * Uses MediaPipe EfficientDet (or COCO-SSD fallback) object predictions and requires
+ * multi-frame confirmation across a rolling window (never a single isolated frame)
+ * before confirming PHONE_DETECTED.
  */
 export class PhoneDetectionModule {
   private readonly cfg: ProctoringConfig["phone"];
@@ -48,12 +49,35 @@ export class PhoneDetectionModule {
     predictions: ReadonlyArray<RawObjectPrediction>,
     nowMs: number = performance.now(),
     nowIso: string = new Date().toISOString(),
-    modelSource: string = "coco-ssd:mobilenet_v2",
+    modelSource: string = "mediapipe:efficientdet_lite2",
+    frameWidth?: number,
+    frameHeight?: number,
   ): PhoneEvaluationResult {
     let bestPhoneScore = 0;
+    const frameArea =
+      frameWidth && frameHeight && frameWidth > 0 && frameHeight > 0
+        ? frameWidth * frameHeight
+        : 0;
+
     for (const pred of predictions) {
-      if (PHONE_CLASSES.has(pred.class.toLowerCase()) && pred.score > bestPhoneScore) {
-        bestPhoneScore = pred.score;
+      const cls = pred.class.toLowerCase();
+      if (PHONE_CLASSES.has(cls)) {
+        if (pred.score > bestPhoneScore) {
+          bestPhoneScore = pred.score;
+        }
+      } else if (SECONDARY_HANDHELD_CLASSES.has(cls)) {
+        // Back-facing smartphones with large camera bumps or dark cases are often
+        // classified as "remote" by COCO-trained models. Require a phone-like size
+        // and slightly stricter confidence to avoid false positives on pens/cables.
+        const [, , bw, bh] = pred.bbox;
+        const areaRatio = frameArea > 0 ? (bw * bh) / frameArea : 0.05;
+        const isPhoneSized = areaRatio >= 0.012 && areaRatio <= 0.45;
+        if (isPhoneSized && pred.score >= Math.max(0.46, this.cfg.confirmThreshold + 0.1)) {
+          const normalizedScore = Math.max(this.cfg.confirmThreshold, pred.score - 0.08);
+          if (normalizedScore > bestPhoneScore) {
+            bestPhoneScore = normalizedScore;
+          }
+        }
       }
     }
 

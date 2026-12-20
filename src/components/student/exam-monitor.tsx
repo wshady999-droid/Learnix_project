@@ -1,8 +1,6 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import * as cocoSsd from "@tensorflow-models/coco-ssd";
-import * as tf from "@tensorflow/tfjs";
 
 import {
   computeSparseFrameMotion,
@@ -12,9 +10,13 @@ import {
   MultipleVoicesMonitor,
   PhoneDetectionModule,
   preloadExamFaceVisionEngine,
+  preloadExamObjectEngine,
+  preloadExamPoseEngine,
   SuspiciousBehaviorModule,
   type ExternalSuspiciousSignal,
   type FaceVisionEngine,
+  type ObjectVisionEngine,
+  type PoseVisionEngine,
   type ProctoringConfig,
   type ProctoringDetectionEvent,
 } from "@/lib/proctoring";
@@ -56,83 +58,37 @@ interface ExamMonitorProps {
   onDiagnosticsChange?: (diag: ProctoringEngineDiagnostics) => void;
 }
 
-let sharedDetectorInstance: cocoSsd.ObjectDetection | null = null;
-let sharedDetectorPromise: Promise<cocoSsd.ObjectDetection> | null = null;
-let sharedDetectorSource = "coco-ssd:mobilenet_v2";
-
 /**
- * Loads and warms up the singleton `mobilenet_v2` COCO-SSD object detector once per tab
- * (with automatic fallback to `lite_mobilenet_v2` if the full model fails to fetch).
+ * Loads and warms up the singleton object detector (MediaPipe EfficientDet-Lite2 with
+ * EfficientDet-Lite0 / COCO-SSD fallback) and multi-person PoseLandmarker once per tab.
  */
-export async function preloadExamPhoneDetector(): Promise<cocoSsd.ObjectDetection> {
-  if (sharedDetectorInstance) {
-    return sharedDetectorInstance;
-  }
-  if (sharedDetectorPromise) {
-    return sharedDetectorPromise;
-  }
-
-  sharedDetectorPromise = (async () => {
-    try {
-      if (tf.getBackend() !== "webgl") {
-        await tf.setBackend("webgl");
-      }
-      await tf.ready();
-    } catch {
-      await tf.setBackend("cpu");
-      await tf.ready();
-    }
-
-    let model: cocoSsd.ObjectDetection;
-    try {
-      model = await cocoSsd.load({ base: "mobilenet_v2" });
-      sharedDetectorSource = "coco-ssd:mobilenet_v2";
-    } catch {
-      model = await cocoSsd.load({ base: "lite_mobilenet_v2" });
-      sharedDetectorSource = "coco-ssd:lite_mobilenet_v2";
-    }
-
-    if (typeof document !== "undefined") {
-      try {
-        const warmupCanvas = document.createElement("canvas");
-        warmupCanvas.width = 64;
-        warmupCanvas.height = 64;
-        const ctx = warmupCanvas.getContext("2d");
-        if (ctx) {
-          ctx.fillStyle = "#000";
-          ctx.fillRect(0, 0, 64, 64);
-          await model.detect(warmupCanvas, 2, 0.5);
-        }
-      } catch {
-        // Non-fatal shader warmup failure
-      }
-    }
-
-    sharedDetectorInstance = model;
-    return model;
-  })().catch((err) => {
-    sharedDetectorPromise = null;
-    throw err;
-  });
-
-  return sharedDetectorPromise;
+export async function preloadExamPhoneDetector(): Promise<ObjectVisionEngine> {
+  const [objectEngine] = await Promise.all([
+    preloadExamObjectEngine(),
+    preloadExamPoseEngine().catch(() => null),
+  ]);
+  return objectEngine;
 }
 
 /**
- * Preloads both singleton AI vision engines (COCO-SSD object detector + MediaPipe FaceLandmarker)
- * during pre-exam verification so exam start/resumption has zero cold-start lag.
+ * Preloads all singleton AI vision engines (MediaPipe EfficientDet ObjectDetector +
+ * FaceLandmarker + PoseLandmarker) during pre-exam verification so exam start/resumption
+ * has zero cold-start lag.
  */
 export async function preloadExamProctoringModels(): Promise<{
-  objectDetector: cocoSsd.ObjectDetection | null;
+  objectEngine: ObjectVisionEngine;
   faceEngine: FaceVisionEngine;
+  poseEngine: PoseVisionEngine;
 }> {
-  const [objRes, faceEngine] = await Promise.all([
-    preloadExamPhoneDetector().catch(() => null),
+  const [objectEngine, faceEngine, poseEngine] = await Promise.all([
+    preloadExamObjectEngine(),
     preloadExamFaceVisionEngine(),
+    preloadExamPoseEngine(),
   ]);
   return {
-    objectDetector: objRes,
+    objectEngine,
     faceEngine,
+    poseEngine,
   };
 }
 
@@ -164,15 +120,16 @@ export default function ExamMonitor({
     tabFullscreen: { ...DEFAULT_PROCTORING_CONFIG.tabFullscreen, ...config?.tabFullscreen },
   };
 
-  const detectorRef = useRef<cocoSsd.ObjectDetection | null>(sharedDetectorInstance);
+  const objectEngineRef = useRef<ObjectVisionEngine | null>(null);
   const faceEngineRef = useRef<FaceVisionEngine | null>(null);
+  const poseEngineRef = useRef<PoseVisionEngine | null>(null);
   const captureCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const prevLumaRef = useRef<Uint8Array | null>(null);
   const pendingAudioSignalsRef = useRef<ExternalSuspiciousSignal[]>([]);
 
   const isInferencingRef = useRef(false);
   const mountedRef = useRef(true);
-  const statusRef = useRef<MonitorStatus>(sharedDetectorInstance ? "active" : "initializing");
+  const statusRef = useRef<MonitorStatus>("initializing");
   const audioActiveRef = useRef(false);
 
   const onCriticalRef = useRef(onCriticalViolation);
@@ -206,23 +163,29 @@ export default function ExamMonitor({
   useEffect(() => {
     if (!enabled) return;
     mountedRef.current = true;
-    setStatusSafe(sharedDetectorInstance ? "active" : "initializing");
+    setStatusSafe(
+      objectEngineRef.current && objectEngineRef.current.mode !== "unavailable"
+        ? "active"
+        : "initializing",
+    );
 
     let cancelled = false;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
     const loadModels = async () => {
       try {
-        const { objectDetector, faceEngine } = await preloadExamProctoringModels();
+        const { objectEngine, faceEngine, poseEngine } = await preloadExamProctoringModels();
         if (cancelled || !mountedRef.current) return;
-        detectorRef.current = objectDetector;
+        objectEngineRef.current = objectEngine;
         faceEngineRef.current = faceEngine;
-        if (objectDetector || faceEngine.mode !== "unavailable") {
+        poseEngineRef.current = poseEngine;
+        const objectReady = objectEngine.mode !== "unavailable";
+        if (objectReady || faceEngine.mode !== "unavailable") {
           setStatusSafe("active");
         } else {
           setStatusSafe("error");
         }
         onDiagnosticsRef.current?.({
-          objectModelReady: Boolean(objectDetector),
+          objectModelReady: objectReady,
           faceEngineMode: faceEngine.mode,
           audioMonitorActive: audioActiveRef.current,
           faceVisible: false,
@@ -231,7 +194,7 @@ export default function ExamMonitor({
           multiplePeopleCandidateInFrame: false,
           visionFrameEvaluated: false,
         });
-        if (!objectDetector || faceEngine.mode === "unavailable") {
+        if (!objectReady || faceEngine.mode === "unavailable") {
           retryTimer = setTimeout(() => void loadModels(), 5000);
         }
       } catch {
@@ -263,7 +226,9 @@ export default function ExamMonitor({
       if (!mountedRef.current) return;
       audioActiveRef.current = active;
       onDiagnosticsRef.current?.({
-        objectModelReady: Boolean(detectorRef.current),
+        objectModelReady: Boolean(
+          objectEngineRef.current && objectEngineRef.current.mode !== "unavailable",
+        ),
         faceEngineMode: faceEngineRef.current?.mode ?? "unavailable",
         audioMonitorActive: active,
         faceVisible: false,
@@ -340,9 +305,11 @@ export default function ExamMonitor({
     const runVisualCycle = async () => {
       if (cancelled) return;
 
-      const model = detectorRef.current;
+      const objectEngine = objectEngineRef.current;
       const faceEngine = faceEngineRef.current;
+      const poseEngine = poseEngineRef.current;
       const video = videoRef.current;
+      const objectAvailable = Boolean(objectEngine && objectEngine.mode !== "unavailable");
 
       if (
         statusRef.current === "initializing" ||
@@ -354,7 +321,7 @@ export default function ExamMonitor({
         video.ended ||
         !video.videoWidth ||
         !video.videoHeight ||
-        (!model && (!faceEngine || faceEngine.mode === "unavailable"))
+        (!objectAvailable && (!faceEngine || faceEngine.mode === "unavailable"))
       ) {
         scheduleNext();
         return;
@@ -401,15 +368,20 @@ export default function ExamMonitor({
 
         const nowMs = performance.now();
         const nowIso = new Date().toISOString();
-        const objectModelSource = sharedDetectorSource;
+        const objectModelSource = objectEngine?.source ?? "mediapipe:efficientdet_lite2";
         const minObjectScore = Math.min(
           mergedConfig.phone.minModelScore,
           mergedConfig.multiplePeople.uncertainPersonMinScore,
         );
 
-        // A. Run COCO-SSD object detection (phones + people)
-        const predictions = model
-          ? await model.detect(inferenceInput, mergedConfig.phone.maxNumBoxes, minObjectScore)
+        // A. Run object detection (MediaPipe EfficientDet-Lite2 -> EfficientDet-Lite0 -> COCO-SSD fallback)
+        const predictions = objectAvailable
+          ? await objectEngine!.detectObjects(
+              inferenceInput,
+              nowMs,
+              mergedConfig.phone.maxNumBoxes,
+              minObjectScore,
+            )
           : [];
 
         if (cancelled) return;
@@ -422,10 +394,10 @@ export default function ExamMonitor({
             ? "mediapipe:blaze_face_short_range"
             : "mediapipe:face_landmarker";
 
-        // Module 1: Phone Detection
-        const phoneRes = phoneModule.evaluateFrame(predictions, nowMs, nowIso, objectModelSource);
+        // C. Run MediaPipe PoseLandmarker (multi-body detection even when a second person's face is out of frame)
+        const poseAvailable = Boolean(poseEngine && poseEngine.mode !== "unavailable");
+        const poses = poseAvailable ? poseEngine!.detectPoses(inferenceInput, nowMs) : [];
 
-        // Module 2: Multiple People Detection
         const frameW =
           inferenceInput instanceof HTMLCanvasElement
             ? inferenceInput.width
@@ -435,8 +407,20 @@ export default function ExamMonitor({
             ? inferenceInput.height
             : Math.max(1, video.videoHeight);
 
+        // Module 1: Phone Detection
+        const phoneRes = phoneModule.evaluateFrame(
+          predictions,
+          nowMs,
+          nowIso,
+          objectModelSource,
+          frameW,
+          frameH,
+        );
+
+        // Module 2: Multiple People Detection (faces + multi-person poses + spatially separated bodies)
         const peopleRes = peopleModule.evaluateFrame({
           faces,
+          poses,
           objectPredictions: predictions,
           frameWidth: frameW,
           frameHeight: frameH,
@@ -456,7 +440,7 @@ export default function ExamMonitor({
 
         setStatusSafe("active");
         onDiagnosticsRef.current?.({
-          objectModelReady: Boolean(model),
+          objectModelReady: objectAvailable,
           faceEngineMode: faceEngine?.mode ?? "unavailable",
           audioMonitorActive: audioActiveRef.current,
           faceVisible: faceRes.isFacePresent,

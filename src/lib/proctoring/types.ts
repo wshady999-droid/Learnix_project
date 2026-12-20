@@ -104,3 +104,12 @@ export interface NormalizedFaceObservation {
   noseX: number;
   noseY: number;
 }
+
+export interface NormalizedPoseObservation {
+  bbox: BoundingBox2D;
+  /** Normalized torso/shoulder midpoint [0..1] */
+  torsoCenterX: number;
+  torsoCenterY: number;
+  /** Count of visible upper-body/torso landmarks (shoulders, elbows, wrists, hips) */
+  visibleUpperBodyLandmarks: number;
+}
