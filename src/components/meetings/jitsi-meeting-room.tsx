@@ -61,12 +61,6 @@ export function JitsiMeetingRoom({ meetingId }: { meetingId: string }) {
             window.prompt("Copy the meeting link:", link);
           }
         });
-        // Alone: your camera fills the screen. With others: you are the small picture on the right
-        const syncLayout = () =>
-          api.executeCommand("setTileView", { enabled: api.getNumberOfParticipants() <= 1 });
-        api.addListener("videoConferenceJoined", syncLayout);
-        api.addListener("participantJoined", syncLayout);
-        api.addListener("participantLeft", syncLayout);
         // Red hang-up button: the teacher ends the meeting, a student just leaves
         api.addListener("readyToClose", async () => {
           const isTeacher = window.location.pathname.startsWith("/teacher");
