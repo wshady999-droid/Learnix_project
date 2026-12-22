@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { useLocale } from "@/components/i18n/locale-provider";
 import { fetchMeetingCredentials } from "@/lib/meetings/client";
 
@@ -46,19 +47,26 @@ export function JitsiMeetingRoom({ meetingId }: { meetingId: string }) {
           height: "100%",
           configOverwrite: {
             disableSelfView: true,
+            subject: "Learnix Live Class",
             buttonsWithNotifyClick: [{ key: "invite", preventExecution: true }],
           },
         });
-        // زرار دعوة الناس بينسخ لينك موقعنا بدل لينك 8x8
+        // The invite button copies our own link instead of the 8x8 one
         api.addListener("toolbarButtonClicked", async ({ key }: { key: string }) => {
           if (key !== "invite") return;
           const link = `${window.location.origin}/meet/${meetingId}`;
           try {
             await navigator.clipboard.writeText(link);
-            window.alert(`اتنسخ لينك الميتنج:\n${link}`);
+            toast.success("Meeting link copied to clipboard");
           } catch {
-            window.prompt("انسخ لينك الميتنج:", link);
+            window.prompt("Copy the meeting link:", link);
           }
+        });
+        // Red hang-up button: the teacher ends the meeting, a student just leaves
+        api.addListener("readyToClose", async () => {
+          const isTeacher = window.location.pathname.startsWith("/teacher");
+          if (isTeacher) await fetch(`/api/meetings/${meetingId}/end`, { method: "POST" });
+          window.location.assign(isTeacher ? "/teacher/meetings" : "/student/meetings");
         });
         setLoading(false);
       } catch (e) {
@@ -78,7 +86,7 @@ export function JitsiMeetingRoom({ meetingId }: { meetingId: string }) {
   return (
     <div className="space-y-2">
       {loading && <p className="text-sm text-muted-foreground">{t.common.loading}</p>}
-      <div ref={containerRef} className="aspect-video w-full overflow-hidden rounded-2xl border" />
+      <div ref={containerRef} className="h-[calc(100dvh-15rem)] min-h-[360px] w-full overflow-hidden rounded-2xl border" />
     </div>
   );
 }
