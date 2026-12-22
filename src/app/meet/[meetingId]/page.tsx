@@ -27,7 +27,18 @@ export default async function MeetPage({ params }: { params: Promise<{ meetingId
     const { data } = await supabase.from("profiles").select("role").eq("id", user.id).single();
     const role = (data as { role: string } | null)?.role;
     const base = role === "teacher" || role === "admin" ? "teacher" : "student";
-    redirect(`/${base}/meetings/${encodeURIComponent(meetingId)}`);
+    // اللينك اللي جاي من دعوة المكالمة فيه اسم الغرفة، مش رقم الميتنج
+    let id = meetingId;
+    if (meetingId.startsWith("learnix-")) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data: meeting } = await (supabase as any)
+        .from("meetings")
+        .select("id")
+        .eq("room_name", meetingId)
+        .maybeSingle();
+      if (meeting) id = meeting.id;
+    }
+    redirect(`/${base}/meetings/${encodeURIComponent(id)}`);
   }
 
   return (
