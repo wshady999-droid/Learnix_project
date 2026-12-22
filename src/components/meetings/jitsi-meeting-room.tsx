@@ -61,18 +61,12 @@ export function JitsiMeetingRoom({ meetingId }: { meetingId: string }) {
             window.prompt("Copy the meeting link:", link);
           }
         });
-        // Hide the small thumbnail only while you are alone, so your own camera stays on the big screen
-        let stripHidden = false;
-        const syncFilmstrip = () => {
-          const alone = api.getNumberOfParticipants() <= 1;
-          if (alone !== stripHidden) {
-            api.executeCommand("toggleFilmStrip");
-            stripHidden = alone;
-          }
-        };
-        api.addListener("videoConferenceJoined", syncFilmstrip);
-        api.addListener("participantJoined", syncFilmstrip);
-        api.addListener("participantLeft", syncFilmstrip);
+        // Alone: your camera fills the screen. With others: you are the small picture on the right
+        const syncLayout = () =>
+          api.executeCommand("setTileView", { enabled: api.getNumberOfParticipants() <= 1 });
+        api.addListener("videoConferenceJoined", syncLayout);
+        api.addListener("participantJoined", syncLayout);
+        api.addListener("participantLeft", syncLayout);
         // Red hang-up button: the teacher ends the meeting, a student just leaves
         api.addListener("readyToClose", async () => {
           const isTeacher = window.location.pathname.startsWith("/teacher");
@@ -97,7 +91,7 @@ export function JitsiMeetingRoom({ meetingId }: { meetingId: string }) {
   return (
     <div className="space-y-2">
       {loading && <p className="text-sm text-muted-foreground">{t.common.loading}</p>}
-      <div ref={containerRef} className="h-[calc(100dvh-15rem)] min-h-[360px] w-full overflow-hidden rounded-2xl border" />
+      <div ref={containerRef} className="h-[calc(100dvh-19rem)] min-h-[320px] w-full overflow-hidden rounded-2xl border" />
     </div>
   );
 }
