@@ -47,6 +47,9 @@ export function JitsiMeetingRoom({ meetingId }: { meetingId: string }) {
           height: "100%",
           configOverwrite: {
             subject: "Learnix Live Class",
+            // Always show my own video (clears a saved "Hide self view") and remove that option
+            disableSelfView: false,
+            disableSelfViewSettings: true,
             buttonsWithNotifyClick: [{ key: "invite", preventExecution: true }],
           },
         });
