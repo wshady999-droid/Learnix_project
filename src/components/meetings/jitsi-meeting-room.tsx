@@ -46,7 +46,6 @@ export function JitsiMeetingRoom({ meetingId }: { meetingId: string }) {
           width: "100%",
           height: "100%",
           configOverwrite: {
-            disableSelfView: true,
             subject: "Learnix Live Class",
             buttonsWithNotifyClick: [{ key: "invite", preventExecution: true }],
           },
@@ -62,6 +61,18 @@ export function JitsiMeetingRoom({ meetingId }: { meetingId: string }) {
             window.prompt("Copy the meeting link:", link);
           }
         });
+        // Hide the small thumbnail only while you are alone, so your own camera stays on the big screen
+        let stripHidden = false;
+        const syncFilmstrip = () => {
+          const alone = api.getNumberOfParticipants() <= 1;
+          if (alone !== stripHidden) {
+            api.executeCommand("toggleFilmStrip");
+            stripHidden = alone;
+          }
+        };
+        api.addListener("videoConferenceJoined", syncFilmstrip);
+        api.addListener("participantJoined", syncFilmstrip);
+        api.addListener("participantLeft", syncFilmstrip);
         // Red hang-up button: the teacher ends the meeting, a student just leaves
         api.addListener("readyToClose", async () => {
           const isTeacher = window.location.pathname.startsWith("/teacher");
