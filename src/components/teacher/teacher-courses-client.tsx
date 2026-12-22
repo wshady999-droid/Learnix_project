@@ -69,6 +69,7 @@ import { cn } from "@/lib/utils";
 import type { TableRow as DbTableRow } from "@/services/db/utils";
 import {
   teacherDeleteChapterAction,
+  teacherDeleteCourseAction,
   teacherDeleteLessonAction,
   teacherReorderChapterAction,
   teacherReorderLessonAction,
@@ -476,6 +477,28 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
           ? "Course published to students."
           : "Course unpublished to draft.",
       );
+      router.refresh();
+    });
+  }
+
+  function handleDeleteCourse(course: DbTableRow<"courses">) {
+    if (
+      !window.confirm(
+        `Are you sure you want to permanently delete "${course.title}" and all its chapters, lessons, and content?`,
+      )
+    ) {
+      return;
+    }
+    startTransition(async () => {
+      const res = await teacherDeleteCourseAction({ courseId: course.id });
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      if (selectedCourseId === course.id) {
+        setSelectedCourseId("");
+      }
+      toast.success("Course deleted permanently.");
       router.refresh();
     });
   }
@@ -1016,6 +1039,16 @@ export function TeacherCoursesClient({ data }: TeacherCoursesClientProps) {
                         >
                           <Edit3 className="size-3.5" />
                           <span>{t.common.edit}</span>
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          disabled={isPending}
+                          onClick={() => handleDeleteCourse(course)}
+                          aria-label={`Delete ${course.title}`}
+                        >
+                          <Trash2 className="size-3.5" />
                         </Button>
                       </div>
                     </CardFooter>

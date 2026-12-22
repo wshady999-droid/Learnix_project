@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useRef } from "react";
+import { toast } from "sonner";
 import { useLocale } from "@/components/i18n/locale-provider";
 import { Button } from "@/components/ui/button";
 import { Download, CheckCircle2, XCircle } from "lucide-react";
@@ -44,6 +45,42 @@ function getInitialInstalled(): boolean {
   return localStorage.getItem("learnix-pwa-installed") === "true";
 }
 
+// Capture beforeinstallprompt globally so lazy-mounted buttons (e.g. inside dropdown menus)
+// never miss the event that fired on initial page load.
+let sharedDeferredPrompt: BeforeInstallPromptEvent | null = null;
+const promptSubscribers = new Set<(ev: BeforeInstallPromptEvent | null) => void>();
+let globalListenerAttached = false;
+
+function ensureGlobalPwaListeners() {
+  if (typeof window === "undefined" || globalListenerAttached) return;
+  globalListenerAttached = true;
+
+  window.addEventListener("beforeinstallprompt", (e: Event) => {
+    e.preventDefault();
+    sharedDeferredPrompt = e as BeforeInstallPromptEvent;
+    try {
+      localStorage.removeItem("learnix-pwa-installed");
+    } catch {
+      // Ignore storage access errors
+    }
+    promptSubscribers.forEach((cb) => cb(sharedDeferredPrompt));
+  });
+
+  window.addEventListener("appinstalled", () => {
+    sharedDeferredPrompt = null;
+    try {
+      localStorage.setItem("learnix-pwa-installed", "true");
+    } catch {
+      // Ignore storage access errors
+    }
+    promptSubscribers.forEach((cb) => cb(null));
+  });
+}
+
+if (typeof window !== "undefined") {
+  ensureGlobalPwaListeners();
+}
+
 export function PWAInstallButton({
   className,
   variant = "default",
@@ -62,22 +99,35 @@ export function PWAInstallButton({
   const [hasPromptSupport, setHasPromptSupport] = useState(false);
 
   useEffect(() => {
+    ensureGlobalPwaListeners();
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setMounted(true);
     setIsIOS(getInitialIOS());
     setIsStandalone(getInitialStandalone());
-    setIsInstalled(getInitialInstalled());
+
+    if (sharedDeferredPrompt) {
+      deferredPrompt.current = sharedDeferredPrompt;
+      setShowButton(true);
+      setHasPromptSupport(true);
+      setIsInstalled(false);
+      setInstallState("idle");
+    } else {
+      setIsInstalled(getInitialInstalled());
+    }
   }, []);
 
   // Listen for beforeinstallprompt event
   useEffect(() => {
-    const handleBeforeInstallPrompt = (e: Event) => {
-      e.preventDefault();
-      deferredPrompt.current = e as BeforeInstallPromptEvent;
-      setShowButton(true);
-      setHasPromptSupport(true);
-      setInstallState("idle");
+    const syncPrompt = (ev: BeforeInstallPromptEvent | null) => {
+      deferredPrompt.current = ev;
+      if (ev) {
+        setShowButton(true);
+        setHasPromptSupport(true);
+        setIsInstalled(false);
+        setInstallState("idle");
+      }
     };
+    promptSubscribers.add(syncPrompt);
 
     const handleAppInstalled = () => {
       setIsInstalled(true);
@@ -86,23 +136,23 @@ export function PWAInstallButton({
       console.log("[PWA] Learnix was installed");
     };
 
-    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
     window.addEventListener("appinstalled", handleAppInstalled);
 
     return () => {
-      window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+      promptSubscribers.delete(syncPrompt);
       window.removeEventListener("appinstalled", handleAppInstalled);
     };
   }, []);
 
   const handleInstallClick = useCallback(async () => {
+    const promptEvent = deferredPrompt.current ?? sharedDeferredPrompt;
     // If we have a deferred prompt, use it
-    if (deferredPrompt.current) {
+    if (promptEvent) {
       setInstallState("prompting");
 
       try {
-        await deferredPrompt.current.prompt();
-        const choiceResult = await deferredPrompt.current.userChoice;
+        await promptEvent.prompt();
+        const choiceResult = await promptEvent.userChoice;
 
         if (choiceResult.outcome === "accepted") {
           setIsInstalled(true);
@@ -110,6 +160,7 @@ export function PWAInstallButton({
           setInstallState("installed");
           localStorage.setItem("learnix-pwa-installed", "true");
           deferredPrompt.current = null;
+          sharedDeferredPrompt = null;
         } else {
           setInstallState("dismissed");
           setTimeout(() => setInstallState("idle"), 3000);
@@ -128,9 +179,10 @@ export function PWAInstallButton({
     } else {
       // For non-iOS without prompt support, show guidance
       setInstallState("unsupported");
+      toast.info(t.pwa.installUnavailable || "Click the install icon in your browser's address bar to install Learnix.");
       setTimeout(() => setInstallState("idle"), 5000);
     }
-  }, [isIOS]);
+  }, [isIOS, t.pwa.installUnavailable]);
 
   // Don't render if already installed and running in standalone mode
   if (!mounted) {
@@ -357,6 +409,7 @@ export function PWAInstallProvider({ children }: { children: React.ReactNode }) 
   const [showIOSGuide, setShowIOSGuide] = useState(false);
 
   useEffect(() => {
+    ensureGlobalPwaListeners();
     const handleOpen = () => setShowIOSGuide(true);
     window.addEventListener("pwa-open-ios-guide", handleOpen);
     return () => window.removeEventListener("pwa-open-ios-guide", handleOpen);

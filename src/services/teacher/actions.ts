@@ -345,6 +345,41 @@ export async function teacherToggleCourseStatusAction(params: {
   return { ok: true, data: { status: data.status } };
 }
 
+export async function teacherDeleteCourseAction(params: {
+  courseId: string;
+}): Promise<ServiceResult<{ deleted: boolean }>> {
+  const auth = await requireRole(["teacher", "admin"]);
+  if (!auth.ok) return auth;
+
+  const allowed = await verifyTeacherOwnsCourse({
+    courseId: params.courseId,
+    userId: auth.data.userId,
+    role: auth.data.role,
+  });
+  if (!allowed) {
+    return { ok: false, error: "You do not own this course." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase
+    .from("courses")
+    .delete()
+    .eq("id", params.courseId);
+
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath("/teacher");
+  revalidatePath("/teacher/courses");
+  revalidatePath("/teacher/exams");
+  revalidatePath("/teacher/assignments");
+  revalidatePath("/student");
+  revalidatePath("/student/courses");
+  revalidatePath("/student/my-learning");
+  revalidatePath("/student/exams");
+  revalidatePath("/student/assignments");
+  return { ok: true, data: { deleted: true } };
+}
+
 const saveChapterSchema = z.object({
   id: z.string().uuid().optional(),
   courseId: z.string().uuid(),
