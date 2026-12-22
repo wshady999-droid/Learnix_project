@@ -17,6 +17,12 @@ import "./globals.css";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
+const ogImage = {
+  url: "https://learnix-project-delta.vercel.app/og-learnix.jpg",
+  width: 1200,
+  height: 630,
+};
+
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
@@ -42,11 +48,13 @@ export const metadata: Metadata = {
     description:
       "Structured online courses, smart examinations, real-time analytics, and a context-aware AI tutor inside one secure learning environment.",
     url: siteUrl,
+    images: [ogImage],
     locale: "en_US",
     alternateLocale: ["ar_SA", "de_DE", "it_IT", "fr_FR"],
   },
   twitter: {
     card: "summary_large_image",
+    images: [ogImage.url],
     title: "Learnix | AI-Powered Educational Platform",
     description:
       "Structured online courses, smart examinations, real-time analytics, and a context-aware AI tutor inside one secure learning environment.",

@@ -6,7 +6,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 const siteUrl = "https://learnix-project-delta.vercel.app";
 const title = "Learnix | Live Meeting";
 const description = "Join the live class on Learnix.";
-const image = { url: `${siteUrl}/learnix-hero.jpg`, width: 1200, height: 720 };
+const image = { url: `${siteUrl}/og-learnix.jpg`, width: 1200, height: 630 };
 
 export const metadata: Metadata = {
   title: { absolute: title },
