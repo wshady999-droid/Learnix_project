@@ -1,4 +1,5 @@
 {
+  "regions": ["dub1"],
   "functions": {
     "app/api/ai/teacher/route.ts": {
       "maxDuration": 60,

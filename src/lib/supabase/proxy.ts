@@ -55,7 +55,10 @@ function isPublicSkipPath(pathname: string): boolean {
  * route boundaries (`/admin`, `/teacher`, `/student`) using trusted `public.profiles` records.
  */
 export async function updateSession(request: NextRequest) {
-  let supabaseResponse = NextResponse.next({ request });
+  // Never trust any client-supplied internal profile header
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.delete("x-learnix-profile");
+  let supabaseResponse = NextResponse.next({ request: { headers: requestHeaders } });
 
   if (!isSupabaseConfigured()) {
     return supabaseResponse;
@@ -93,7 +96,7 @@ export async function updateSession(request: NextRequest) {
         },
         setAll(cookiesToSet, headers) {
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-          supabaseResponse = NextResponse.next({ request });
+          supabaseResponse = NextResponse.next({ request: { headers: requestHeaders } });
           cookiesToSet.forEach(({ name, value, options }) =>
             supabaseResponse.cookies.set(name, value, options),
           );
@@ -123,7 +126,7 @@ export async function updateSession(request: NextRequest) {
   if (isProtectedPath(pathname) || isAuthEntryPath(pathname)) {
     const { data: profile } = await supabase
       .from("profiles")
-      .select("role, status")
+      .select("id, full_name, email, avatar_url, role, status")
       .eq("id", userId)
       .maybeSingle();
 
@@ -133,6 +136,15 @@ export async function updateSession(request: NextRequest) {
       suspendedUrl.pathname = "/login";
       suspendedUrl.searchParams.set("reason", "suspended");
       return copySupabaseCookies(supabaseResponse, NextResponse.redirect(suspendedUrl));
+    }
+
+    if (profile) {
+      const encoded = Buffer.from(JSON.stringify(profile), "utf8").toString("base64url");
+      requestHeaders.set("x-learnix-profile", encoded);
+      supabaseResponse = copySupabaseCookies(
+        supabaseResponse,
+        NextResponse.next({ request: { headers: requestHeaders } }),
+      );
     }
 
     const trustedRole = profile?.role ?? "student";

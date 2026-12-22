@@ -1,6 +1,7 @@
 import "server-only";
 
 import { cache } from "react";
+import { headers } from "next/headers";
 import { connection } from "next/server";
 
 import { isSupabaseConfigured } from "@/lib/env";
@@ -41,6 +42,26 @@ export const getCachedCallerProfile = cache(async () => {
     }
 
     const userId = claimsData.claims.sub;
+
+    // Reuse the verified profile already loaded by proxy.ts for this request
+    try {
+      const hdrs = await headers();
+      const encodedProfile = hdrs.get("x-learnix-profile");
+      if (encodedProfile) {
+        const parsed = JSON.parse(
+          Buffer.from(encodedProfile, "base64url").toString("utf8"),
+        ) as Pick<
+          TableRow<"profiles">,
+          "id" | "full_name" | "email" | "avatar_url" | "role" | "status"
+        >;
+        if (parsed && parsed.id === userId) {
+          return { userId, profile: parsed, error: null as string | null };
+        }
+      }
+    } catch {
+      // Fall back to direct profile query below
+    }
+
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
       .select("id, full_name, email, avatar_url, role, status")
