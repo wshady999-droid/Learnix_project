@@ -56,7 +56,8 @@ export function JitsiMeetingRoom({ meetingId }: { meetingId: string }) {
         // The invite button copies our own link instead of the 8x8 one
         api.addListener("toolbarButtonClicked", async ({ key }: { key: string }) => {
           if (key !== "invite") return;
-          const link = `${window.location.origin}/meet/${meetingId}`;
+          // Always share the public domain: per-deployment Vercel URLs ask for a Vercel login
+          const link = `https://learnix-project-delta.vercel.app/meet/${meetingId}`;
           try {
             await navigator.clipboard.writeText(link);
             toast.success("Meeting link copied to clipboard");
