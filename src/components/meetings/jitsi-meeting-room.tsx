@@ -44,7 +44,21 @@ export function JitsiMeetingRoom({ meetingId }: { meetingId: string }) {
           parentNode: containerRef.current,
           width: "100%",
           height: "100%",
-          configOverwrite: { disableSelfView: true },
+          configOverwrite: {
+            disableSelfView: true,
+            buttonsWithNotifyClick: [{ key: "invite", preventExecution: true }],
+          },
+        });
+        // زرار دعوة الناس بينسخ لينك موقعنا بدل لينك 8x8
+        api.addListener("toolbarButtonClicked", async ({ key }: { key: string }) => {
+          if (key !== "invite") return;
+          const link = `${window.location.origin}/meet/${meetingId}`;
+          try {
+            await navigator.clipboard.writeText(link);
+            window.alert(`اتنسخ لينك الميتنج:\n${link}`);
+          } catch {
+            window.prompt("انسخ لينك الميتنج:", link);
+          }
         });
         setLoading(false);
       } catch (e) {
