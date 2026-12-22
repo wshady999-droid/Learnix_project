@@ -16,6 +16,12 @@ export function JitsiMeetingRoom({ meetingId }: { meetingId: string }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [copied, setCopied] = useState(false);
+
+  const copyLink = async () => {
+    await navigator.clipboard.writeText(`${window.location.origin}/meet/${meetingId}`);
+    setCopied(true);
+  };
 
   useEffect(() => {
     let api: any = null;
@@ -45,6 +51,7 @@ export function JitsiMeetingRoom({ meetingId }: { meetingId: string }) {
           parentNode: containerRef.current,
           width: "100%",
           height: "100%",
+          configOverwrite: { disableInviteFunctions: true },
         });
         setLoading(false);
       } catch (e) {
@@ -64,6 +71,9 @@ export function JitsiMeetingRoom({ meetingId }: { meetingId: string }) {
   return (
     <div className="space-y-2">
       {loading && <p className="text-sm text-muted-foreground">{t.common.loading}</p>}
+      <button type="button" onClick={copyLink} className="rounded-md border px-3 py-2 text-sm">
+        {copied ? "اتنسخ ✓" : "نسخ لينك الميتنج"}
+      </button>
       <div ref={containerRef} className="aspect-video w-full overflow-hidden rounded-2xl border" />
     </div>
   );
