@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useLocale } from "@/components/i18n/locale-provider";
 import { fetchMeetingCredentials } from "@/lib/meetings/client";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 declare global {
   interface Window {
@@ -81,6 +82,37 @@ export function JitsiMeetingRoom({ meetingId }: { meetingId: string }) {
     return () => {
       active = false;
       if (api) api.dispose();
+    };
+  }, [meetingId]);
+
+  // If the teacher ends or deletes the meeting while a student is inside, exit immediately
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (window.location.pathname.startsWith("/teacher")) return;
+
+    const supabase = createSupabaseBrowserClient();
+    const channel = supabase
+      .channel(`meeting-room-status-${meetingId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "meetings",
+          filter: `id=eq.${meetingId}`,
+        },
+        (payload) => {
+          const nextStatus = (payload.new as { status?: string } | null)?.status;
+          if (payload.eventType === "DELETE" || (nextStatus && nextStatus !== "live")) {
+            toast.info("The meeting has been ended by the instructor.");
+            window.location.assign("/student/meetings");
+          }
+        },
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
     };
   }, [meetingId]);
 

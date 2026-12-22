@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { useLocale } from "@/components/i18n/locale-provider";
 import { MeetingListState } from "@/components/meetings/meeting-list-state";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type Meeting = {
   id: string;
@@ -17,23 +18,47 @@ export default function StudentCourseMeetingsPage({ params }: { params: { course
   const [status, setStatus] = useState<"loading" | "error" | "empty" | "ready">("loading");
   const [meetings, setMeetings] = useState<Meeting[]>([]);
 
-  const load = useCallback(async () => {
-    setStatus("loading");
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setStatus("loading");
     try {
       const res = await fetch(`/api/meetings?courseId=${params.courseId}`);
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed");
-      setMeetings(data.meetings || []);
-      setStatus((data.meetings || []).length ? "ready" : "empty");
+      const liveMeetings = (data.meetings || []).filter((m: Meeting) => m.status === "live");
+      setMeetings(liveMeetings);
+      setStatus(liveMeetings.length ? "ready" : "empty");
     } catch {
-      setStatus("error");
+      if (!silent) setStatus("error");
     }
   }, [params.courseId]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    load();
-  }, [load]);
+    void load();
+    const supabase = createSupabaseBrowserClient();
+    const channel = supabase
+      .channel(`student-course-meetings-${params.courseId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "meetings",
+          filter: `course_id=eq.${params.courseId}`,
+        },
+        () => {
+          void load(true);
+        },
+      )
+      .subscribe();
+    const poll = setInterval(() => {
+      void load(true);
+    }, 10_000);
+    return () => {
+      clearInterval(poll);
+      void supabase.removeChannel(channel);
+    };
+  }, [load, params.courseId]);
 
   return (
     <div className="space-y-6">

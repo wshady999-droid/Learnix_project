@@ -111,7 +111,7 @@ function hasCurrentClearPreflight(
 ): boolean {
   return Boolean(
     diagnostics &&
-      now - diagnostics.evaluatedAt <= 1500 &&
+      now - diagnostics.evaluatedAt <= 5000 &&
       isClearPreflightVision(diagnostics, requireAudio),
   );
 }
@@ -416,7 +416,9 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
     setAudioMonitorActive(diagnostics.audioMonitorActive);
     if (!diagnostics.objectModelReady || diagnostics.faceEngineMode === "unavailable") {
       setPreflightReady(false);
-      setPreflightCheckState("unavailable");
+      setPreflightCheckState(
+        monitorStatus === "initializing" ? "waiting" : "unavailable",
+      );
     } else if (!diagnostics.visionFrameEvaluated) {
       setPreflightReady(false);
       setPreflightCheckState("waiting");
@@ -439,7 +441,7 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
       setPreflightReady(true);
       setPreflightCheckState("ready");
     }
-  }, [data.exam.voice_monitoring_enabled]);
+  }, [data.exam.voice_monitoring_enabled, monitorStatus]);
 
   const handleActiveProctoringDiagnostics = useCallback(
     (diagnostics: ProctoringEngineDiagnostics) => {
@@ -855,7 +857,7 @@ export function StudentExamRunnerClient({ data }: StudentExamRunnerClientProps) 
       }
 
       if (
-        now - diagnostics.evaluatedAt > 1500 ||
+        now - diagnostics.evaluatedAt > 5000 ||
         !diagnostics.objectModelReady ||
         diagnostics.faceEngineMode === "unavailable"
       ) {

@@ -30,9 +30,10 @@ export async function POST(
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  await supabase
+  const { error } = await supabase
     .from("meetings" as any)
     .update({ status: "ended" })
     .eq("id", meetingId);
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ ok: true });
 }

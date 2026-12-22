@@ -225,6 +225,10 @@ export default function ExamMonitor({
     const reportAudioState = (active: boolean) => {
       if (!mountedRef.current) return;
       audioActiveRef.current = active;
+      // Avoid emitting false "unavailable" diagnostics before loadModels() completes
+      if (!objectEngineRef.current && !faceEngineRef.current) {
+        return;
+      }
       onDiagnosticsRef.current?.({
         objectModelReady: Boolean(
           objectEngineRef.current && objectEngineRef.current.mode !== "unavailable",
@@ -289,6 +293,9 @@ export default function ExamMonitor({
         void runVisualCycle();
       }, delayMs);
     };
+
+    const hasCriticalHandler = () =>
+      Boolean(onCriticalRef.current || onPhoneDetectedRef.current);
 
     const emitCritical = (ev: ProctoringDetectionEvent) => {
       if (onCriticalRef.current) {
@@ -451,17 +458,22 @@ export default function ExamMonitor({
           visionFrameEvaluated: true,
         });
 
-        if (phoneRes.confirmedEvent) {
-          emitCritical(phoneRes.confirmedEvent);
-          return;
-        }
-        if (peopleRes.confirmedEvent) {
-          emitCritical(peopleRes.confirmedEvent);
-          return;
-        }
-        if (faceRes.confirmedEvent) {
-          emitCritical(faceRes.confirmedEvent);
-          return;
+        // Only halt the visual loop when a critical-violation handler is attached
+        // (active exam). In preflight/diagnostic mode, keep polling so the UI recovers
+        // as soon as the object/extra person leaves or the face returns.
+        if (hasCriticalHandler()) {
+          if (phoneRes.confirmedEvent) {
+            emitCritical(phoneRes.confirmedEvent);
+            return;
+          }
+          if (peopleRes.confirmedEvent) {
+            emitCritical(peopleRes.confirmedEvent);
+            return;
+          }
+          if (faceRes.confirmedEvent) {
+            emitCritical(faceRes.confirmedEvent);
+            return;
+          }
         }
 
         // Module 5: Suspicious Behavior Monitoring (warnings only, deduplicated with cooldowns)
@@ -512,7 +524,8 @@ export default function ExamMonitor({
         if (phoneRes.hasCandidateInFrame || peopleRes.hasMultipleCandidates) {
           nextDelay = mergedConfig.fastConfirmationIntervalMs;
         }
-      } catch {
+      } catch (err) {
+        console.warn("[ExamMonitor] visual inference cycle error:", err);
         setStatusSafe("temporarily_unavailable");
         nextDelay = Math.max(1000, mergedConfig.visualInferenceIntervalMs);
       } finally {

@@ -9,6 +9,7 @@ interface MeetingRow {
   teacher_id: string;
   course_id: string;
   status: string;
+  scheduled_end: string;
 }
 
 interface ProfileRow {
@@ -38,7 +39,10 @@ export async function POST(
     .single();
 
   if (meetingError || !meeting) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  if ((meeting as MeetingRow).status !== "live")
+  if (
+    (meeting as MeetingRow).status !== "live" ||
+    new Date((meeting as MeetingRow).scheduled_end).getTime() <= Date.now()
+  )
     return NextResponse.json({ error: "Meeting not available" }, { status: 403 });
 
   const { data: profile, error: profileError } = (await supabase

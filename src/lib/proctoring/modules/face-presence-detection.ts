@@ -1,5 +1,6 @@
 import { DEFAULT_PROCTORING_CONFIG, type ProctoringConfig } from "../config";
 import type { NormalizedFaceObservation, ProctoringDetectionEvent } from "../types";
+import { runWithTfliteInfoFilter } from "./tflite-log-filter";
 
 export interface FacePresenceEvaluationResult {
   confirmedEvent: ProctoringDetectionEvent | null;
@@ -147,7 +148,9 @@ export async function preloadExamFaceVisionEngine(): Promise<FaceVisionEngine> {
           detectFaces: (source, timestampMs) => {
             const safeTs = Math.max(lastMonotonicVideoTs + 1, Math.floor(timestampMs));
             lastMonotonicVideoTs = safeTs;
-            const res = landmarker.detectForVideo(source, safeTs);
+            const res = runWithTfliteInfoFilter(() =>
+              landmarker.detectForVideo(source, safeTs),
+            );
             const out: NormalizedFaceObservation[] = [];
             for (const lm of res.faceLandmarks ?? []) {
               const obs = landmarksToFaceObservation(lm);
@@ -182,7 +185,9 @@ export async function preloadExamFaceVisionEngine(): Promise<FaceVisionEngine> {
               source instanceof HTMLVideoElement
                 ? Math.max(1, source.videoHeight)
                 : Math.max(1, source.height);
-            const res = detector.detectForVideo(source, safeTs);
+            const res = runWithTfliteInfoFilter(() =>
+              detector.detectForVideo(source, safeTs),
+            );
             return (res.detections ?? [])
               .filter((d) => Boolean(d.boundingBox))
               .map((d) => {

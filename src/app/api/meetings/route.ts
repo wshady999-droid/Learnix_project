@@ -88,6 +88,7 @@ export async function GET(request: Request) {
     query = query.eq("teacher_id", user.id);
     if (courseId) query = query.eq("course_id", courseId);
   } else {
+    query = query.eq("status", "live").gt("scheduled_end", new Date().toISOString());
     if (!courseId) {
       const { data: enrollments } = await supabase
         .from("course_enrollments")

@@ -1,5 +1,6 @@
 import type { NormalizedPoseObservation } from "../types";
 import type { RawObjectPrediction } from "./phone-detection";
+import { runWithTfliteInfoFilter } from "./tflite-log-filter";
 
 export interface ObjectVisionEngine {
   mode:
@@ -177,7 +178,7 @@ export async function preloadExamObjectEngine(): Promise<ObjectVisionEngine> {
           runningMode: "VIDEO",
           scoreThreshold: 0.22,
           maxResults: 15,
-          categoryAllowlist: ["person", "cell phone", "remote"],
+          categoryAllowlist: ["person", "cell phone"],
         });
 
         return {
@@ -186,7 +187,9 @@ export async function preloadExamObjectEngine(): Promise<ObjectVisionEngine> {
           detectObjects: async (frameSource, timestampMs, maxNumBoxes, minScore) => {
             const safeTs = Math.max(lastObjectVideoTs + 1, Math.floor(timestampMs));
             lastObjectVideoTs = safeTs;
-            const res = detector.detectForVideo(frameSource, safeTs);
+            const res = runWithTfliteInfoFilter(() =>
+              detector.detectForVideo(frameSource, safeTs),
+            );
             const predictions: RawObjectPrediction[] = [];
             for (const det of res.detections ?? []) {
               const box = det.boundingBox;
@@ -266,6 +269,7 @@ export async function preloadExamObjectEngine(): Promise<ObjectVisionEngine> {
         sharedObjectEngine = engine;
         return engine;
       } catch {
+        sharedObjectEnginePromise = null;
         return {
           mode: "unavailable",
           source: "unavailable",
@@ -315,7 +319,9 @@ export async function preloadExamPoseEngine(): Promise<PoseVisionEngine> {
         detectPoses: (frameSource, timestampMs) => {
           const safeTs = Math.max(lastPoseVideoTs + 1, Math.floor(timestampMs));
           lastPoseVideoTs = safeTs;
-          const res = landmarker.detectForVideo(frameSource, safeTs);
+          const res = runWithTfliteInfoFilter(() =>
+            landmarker.detectForVideo(frameSource, safeTs),
+          );
           const observations: NormalizedPoseObservation[] = [];
           for (const pose of res.landmarks ?? []) {
             const obs = poseLandmarksToObservation(pose);
@@ -328,6 +334,7 @@ export async function preloadExamPoseEngine(): Promise<PoseVisionEngine> {
       sharedPoseEngine = engine;
       return engine;
     } catch {
+      sharedPoseEnginePromise = null;
       return {
         mode: "unavailable",
         source: "unavailable",

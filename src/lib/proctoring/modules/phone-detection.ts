@@ -18,7 +18,6 @@ export interface PhoneEvaluationResult {
 }
 
 const PHONE_CLASSES = new Set(["cell phone", "mobile phone", "phone"]);
-const SECONDARY_HANDHELD_CLASSES = new Set(["remote"]);
 
 /**
  * Module 1: Independent Phone Detection Module.
@@ -50,33 +49,16 @@ export class PhoneDetectionModule {
     nowMs: number = performance.now(),
     nowIso: string = new Date().toISOString(),
     modelSource: string = "mediapipe:efficientdet_lite2",
-    frameWidth?: number,
-    frameHeight?: number,
+    _frameWidth?: number,
+    _frameHeight?: number,
   ): PhoneEvaluationResult {
     let bestPhoneScore = 0;
-    const frameArea =
-      frameWidth && frameHeight && frameWidth > 0 && frameHeight > 0
-        ? frameWidth * frameHeight
-        : 0;
 
     for (const pred of predictions) {
       const cls = pred.class.toLowerCase();
       if (PHONE_CLASSES.has(cls)) {
         if (pred.score > bestPhoneScore) {
           bestPhoneScore = pred.score;
-        }
-      } else if (SECONDARY_HANDHELD_CLASSES.has(cls)) {
-        // Back-facing smartphones with large camera bumps or dark cases are often
-        // classified as "remote" by COCO-trained models. Require a phone-like size
-        // and slightly stricter confidence to avoid false positives on pens/cables.
-        const [, , bw, bh] = pred.bbox;
-        const areaRatio = frameArea > 0 ? (bw * bh) / frameArea : 0.05;
-        const isPhoneSized = areaRatio >= 0.012 && areaRatio <= 0.45;
-        if (isPhoneSized && pred.score >= Math.max(0.46, this.cfg.confirmThreshold + 0.1)) {
-          const normalizedScore = Math.max(this.cfg.confirmThreshold, pred.score - 0.08);
-          if (normalizedScore > bestPhoneScore) {
-            bestPhoneScore = normalizedScore;
-          }
         }
       }
     }
@@ -98,8 +80,8 @@ export class PhoneDetectionModule {
     const confirmHits = this.recentFrames.filter(
       (entry) => entry.score >= this.cfg.confirmThreshold,
     );
-    const minStandardHits = Math.max(2, this.cfg.minConsecutiveFrames);
-    const minHighHits = Math.max(2, this.cfg.minHighConfidenceConsecutiveFrames);
+    const minStandardHits = Math.max(1, this.cfg.minConsecutiveFrames);
+    const minHighHits = Math.max(1, this.cfg.minHighConfidenceConsecutiveFrames);
 
     // Case 1: Strong enough for multi-frame confirmation (rolling window tolerates 1-2 brief dips)
     if (bestPhoneScore >= this.cfg.confirmThreshold) {
